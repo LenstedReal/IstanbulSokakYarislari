@@ -1,0 +1,136 @@
+[
+ {
+  "beaten_at": [
+   1,
+   15,
+   22,
+   126,
+   229,
+   281,
+   307,
+   333,
+   392,
+   678,
+   681,
+   784,
+   862,
+   1304
+  ],
+  "attempts": [
+   1,
+   2,
+   1,
+   4,
+   5,
+   2,
+   1,
+   1,
+   3,
+   11,
+   3,
+   4,
+   4,
+   17,
+   7
+  ],
+  "races": 1500,
+  "cash": 1634800,
+  "cars": [
+   "kivilcim_88",
+   "yildirim_hb",
+   "doruk_20t",
+   "yanki_q",
+   "koray_v8",
+   "pars_400",
+   "ayaz_gt",
+   "kuzgun_s9"
+  ],
+  "sel": "kuzgun_s9",
+  "pr": 1001,
+  "level": 55,
+  "income": {
+   "kariyer": 2457000,
+   "hizli": 47813000,
+   "bahis": 0,
+   "kacti": 0,
+   "seviye": 8505000,
+   "basari": 990000,
+   "kutu": 12245000,
+   "sezon": 440000,
+   "bonus": 8028300
+  },
+  "spent": {
+   "yukseltme": 58681400,
+   "arac": 7290000,
+   "pro": 13022100
+  },
+  "done": false
+ },
+ {
+  "beaten_at": [
+   2,
+   14,
+   21,
+   229,
+   281,
+   325,
+   403,
+   483,
+   591,
+   877,
+   951,
+   994,
+   1068,
+   1484
+  ],
+  "attempts": [
+   2,
+   1,
+   1,
+   8,
+   2,
+   3,
+   3,
+   5,
+   5,
+   11,
+   3,
+   2,
+   4,
+   16,
+   0
+  ],
+  "races": 1500,
+  "cash": 917500,
+  "cars": [
+   "kivilcim_88",
+   "yildirim_hb",
+   "doruk_20t",
+   "yanki_q",
+   "koray_v8",
+   "pars_400",
+   "ayaz_gt",
+   "kuzgun_s9"
+  ],
+  "sel": "kuzgun_s9",
+  "pr": 994,
+  "level": 54,
+  "income": {
+   "kariyer": 2457000,
+   "hizli": 42535600,
+   "bahis": 0,
+   "kacti": 0,
+   "seviye": 8215000,
+   "basari": 990000,
+   "kutu": 11740000,
+   "sezon": 440000,
+   "bonus": 7183800
+  },
+  "spent": {
+   "yukseltme": 64793800,
+   "arac": 7290000,
+   "pro": 710100
+  },
+  "done": false
+ }
+]

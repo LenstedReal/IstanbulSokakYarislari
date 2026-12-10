@@ -1,12 +1,20 @@
 # Unity
 /[Ll]ibrary/
+/unity-game/[Ll]ibrary/
 /[Tt]emp/
+/unity-game/[Tt]emp/
 /[Oo]bj/
+/unity-game/[Oo]bj/
 /[Bb]uild/
+/unity-game/[Bb]uild/
 /[Bb]uilds/
+/unity-game/[Bb]uilds/
 /[Ll]ogs/
+/unity-game/[Ll]ogs/
 /[Uu]ser[Ss]ettings/
+/unity-game/[Uu]ser[Ss]ettings/
 /[Mm]emoryCaptures/
+/unity-game/[Mm]emoryCaptures/
 *.csproj
 *.sln
 *.pidb
@@ -18,3 +26,6 @@
 .vs/
 .idea/
 crashlytics-build.properties
+!ci/IsyCheck.csproj
+__pycache__/
+*.pyc

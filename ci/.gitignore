@@ -1,0 +1,4 @@
+bin/
+obj/
+# kok .gitignore *.csproj dosyalarini (Unity uretimi) disarida birakir; CI projesi izlenmeli
+!IsyCheck.csproj

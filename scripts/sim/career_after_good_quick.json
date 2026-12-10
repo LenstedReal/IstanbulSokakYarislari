@@ -1,0 +1,132 @@
+[
+ {
+  "beaten_at": [
+   1,
+   2,
+   9,
+   11,
+   21,
+   22,
+   38,
+   45,
+   70,
+   71,
+   72,
+   104,
+   108,
+   118,
+   124
+  ],
+  "attempts": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   4,
+   3,
+   1,
+   1,
+   2,
+   1,
+   1,
+   2
+  ],
+  "races": 124,
+  "cash": 1284800,
+  "cars": [
+   "kivilcim_88",
+   "doruk_20t",
+   "koray_v8",
+   "ruzgar_s",
+   "kuzgun_s9"
+  ],
+  "sel": "kuzgun_s9",
+  "pr": 967,
+  "level": 18,
+  "income": {
+   "kariyer": 3207000,
+   "hizli": 3451800,
+   "bahis": 0,
+   "kacti": 0,
+   "seviye": 1105000,
+   "basari": 940000,
+   "kutu": 2845000,
+   "sezon": 440000,
+   "bonus": 1369500
+  },
+  "spent": {
+   "yukseltme": 6733500,
+   "arac": 5490000,
+   "pro": 0
+  },
+  "done": true
+ },
+ {
+  "beaten_at": [
+   1,
+   2,
+   9,
+   11,
+   27,
+   39,
+   41,
+   47,
+   71,
+   73,
+   75,
+   107,
+   115,
+   125,
+   130
+  ],
+  "attempts": [
+   1,
+   1,
+   1,
+   1,
+   4,
+   1,
+   1,
+   3,
+   1,
+   2,
+   2,
+   2,
+   3,
+   1,
+   1
+  ],
+  "races": 130,
+  "cash": 1466600,
+  "cars": [
+   "kivilcim_88",
+   "doruk_20t",
+   "koray_v8",
+   "ruzgar_s",
+   "kuzgun_s9"
+  ],
+  "sel": "kuzgun_s9",
+  "pr": 966,
+  "level": 18,
+  "income": {
+   "kariyer": 3207000,
+   "hizli": 3568000,
+   "bahis": 0,
+   "kacti": 0,
+   "seviye": 1105000,
+   "basari": 940000,
+   "kutu": 2665000,
+   "sezon": 440000,
+   "bonus": 1404000
+  },
+  "spent": {
+   "yukseltme": 6522400,
+   "arac": 5490000,
+   "pro": 0
+  },
+  "done": true
+ }
+]
