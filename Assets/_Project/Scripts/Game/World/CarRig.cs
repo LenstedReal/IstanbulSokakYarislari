@@ -351,7 +351,7 @@ namespace LR.Game
         public void SetMatColor(string matName, string hex)
         {
             if (_mpb == null) _mpb = new MaterialPropertyBlock();
-            Color c;
+            Color c = Color.white;
             bool reset = string.IsNullOrEmpty(hex) || !ColorUtility.TryParseHtmlString(hex.StartsWith("#") ? hex : "#" + hex, out c);
             if (reset) c = Color.white;
             foreach (var r in GetComponentsInChildren<MeshRenderer>(true))
