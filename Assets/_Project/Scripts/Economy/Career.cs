@@ -1,0 +1,58 @@
+// LR / Istanbul Sokak Yarislari - Cevrimdisi kariyer: "Istanbul Sokak Ligi", 15 rakip.
+using System;
+
+namespace LR.Economy
+{
+    public sealed class Rival
+    {
+        public readonly string Name, District, CarId;
+        public readonly float Progress;   // rakip aracin yukseltme ilerlemesi (0..1)
+        public readonly float Skill;      // 0..1 surus becerisi
+        public readonly long CashReward;
+        public readonly int GoldReward;
+        public readonly int ProCardReward; // -1 yok, 0..7 parca
+        public Rival(string name, string district, string car, float prog, float skill, long cash, int gold, int pro)
+        { Name = name; District = district; CarId = car; Progress = prog; Skill = skill; CashReward = cash; GoldReward = gold; ProCardReward = pro; }
+    }
+
+    public static class Career
+    {
+        public static readonly Rival[] Rivals =
+        {
+            new Rival("Çırak Emre",        "Kadıköy",    "kivilcim_88", 0.00f, 0.35f,  20000,  0, -1),
+            new Rival("Simitçi Kaan",      "Moda",       "yildirim_hb", 0.10f, 0.45f,  30000,  5, -1),
+            new Rival("Bostancı Şimşeği",  "Bostancı",   "doruk_20t",   0.20f, 0.50f,  42000,  5, -1),
+            new Rival("Sahil Hayaleti",    "Caddebostan","zumrut_r",    0.35f, 0.55f,  55000, 10, -1),
+            new Rival("Üsküdar Gölgesi",   "Üsküdar",    "yanki_q",     0.55f, 0.60f,  70000, 15,  4),
+            new Rival("Beykoz Kurdu",      "Beykoz",     "bozkurt_x",   0.70f, 0.62f,  90000, 15, -1),
+            new Rival("Kas Murat",         "Kartal",     "koray_v8",    0.30f, 0.65f, 120000, 20, -1),
+            new Rival("Tufan Selim",       "Bakırköy",   "tufan_k8",    0.45f, 0.68f, 150000, 20, -1),
+            new Rival("Ortaköy Tilkisi",   "Ortaköy",    "ayaz_gt",     0.55f, 0.72f, 180000, 25, -1),
+            new Rival("Bebek Prensi",      "Bebek",      "pars_400",    0.70f, 0.75f, 220000, 30,  0),
+            new Rival("Rüzgar Deniz",      "Kuruçeşme",  "ruzgar_s",    0.80f, 0.78f, 260000, 30, -1),
+            new Rival("Galata Efsanesi",   "Karaköy",    "safak_v10",   0.90f, 0.82f, 320000, 40, -1),
+            new Rival("Levent Patronu",    "Levent",     "kuzgun_s9",   0.40f, 0.86f, 400000, 50,  2),
+            new Rival("Sarıyer Kaptanı",   "Sarıyer",    "kuzgun_s9",   0.80f, 0.90f, 500000, 60, -1),
+            new Rival("Boğaz Hükümdarı",   "Beşiktaş",   "poyraz_zr",   1.00f, 0.95f, 750000,100,  1),
+        };
+
+        public static int Count { get { return Rivals.Length; } }
+
+        /// <summary>Rakibin PR'i (kendi yukseltme ilerlemesiyle).</summary>
+        public static int RivalPR(Rival r)
+        {
+            var c = VehicleCatalog.Get(r.CarId);
+            return (int)Math.Round(c.StockPR + (c.MaxPR - c.StockPR) * r.Progress);
+        }
+
+        /// <summary>Kariyer tamamlaninca etkinlik araci (Alaz X1) acilir.</summary>
+        public const string EventCarId = "alaz_x1";
+
+        public static long DailyReward(int streakDay)
+        {
+            int d = streakDay < 1 ? 1 : (streakDay > 7 ? 7 : streakDay);
+            return 5000L * d + (d == 7 ? 25000L : 0L);
+        }
+        public static int DailyGold(int streakDay) { return streakDay >= 7 ? 10 : (streakDay % 3 == 0 ? 3 : 0); }
+    }
+}

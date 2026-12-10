@@ -1,0 +1,198 @@
+// LR / Istanbul Sokak Yarislari
+// Her aracin fiziksel karakteri + katalog surelerine birebir kalibrasyon.
+// Kalibrasyon: "kusursuz surucu" ile 400 m suresi, aracin yukseltme ilerlemesine gore
+// StockSec..MaxSec arasindaki hedefe esitlenir (ikili arama, deterministik).
+using System;
+using System.Collections.Generic;
+using LR.SharedPhysics;
+
+namespace LR.Economy
+{
+    public sealed class CarPhysicsProfile
+    {
+        public string Id;
+        public float MassKg, PeakTorqueNm, RedlineRpm, TopSpeedKmh, Friction, CdA, ClA, RearShare, TurboBoost;
+        public DriveType Drive;
+        public int Gears, Cylinders;
+        public int CurveShape;   // 0 atmosferik yuksek devir, 1 turbo duz tork, 2 V8 kas (alt devir)
+        public string EngineLabel;
+    }
+
+    public static class CarTuning
+    {
+        static readonly Dictionary<string, CarPhysicsProfile> Profiles = new Dictionary<string, CarPhysicsProfile>();
+        static readonly Dictionary<string, DragCarSpec> Cache = new Dictionary<string, DragCarSpec>();
+
+        static void P(string id, float mass, float tq, float red, float vmax, DriveType d, int gears, int cyl, int shape, float turbo, float mu, float cda, float cla, float rear, string label)
+        {
+            Profiles[id] = new CarPhysicsProfile
+            {
+                Id = id, MassKg = mass, PeakTorqueNm = tq, RedlineRpm = red, TopSpeedKmh = vmax, Drive = d, Gears = gears, Cylinders = cyl,
+                CurveShape = shape, TurboBoost = turbo, Friction = mu, CdA = cda, ClA = cla, RearShare = rear, EngineLabel = label
+            };
+        }
+
+        static CarTuning()
+        {
+            //  id            kutle  tork  devir  vmax  cekis           vites sil sekil turbo  mu    CdA   ClA   arka  motor
+            P("alaz_x1",     1520, 820, 8200, 345, DriveType.AWD, 6, 8, 2, 0.20f, 1.95f, 0.66f, 0.55f, 0.58f, "4.0 V8 Çift Turbo");
+            P("kuzgun_s9",   1480, 760, 8900, 350, DriveType.AWD, 7, 10, 0, 0.00f, 1.90f, 0.62f, 0.45f, 0.57f, "5.2 V10 Atmosferik");
+            P("poyraz_zr",   1450, 800, 8500, 355, DriveType.AWD, 7, 8, 1, 0.25f, 1.95f, 0.58f, 0.70f, 0.58f, "4.0 V8 Hibrit Turbo");
+            P("safak_v10",   1500, 600, 8700, 325, DriveType.AWD, 7, 10, 0, 0.00f, 1.85f, 0.64f, 0.50f, 0.58f, "5.2 V10 Atmosferik");
+            P("tufan_k8",    1680, 830, 6800, 310, DriveType.RWD, 6, 8, 2, 0.00f, 1.75f, 0.72f, 0.20f, 0.53f, "6.2 V8 Kompresör");
+            P("pars_400",    1850, 850, 6900, 305, DriveType.AWD, 8, 8, 1, 0.22f, 1.80f, 0.68f, 0.15f, 0.52f, "4.4 V8 Çift Turbo");
+            P("ayaz_gt",     1550, 620, 7200, 300, DriveType.RWD, 6, 6, 1, 0.25f, 1.80f, 0.64f, 0.25f, 0.54f, "3.0 Sıralı 6 Turbo");
+            P("kivilcim_88", 1250, 380, 7200, 250, DriveType.RWD, 5, 4, 1, 0.30f, 1.60f, 0.66f, 0.05f, 0.52f, "2.0 Sıralı 4 Turbo");
+            P("yildirim_hb", 1320, 420, 6800, 255, DriveType.FWD, 6, 4, 1, 0.30f, 1.65f, 0.68f, 0.10f, 0.40f, "2.0 Sıralı 4 Turbo");
+            P("doruk_20t",   1380, 440, 6800, 260, DriveType.FWD, 6, 4, 1, 0.28f, 1.65f, 0.64f, 0.10f, 0.41f, "2.0 Sıralı 4 Turbo");
+            P("zumrut_r",    1500, 480, 7000, 265, DriveType.AWD, 6, 5, 1, 0.28f, 1.70f, 0.66f, 0.15f, 0.48f, "2.5 Sıralı 5 Turbo");
+            P("koray_v8",    1720, 760, 7200, 300, DriveType.RWD, 6, 8, 2, 0.00f, 1.75f, 0.74f, 0.15f, 0.52f, "6.4 V8 Atmosferik");
+            P("yanki_q",     1450, 470, 6900, 260, DriveType.AWD, 7, 4, 1, 0.28f, 1.70f, 0.64f, 0.10f, 0.47f, "2.0 Sıralı 4 Turbo");
+            P("ruzgar_s",    1350, 600, 7600, 305, DriveType.RWD, 6, 8, 0, 0.00f, 1.80f, 0.70f, 0.20f, 0.55f, "5.0 V8 Atmosferik");
+            P("bozkurt_x",   2050, 780, 6600, 280, DriveType.AWD, 8, 6, 1, 0.25f, 1.80f, 0.85f, 0.05f, 0.50f, "3.0 V6 Çift Turbo");
+        }
+
+        public static CarPhysicsProfile Profile(string id)
+        {
+            CarPhysicsProfile p;
+            return Profiles.TryGetValue(id, out p) ? p : Profiles["kivilcim_88"];
+        }
+
+        static readonly float[] ShapeNA = { 0.55f, 0.70f, 0.82f, 0.93f, 1.00f, 0.97f, 0.82f };
+        static readonly float[] ShapeTurbo = { 0.45f, 0.80f, 1.00f, 1.00f, 0.97f, 0.88f, 0.72f };
+        static readonly float[] ShapeMuscle = { 0.70f, 0.90f, 1.00f, 0.98f, 0.92f, 0.83f, 0.70f };
+
+        static DragCarSpec BaseSpec(CarPhysicsProfile p)
+        {
+            var s = new DragCarSpec();
+            s.MassKg = p.MassKg;
+            s.RedlineRpm = p.RedlineRpm;
+            s.Drive = p.Drive;
+            s.RearWeightShare = p.RearShare;
+            s.CdA = p.CdA; s.ClA = p.ClA;
+            s.TireFriction = p.Friction;
+            s.TurboBoostMax = p.TurboBoost;
+            s.Cylinders = p.Cylinders;
+            s.IdleRpm = 950f;
+            float[] shape = p.CurveShape == 0 ? ShapeNA : (p.CurveShape == 1 ? ShapeTurbo : ShapeMuscle);
+            s.RpmPoints = new float[7];
+            s.TorqueNm = new float[7];
+            for (int i = 0; i < 7; i++)
+            {
+                s.RpmPoints[i] = 1000f + (p.RedlineRpm - 1000f) * i / 6f;
+                s.TorqueNm[i] = p.PeakTorqueNm * shape[i];
+            }
+            // Geometrik vites dizisi
+            int n = p.Gears;
+            float g1 = n >= 8 ? 4.70f : (n == 7 ? 3.90f : (n == 6 ? 3.30f : 3.10f));
+            float gn = n >= 7 ? 0.66f : 0.82f;
+            s.GearRatios = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float k = n == 1 ? 0f : i / (float)(n - 1);
+                s.GearRatios[i] = (float)(g1 * Math.Pow(gn / g1, Math.Pow(k, 0.88)));
+            }
+            float wOmega = p.RedlineRpm * 6.2831855f / 60f;
+            s.FinalDrive = wOmega * s.WheelRadiusM / (p.TopSpeedKmh / 3.6f * s.GearRatios[n - 1]);
+            s.NitroForceN = p.MassKg * 3.4f;
+            return s;
+        }
+
+        /// <summary>Katalog suresi hedefi: ilerleme 0 = StockSec, 1 = MaxSec.</summary>
+        public static float TargetTime(CarInfo car, float progress01)
+        {
+            progress01 = progress01 < 0f ? 0f : (progress01 > 1f ? 1f : progress01);
+            return car.StockSec + (car.MaxSec - car.StockSec) * progress01;
+        }
+
+        /// <summary>Kalibre edilmis spec. Ayni arac + ilerleme icin onbellekten doner (klon).</summary>
+        public static DragCarSpec Build(string carId, int[] levels, int[] pro)
+        {
+            var car = VehicleCatalog.Get(carId) ?? VehicleCatalog.Get("kivilcim_88");
+            float prog = UpgradeMath.Progress(levels, pro);
+            float tq, grip, nitro, drag;
+            UpgradeMath.PhysicsMultipliers(levels, pro, out tq, out grip, out nitro, out drag);
+            return BuildForProgress(car, prog, nitro, drag).Clone();
+        }
+
+        public static DragCarSpec BuildForProgress(CarInfo car, float prog, float nitroMult = 1f, float dragMult = 1f)
+        {
+            int bucket = (int)Math.Round(prog * 200f);
+            string key = car.Id + ":" + bucket + ":" + Math.Round(nitroMult, 2) + ":" + Math.Round(dragMult, 2);
+            DragCarSpec cached;
+            if (Cache.TryGetValue(key, out cached)) return cached;
+
+            var p = Profile(car.Id);
+            var s = BaseSpec(p);
+            s.NitroForceN *= nitroMult;
+            s.CdA *= dragMult;
+            float baseMu = s.TireFriction;
+            float target = TargetTime(car, bucket / 200f);
+            float lo = 0.15f, hi = 2.4f;
+            for (int it = 0; it < 36; it++)
+            {
+                float mid = (lo + hi) * 0.5f;
+                Apply(s, mid, baseMu);
+                float t = ReferenceDriver.PerfectRunTime(s, 1f);
+                if (t > target) lo = mid; else hi = mid;
+            }
+            // Vites sayisi gibi kesikli etkiler yuzunden ince tarama: hedefe en yakin deger
+            float best = hi, bestErr = float.MaxValue;
+            for (int k = 0; k <= 40; k++)
+            {
+                float x = hi * (0.85f + 0.30f * k / 40f);
+                Apply(s, x, baseMu);
+                float err = Math.Abs(ReferenceDriver.PerfectRunTime(s, 1f) - target);
+                if (err < bestErr) { bestErr = err; best = x; }
+            }
+            Apply(s, best, baseMu);
+            Cache[key] = s;
+            return s;
+        }
+
+        static void Apply(DragCarSpec s, float power, float baseMu)
+        {
+            s.TorqueScale = power;
+            // Lastik yukseltmesi tutusu artirir ama fiziksel sinir: sokak/yari slick lastik mu <= 1.45
+            float mu = baseMu * (0.82f + 0.12f * Math.Min(power, 1.5f));
+            s.TireFriction = mu > 1.45f ? 1.45f : mu;
+        }
+
+        /// <summary>Gorunur istatistikler (garaj paneli). Kusursuz surus simulasyonundan.</summary>
+        public static void Stats(DragCarSpec s, out float t400, out float zeroTo100, out float topKmh, out float hp)
+        {
+            var sim = new DragSimulation();
+            sim.Reset(s, 1f);
+            t400 = ReferenceDriver.PerfectRunTime(s, 1f);
+            // 0-100 ve son hiz icin ayni kusursuz surus tekrar
+            float launchN = (s.LaunchPerfectMin + s.LaunchPerfectMax) * 0.5f, shiftN = (s.ShiftPerfectMin + s.ShiftPerfectMax) * 0.5f;
+            float t = 0f; bool launched = false;
+            for (int i = 0; i < 4000 && sim.Phase != RacePhase.Finished; i++)
+            {
+                var inp = new DragInput();
+                if (sim.Phase == RacePhase.Staging)
+                {
+                    inp.Throttle = sim.RpmNormalized < launchN;
+                    if (t >= 3f && !sim.GoSignaled) sim.SignalGo();
+                    if (sim.GoSignaled && !launched && sim.RpmNormalized >= s.LaunchPerfectMin) { inp.LeftPressed = true; launched = true; }
+                }
+                else
+                {
+                    inp.Throttle = true;
+                    if (!sim.Shifting && sim.RpmNormalized >= shiftN && sim.Gear < sim.GearCount) inp.ShiftPressed = true;
+                }
+                sim.Step(inp); t += DragSimulation.FixedDt;
+            }
+            zeroTo100 = sim.ZeroTo100Sec;
+            float omega = s.RedlineRpm * 6.2831855f / 60f;
+            topKmh = omega * s.WheelRadiusM / (s.GearRatios[s.GearRatios.Length - 1] * s.FinalDrive) * 3.6f;
+            float peak = 0f;
+            for (int i = 0; i < s.TorqueNm.Length; i++)
+            {
+                float pw = s.TorqueNm[i] * s.TorqueScale * (1f + s.TurboBoostMax) * s.RpmPoints[i] / 9549f;
+                if (pw > peak) peak = pw;
+            }
+            hp = peak * 1.341f;
+        }
+    }
+}
