@@ -1,0 +1,111 @@
+# İstanbul Sokak Yarışları — Unity'siz denetim: C# tip denetimi (Unity API taslaklari + Roslyn, 5 yapilandirma)
+# ve statik dogrulama (validate_isy.py). Unity lisansi gerekmez; her push ve PR'da calisir.
+# Unity projesi depo kokunde ya da unity-game/ altinda olabilir (otomatik bulunur).
+name: Static check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  csharp:
+    name: C# compile (5 configurations)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Kodu cek
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Unity proje klasorunu bul
+        shell: bash
+        run: |
+          if [ -d unity-game/Assets ]; then UNITY_DIR=unity-game
+          elif [ -d Assets ]; then UNITY_DIR=.
+          else echo "::error::Unity projesi bulunamadi (Assets/ ya da unity-game/Assets/)"; exit 1; fi
+          if [ -f ci/IsyCheck.csproj ]; then CSPROJ=ci/IsyCheck.csproj
+          elif [ -f "$UNITY_DIR/ci/IsyCheck.csproj" ]; then CSPROJ="$UNITY_DIR/ci/IsyCheck.csproj"
+          else echo "::error::ci/IsyCheck.csproj bulunamadi"; exit 1; fi
+          echo "UNITY_DIR=$UNITY_DIR" >> "$GITHUB_ENV"
+          echo "CSPROJ=$CSPROJ" >> "$GITHUB_ENV"
+          echo "Unity: $UNITY_DIR  csproj: $CSPROJ"
+
+      - name: Derle (Android, iOS, Editor, Development, Release)
+        shell: bash
+        env:
+          DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+          DOTNET_NOLOGO: '1'
+        run: |
+          set -u
+          # ';' MSBuild komut satirinda ozellik ayiricidir; %3B olarak kacirilir.
+          configs=(
+            "Android|UNITY_ANDROID"
+            "iOS|UNITY_IOS"
+            "Editor|UNITY_EDITOR%3BUNITY_ANDROID"
+            "Development|UNITY_ANDROID%3BDEVELOPMENT_BUILD"
+            "Release|RELEASE_NONE"
+          )
+          failed=()
+          for c in "${configs[@]}"; do
+            name="${c%%|*}"; defs="${c#*|}"
+            echo "::group::$name ($defs)"
+            if dotnet build "$CSPROJ" --no-incremental -nologo -v:minimal \
+                 -p:DefineConstants="$defs" -p:UnityDir="$GITHUB_WORKSPACE/$UNITY_DIR"; then
+              echo "$name: 0 hata"
+            else
+              failed+=("$name")
+            fi
+            echo "::endgroup::"
+          done
+          if [ ${#failed[@]} -gt 0 ]; then
+            echo "::error::C# derleme hatasi: ${failed[*]}"
+            exit 1
+          fi
+          echo "C#: 5 yapilandirmada 0 hata"
+
+  static:
+    name: Static validation (validate_isy.py)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Kodu cek
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Dogrula
+        shell: bash
+        run: |
+          set +e
+          if [ -f validate_isy.py ]; then V=validate_isy.py
+          elif [ -f unity-game/validate_isy.py ]; then V=unity-game/validate_isy.py
+          else echo "::error::validate_isy.py bulunamadi"; exit 1; fi
+          python "$V" | tee STATIC_VALIDATION.txt
+          rc=${PIPESTATUS[0]}
+          grep '^FAIL' STATIC_VALIDATION.txt | sed 's/^/::error::/'
+          exit $rc
+
+      - name: Raporu yukle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: isy-static-validation
+          path: STATIC_VALIDATION.txt
+          if-no-files-found: ignore
+          retention-days: 14

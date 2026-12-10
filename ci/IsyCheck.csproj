@@ -1,0 +1,60 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Istanbul Sokak Yarislari - Unity'siz C# derleme denetimi (CI). Oyun koduna dokunmaz; yalnizca tip denetimi yapar.
+    Unity API'si ci/UnityStubs icindeki imza taslaklarindan gelir (govdeler bos: throw null / default).
+
+    Kullanim (bes yapilandirma; ';' yerine %3B yazilir):
+      dotnet build ci/IsyCheck.csproj -p:DefineConstants=UNITY_ANDROID
+      dotnet build ci/IsyCheck.csproj -p:DefineConstants=UNITY_IOS
+      dotnet build ci/IsyCheck.csproj -p:DefineConstants=UNITY_EDITOR%3BUNITY_ANDROID   (Editor betikleri yalniz burada)
+      dotnet build ci/IsyCheck.csproj -p:DefineConstants=UNITY_ANDROID%3BDEVELOPMENT_BUILD
+      dotnet build ci/IsyCheck.csproj -p:DefineConstants=RELEASE_NONE                    (hicbir platform sembolu yok)
+
+    Unity projesi depo kokunde ya da unity-game/ altinda olabilir; UnityDir ile elle de verilebilir:
+      dotnet build ci/IsyCheck.csproj -p:UnityDir=/yol/unity-game
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Deterministic>true</Deterministic>
+    <AssemblyName>IsyCheck</AssemblyName>
+    <RootNamespace>IsyCheck</RootNamespace>
+    <OutputType>Library</OutputType>
+    <!-- Unity'de uyari olan ama hata olmayan seyler; ciktiyi temiz tutmak icin susturulur -->
+    <NoWarn>$(NoWarn);CS0649;CS0169;CS0414;CS0108;CS0114;CS0162;CS0168;CS0219;CS0618;CS0672;CS1591;CS8632;CS0660;CS0661;CS0067</NoWarn>
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+  </PropertyGroup>
+
+  <!-- Unity proje klasoru: once -p:UnityDir, sonra unity-game/, yoksa depo koku -->
+  <PropertyGroup Condition="'$(UnityDir)' == '' and Exists('$(MSBuildThisFileDirectory)../unity-game/Assets')">
+    <UnityDir>$(MSBuildThisFileDirectory)../unity-game</UnityDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(UnityDir)' == ''">
+    <UnityDir>$(MSBuildThisFileDirectory)..</UnityDir>
+  </PropertyGroup>
+  <PropertyGroup>
+    <IsyEditorConfig>false</IsyEditorConfig>
+    <IsyEditorConfig Condition="$(DefineConstants.Contains('UNITY_EDITOR'))">true</IsyEditorConfig>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Unity API taslaklari -->
+    <Compile Include="$(MSBuildThisFileDirectory)UnityStubs/*.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)UnityStubs/Editor/*.cs" Condition="'$(IsyEditorConfig)' == 'true'" />
+    <!-- Oyun kodu: Editor klasorleri yalniz UNITY_EDITOR yapilandirmasinda -->
+    <Compile Include="$(UnityDir)/Assets/**/*.cs" Exclude="$(UnityDir)/Assets/**/Editor/**/*.cs" />
+    <Compile Include="$(UnityDir)/Assets/**/Editor/**/*.cs" Condition="'$(IsyEditorConfig)' == 'true'" />
+  </ItemGroup>
+
+  <Target Name="IsyReport" BeforeTargets="CoreCompile">
+    <Message Importance="high" Text="IsyCheck: UnityDir=$(UnityDir) DefineConstants=$(DefineConstants) Editor=$(IsyEditorConfig)" />
+  </Target>
+</Project>

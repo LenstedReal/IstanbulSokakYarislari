@@ -1,5 +1,7 @@
 # İstanbul Sokak Yarışları — Android build (game-ci, Unity 6000.3.28f1)
 # Çıktılar: imzalı AAB (Play Store) + imzalı APK (cihazda test). Actions > Artifacts bölümünden indir.
+# Once Unity'siz denetim (check.yml: C# 5 yapilandirma + validate_isy.py) calisir; gecmezse Unity build'i baslamaz.
+# Unity projesi depo kokunde ya da unity-game/ altinda olabilir (otomatik bulunur).
 name: Android Build
 
 on:
@@ -13,8 +15,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  check:
+    name: Static check
+    uses: ./.github/workflows/check.yml
+
   android:
     name: Android ${{ matrix.export }}
+    needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -36,11 +43,18 @@ jobs:
           fetch-depth: 0
           lfs: false
 
+      - name: Unity proje klasorunu bul
+        shell: bash
+        run: |
+          if [ -d unity-game/Assets ]; then echo "UNITY_DIR=unity-game" >> "$GITHUB_ENV"
+          elif [ -d Assets ]; then echo "UNITY_DIR=." >> "$GITHUB_ENV"
+          else echo "::error::Unity projesi bulunamadi"; exit 1; fi
+
       - name: Library önbelleği
         uses: actions/cache@v4
         with:
-          path: Library
-          key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          path: ${{ env.UNITY_DIR }}/Library
+          key: Library-Android-${{ hashFiles('**/Assets/**', '**/Packages/**', '**/ProjectSettings/**') }}
           restore-keys: |
             Library-Android-
 
@@ -53,6 +67,7 @@ jobs:
           UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
         with:
           unityVersion: 6000.3.28f1
+          projectPath: ${{ env.UNITY_DIR }}
           targetPlatform: Android
           buildName: IstanbulSokakYarislari
           buildMethod: LR.EditorTools.BuildScript.BuildAndroid

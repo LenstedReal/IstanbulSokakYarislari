@@ -1,0 +1,30 @@
+# İSTANBUL SOKAK YARIŞLARI — Değişiklikler
+
+## 1.1.0 — baştan yenileme
+
+Kayıtlar korunur (kayıt dosyası ve alan adları aynı). Unity'de derlenmedi, cihazda denenmedi; C# kodu her push'ta
+GitHub'da Unity taklitleriyle 5 yapılandırmada derlenir (`ci/`), `validate_isy.py` statik denetimden geçer.
+Cihaz kontrolleri `YAPILACAKLAR_TR.md`.
+
+| # | Konu | Değişiklik |
+|---|---|---|
+| 1 | **Açılış** | Sesli LR filmi (krom, ışık süzülmesi, daktilo yazı) → siyah zeminde "Made with Unity" → İstanbul Sokak Yarışları başlık kartı → yükleme ekranı. Hepsi her ekran oranında tam boy, kesiksiz (zemin doldurur, yazılar kırpılmaz) |
+| 2 | **Marka** | Her araçta önde ızgarada ve arkada krom LR, önde ve arkada LENSTEDREAL plaka (2048 px, normal haritalı, gerçek yansıma); araç gövdesi ölçülerek otomatik oturur. Yeni uygulama simgesi ve logo |
+| 3 | **Arayüz kiti** | Koyu cam paneller, kızıl kenar, altın vurgular, eğik köşeler; butonlar, pencereler, 48 yeni simge; garaj, modlar, kariyer, bahis, yükseltme, sonuç, ödüller, ayarlar, üst bar yeni stilde |
+| 4 | **Modlar** | 5 mod: Kariyer, 1v1 Bahis, 4 Oyuncu, Hızlı Yarış, Günlük. Ruhsat ayrı mod değil: bahis rayında en yüksek tutardan sonraki son basamak, ayrı uyarı ve onayla |
+| 5 | **Bahis** | Basamaklar 600.000'e kadar; açılışta bahis azaltılabilir; rakip oyuncunun parasından fazla artıramaz; süre dolunca tek seferde ve karşılanabilir tutarla başlar |
+| 6 | **Para** | Gerçek para birimi ve banknot yok: oyun içi "Nakit" (simgeli sayı) |
+| 7 | **Yarış ekranı** | Yeni gösterge (hız ve vites ayrı, üst üste binmez), nitro/vites butonları, rakibin kaç metre önde/geride olduğu sürekli ekranda, kronometreler |
+| 8 | **Kamera ve akıcılık** | Kamera araca kilitli (gecikme yok), rakip uzaklaşınca kadraj genişler. Fizik 50 Hz, ekran 60+ Hz: araç konumu adımlar arasında ara değerlenir, "birden fırlama" ve titreme yok |
+| 9 | **Rakipler** | 15 kariyer rakibi portreli, Türk ve yabancı karışık isimler; sokak rakipleri de karışık. Eşleşme daha adil |
+| 10 | **Rozet ve görseller** | Sınıf, lig, 14 başarım, kutular, günlük ödüller, 5 mod kartı (insansız, gerçek marka yok, plakalı) |
+| 11 | **Sesler** | Fiziksel sentez: 4 motor ailesi (4 silindir turbo, V6 turbo, V8, V10) × rölanti/düşük/orta/yüksek devir, gazlı ve gazsız, kesici; turbo, blow-off, geri tepme, lastik, vites, nitro, start, arayüz; şehir/yağmur/kalabalık ortamı. Menü müziği "Yol Tutuş" (Lenstedreal) |
+| 12 | **Grafik** | Vernikli boya ve metalik pırıltı, gerçek krom ve cam, ıslak asfalt ve su birikintileri, turuncu pus yerine nötr gece ışığı, ölçülü parlama |
+| 13 | **Hata düzeltmeleri** | Bahis zamanlayıcısının hata yağdırması, geri tuşunun geri sayımda çökertmesi, ruhsat yarışından menüyle çıkınca aracın kurtulması, kariyer ödül aracının ruhsatla erken kazanılması, yeniden başlatmada yapay zekânın kalkmaması, erken kalkış uyarısının çift çıkması, model yüklenemezse çökme (artık bahis iade edilir), kariyer rövanşında yanlış pist |
+| 14 | **Metinler** | 4 dilde (TR/EN/DE/ES) kısa ve doğal metinler; "vs AI" etiketleri kaldırıldı; arayüz ölçek ayarı kaldırıldı |
+| 15 | **Hukuki** | Ayarlar › Hakkında: Gizlilik Politikası, Kullanım Koşulları, Lisanslar (kaydırılabilir); aynı metinler sitede |
+| 16 | **Depo** | Derby Arena düzeni: Unity projesi `unity-game/`, üreteçler `scripts/`, site `site/`, CI derleme denetimi, statik doğrulama, sürüm notları |
+| 17 | **Hata düzeltmeleri** | Ruhsat yarışında uygulamayı kapatmak artık hükmen yenilgi; çıkış onayı açıkken yarış duraklı kalır; nakit yetmezse 0 bahisle yarışılmaz; rakip kaçınca bahsin yarısı ödenir (en çok %15 ihtimal); LOD1 model önbelleği düzeltildi |
+| 18 | **Araçlar** | 15 aracın tamamı yeni model: petek ızgara, LED farlar, omuz çizgisi, köşeli kuyruk, difüzör; ön/arka LENSTEDREAL plaka ve LR amblemi modelde; garaj kartları yeni modellerle |
+| 19 | **Pistler** | Kamerayı kapatan duba/çit kaldırıldı; cami-minare silueti, Boğaz köprüsü; Kadıköy ayrı pist (iskele, vapur, palmiye); neon dükkân tabelaları; ağaçlar, park etmiş araçlar, tramvay rayı |
+| 20 | **Yol** | Şerit kenar çizgileri, yol çivileri (kehribar/beyaz), lamba altı ışık havuzları, sahneleme kutuları, 100 m işaretleri, ışıklı kalkış direği |
