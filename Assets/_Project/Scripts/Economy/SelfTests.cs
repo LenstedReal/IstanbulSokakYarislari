@@ -10,8 +10,8 @@ namespace LR.Economy
         public static List<string> Run(out int passed)
         {
             var fails = new List<string>();
-            passed = 0;
-            Action<bool, string> check = (ok, msg) => { if (ok) passed++; else fails.Add(msg); };
+            int okCount = 0;
+            Action<bool, string> check = (ok, msg) => { if (ok) okCount++; else fails.Add(msg); };
 
             // Katalog
             var ids = new HashSet<string>();
@@ -85,6 +85,7 @@ namespace LR.Economy
             check(UpgradeMath.LevelCost(CarClass.B, 2) == 16600, "B sinifi Lv2 maliyeti 16600 olmali");
             // Kariyer araclari katalogda
             foreach (var r in Career.Rivals) check(VehicleCatalog.Get(r.CarId) != null, "Kariyer araci yok: " + r.CarId);
+            passed = okCount;
             return fails;
         }
     }
