@@ -189,11 +189,63 @@ namespace LR.EditorTools
         }
     }
 
+    /// <summary>
+    /// Her build oncesi son guvence: Cloud Build'de Pre-Export metodu ayarlanmasa bile
+    /// yatay ekran, paket adi, acilis ekrani ve sahne listesi dogru olur.
+    /// (Renk uzayi / IL2CPP gibi yeniden import isteyen ayarlar burada degistirilmez, sadece kontrol edilir.)
+    /// </summary>
+    public sealed class LRBuildGuard : UnityEditor.Build.IPreprocessBuildWithReport
+    {
+        public int callbackOrder { get { return -1000; } }
+
+        public void OnPreprocessBuild(UnityEditor.Build.Reporting.BuildReport report)
+        {
+            // yatay ekran: uygulama acilirken bile dikey gorunmez
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            PlayerSettings.allowedAutorotateToPortrait = false;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.companyName = "Lenstedreal";
+            PlayerSettings.productName = "İstanbul Sokak Yarışları";
+            PlayerSettings.SplashScreen.show = false;
+            PlayerSettings.SplashScreen.showUnityLogo = false;
+            PlayerSettings.runInBackground = false;
+            PlayerSettings.Android.renderOutsideSafeArea = true;
+            if (PlayerSettings.Android.minSdkVersion < AndroidSdkVersions.AndroidApiLevel24)
+                PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
+            var id = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
+            if (string.IsNullOrEmpty(id) || id.Contains("DefaultCompany"))
+                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, ProjectSetup.BundleId);
+
+            if (!File.Exists(ProjectSetup.ScenePath))
+                throw new UnityEditor.Build.BuildFailedException("[LR] Sahne yok: " + ProjectSetup.ScenePath);
+            bool listed = false;
+            foreach (var sc in EditorBuildSettings.scenes) if (sc.enabled && sc.path == ProjectSetup.ScenePath) listed = true;
+            if (!listed) EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ProjectSetup.ScenePath, true) };
+
+            if (PlayerSettings.colorSpace != ColorSpace.Linear)
+                Debug.LogWarning("[LR] Renk uzayi Linear degil. Cloud Build > Advanced > Pre-Export Method: LR.EditorTools.ProjectSetup.RunCloud");
+            if (PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android) != ScriptingImplementation.IL2CPP)
+                Debug.LogWarning("[LR] IL2CPP degil (64-bit icin gerekli). Pre-Export Method: LR.EditorTools.ProjectSetup.RunCloud");
+            Debug.Log("[LR] Build guvencesi: yatay ekran, paket " + PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android));
+        }
+    }
+
     /// <summary>UI gorselleri: mip yok, net; dunya/arac verisi (.bytes) dokunulmaz.</summary>
     public sealed class LRTexturePost : AssetPostprocessor
     {
         void OnPreprocessTexture()
         {
+            if (assetPath.StartsWith("Assets/_Project/Art/Icon"))
+            {
+                // ikonlar: sikistirmasiz, olceksiz (build sirasinda yeniden import gerekmesin)
+                var ic = (TextureImporter)assetImporter;
+                ic.textureCompression = TextureImporterCompression.Uncompressed;
+                ic.npotScale = TextureImporterNPOTScale.None;
+                ic.mipmapEnabled = false;
+                return;
+            }
             if (!assetPath.StartsWith("Assets/_Project/Resources/UI")) return;
             var imp = (TextureImporter)assetImporter;
             imp.textureType = TextureImporterType.Default;

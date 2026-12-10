@@ -14,6 +14,7 @@ namespace LR.Game
             if (_booted) { Destroy(gameObject); return; }
             _booted = true;
             DontDestroyOnLoad(gameObject);
+            CrashLog.Init();
             Application.runInBackground = false;
             Input.multiTouchEnabled = true;
             Screen.orientation = ScreenOrientation.AutoRotation;
