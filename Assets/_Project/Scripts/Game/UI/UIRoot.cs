@@ -1,0 +1,316 @@
+// LR / Istanbul Sokak Yarislari - Tuval, guvenli alan, ekran yonlendirici (ScreenRouter), ust bar, bildirim ve acilir pencereler.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using LR.Economy;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace LR.Game
+{
+    public abstract class UIScreen : MonoBehaviour
+    {
+        public RectTransform Root { get; private set; }
+        public virtual bool ShowTopBar { get { return true; } }
+        public virtual bool ShowBack { get { return true; } }
+        public virtual string BackTo { get { return "garage"; } }
+        public bool Built { get; private set; }
+        protected bool Visible { get { return Root != null && Root.gameObject.activeInHierarchy; } }
+
+        public void EnsureBuilt(RectTransform root)
+        {
+            if (Built) return;
+            Root = root;
+            Build();
+            Built = true;
+        }
+        protected abstract void Build();
+        public virtual void OnShow(object arg) { }
+        public virtual void OnHide() { }
+        public virtual void OnBack() { UIRoot.I.Go(BackTo); }
+    }
+
+    public sealed class UIRoot : MonoBehaviour
+    {
+        public static UIRoot I { get; private set; }
+        public Canvas Canvas { get; private set; }
+        public RectTransform Safe, ScreensLayer, TopLayer, PopupLayer, ToastLayer, FadeLayer;
+        public TopBar Top { get; private set; }
+        public string CurrentId { get; private set; }
+        public UIScreen Current { get; private set; }
+
+        readonly Dictionary<string, UIScreen> _screens = new Dictionary<string, UIScreen>();
+        readonly Dictionary<string, RectTransform> _roots = new Dictionary<string, RectTransform>();
+        readonly Stack<string> _history = new Stack<string>();
+        Shape _fade;
+        CanvasScaler _scaler;
+        readonly List<GameObject> _popups = new List<GameObject>();
+
+        public void Init()
+        {
+            I = this;
+            UI.Init();
+            var cgo = new GameObject("Canvas", typeof(RectTransform));
+            cgo.transform.SetParent(transform, false);
+            cgo.layer = 5;
+            Canvas = cgo.AddComponent<Canvas>();
+            Canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            Canvas.sortingOrder = 10;
+            Canvas.pixelPerfect = false;
+            _scaler = cgo.AddComponent<CanvasScaler>();
+            _scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            _scaler.referenceResolution = new Vector2(1920, 1080);
+            _scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            _scaler.matchWidthOrHeight = 0.5f;
+            cgo.AddComponent<GraphicRaycaster>();
+
+            if (FindAnyObjectByType<EventSystem>() == null)
+            {
+                var es = new GameObject("EventSystem");
+                es.transform.SetParent(transform, false);
+                es.AddComponent<EventSystem>();
+                es.AddComponent<StandaloneInputModule>();
+            }
+
+            Safe = UI.Stretch(UI.Rect(cgo.transform, "SafeArea"));
+            Safe.gameObject.AddComponent<SafeArea>();
+            ScreensLayer = UI.Stretch(UI.Rect(Safe, "Screens"));
+            TopLayer = UI.Stretch(UI.Rect(Safe, "TopBar"));
+            PopupLayer = UI.Stretch(UI.Rect(Safe, "Popups"));
+            ToastLayer = UI.Stretch(UI.Rect(Safe, "Toasts"));
+            FadeLayer = UI.Stretch(UI.Rect(cgo.transform, "Fade"));
+            _fade = FadeLayer.gameObject.AddComponent<Shape>();
+            _fade.SetFill(Color.black);
+            _fade.raycastTarget = false;
+            _fade.canvasRenderer.SetAlpha(0f);
+
+            Top = TopLayer.gameObject.AddComponent<TopBar>();
+            Top.Build(TopLayer);
+            TopLayer.gameObject.SetActive(false);
+            GameSettings.Changed += ApplyScale;
+            ApplyScale();
+        }
+
+        void OnDestroy() { GameSettings.Changed -= ApplyScale; }
+
+        void ApplyScale()
+        {
+            if (_scaler == null) return;
+            float k = GameSettings.UiScale == 0 ? 0.9f : (GameSettings.UiScale == 2 ? 1.1f : 1f);
+            _scaler.referenceResolution = new Vector2(1920f / k, 1080f / k);
+        }
+
+        public void Register(string id, UIScreen s)
+        {
+            _screens[id] = s;
+            var rt = UI.Stretch(UI.Rect(ScreensLayer, "Screen_" + id));
+            rt.gameObject.SetActive(false);
+            _roots[id] = rt;
+        }
+
+        public T Get<T>(string id) where T : UIScreen
+        {
+            UIScreen s;
+            return _screens.TryGetValue(id, out s) ? s as T : null;
+        }
+
+        public void Go(string id, object arg = null, bool pushHistory = true)
+        {
+            UIScreen next;
+            if (!_screens.TryGetValue(id, out next)) { Debug.LogError("[UI] ekran yok: " + id); return; }
+            CloseAllPopups();
+            if (Current != null)
+            {
+                Current.OnHide();
+                _roots[CurrentId].gameObject.SetActive(false);
+                if (pushHistory && CurrentId != id) _history.Push(CurrentId);
+            }
+            var root = _roots[id];
+            next.EnsureBuilt(root);
+            root.gameObject.SetActive(true);
+            CurrentId = id; Current = next;
+            TopLayer.gameObject.SetActive(next.ShowTopBar);
+            if (next.ShowTopBar) Top.Refresh(next.ShowBack);
+            next.OnShow(arg);
+            StartCoroutine(FadeIn(root));
+        }
+
+        IEnumerator FadeIn(RectTransform root)
+        {
+            var cg = root.GetComponent<CanvasGroup>();
+            if (cg == null) cg = root.gameObject.AddComponent<CanvasGroup>();
+            float t = 0f;
+            while (t < 0.18f)
+            {
+                t += Time.unscaledDeltaTime;
+                cg.alpha = Mathf.Clamp01(t / 0.18f);
+                yield return null;
+            }
+            cg.alpha = 1f;
+        }
+
+        public void Back()
+        {
+            if (_popups.Count > 0) { ClosePopup(_popups[_popups.Count - 1]); return; }
+            if (Current != null && Current.ShowBack) { AudioSynth.I.Play(Sfx.Back); Current.OnBack(); }
+            else if (CurrentId == "garage") Confirm("quit.title", Loc.T("quit.body"), "quit.yes", () => { SaveSystem.SaveNow(); GameSettings.Save(); Application.Quit(); }, UI.Btn.Red);
+        }
+
+        void Update()
+        {
+            if (Input.GetKeyDown(KeyCode.Escape)) Back();   // Android geri tusu
+        }
+
+        // ---------- karartma gecisi
+        public IEnumerator FadeTo(float a, float dur)
+        {
+            _fade.raycastTarget = a > 0.01f;
+            float start = _fade.canvasRenderer.GetAlpha();
+            float t = 0f;
+            while (t < dur)
+            {
+                t += Time.unscaledDeltaTime;
+                _fade.canvasRenderer.SetAlpha(Mathf.Lerp(start, a, Mathf.Clamp01(t / dur)));
+                yield return null;
+            }
+            _fade.canvasRenderer.SetAlpha(a);
+        }
+
+        // ---------- bildirim
+        public void Toast(string key, params object[] args)
+        {
+            StartCoroutine(ToastCo(Loc.T(key, args), false));
+        }
+        public void ToastAchievement(string text) { StartCoroutine(ToastCo(text, true)); }
+
+        IEnumerator ToastCo(string text, bool achievement)
+        {
+            var bg = UI.Box(ToastLayer, "Toast", Anc.TC, 0, -90, 760, 78, achievement ? new Color(0.96f, 0.96f, 0.97f) : Pal.A(Pal.Ink, 0.94f), 0f, 14f);
+            bg.Border = 2f; bg.BorderColor = achievement ? Pal.Gold : Pal.Red2;
+            if (achievement) UI.Img(bg.transform, "I", Anc.ML, 18, 0, 52, 52, "Icons/icon_kupa");
+            var t = UI.Label(bg.transform, "T", Anc.ML, achievement ? 84 : 24, 0, achievement ? 650 : 712, 66, UI.FXB, 26, achievement ? Pal.Ink : Color.white, TextAnchor.MiddleLeft);
+            t.text = text;
+            var rt = bg.rectTransform;
+            float y0 = -90f, y1 = 26f, tt = 0f;
+            AudioSynth.I.Play(achievement ? Sfx.ShiftPerfect : Sfx.Coin);
+            while (tt < 0.25f) { tt += Time.unscaledDeltaTime; rt.anchoredPosition = new Vector2(0, -Mathf.Lerp(y0, y1, Ease(tt / 0.25f))); yield return null; }
+            yield return new WaitForSecondsRealtime(2.2f);
+            tt = 0f;
+            while (tt < 0.25f) { tt += Time.unscaledDeltaTime; rt.anchoredPosition = new Vector2(0, -Mathf.Lerp(y1, y0, tt / 0.25f)); yield return null; }
+            Destroy(bg.gameObject);
+        }
+
+        static float Ease(float t) { t = Mathf.Clamp01(t); return 1f - (1f - t) * (1f - t) * (1f - t); }
+
+        // ---------- acilir pencere
+        public RectTransform Popup(float w, float h, string titleKey, out GameObject handle, bool closeButton = true)
+        {
+            var go = new GameObject("Popup", typeof(RectTransform));
+            go.layer = 5;
+            var rt = UI.Stretch((RectTransform)go.transform);
+            rt.SetParent(PopupLayer, false);
+            UI.Stretch(rt);
+            var dim = UI.FullDim(rt, 0.74f);
+            var panel = UI.Panel(rt, "Panel", Anc.C, 0, 0, w, h);
+            panel.Top = Pal.Hex("161B26", 0.97f); panel.Bottom = Pal.Hex("0C0F15", 0.98f);
+            UI.Box(panel.transform, "TopLine", Anc.TL, 0, 0, w, 4, Pal.Red2);
+            if (!string.IsNullOrEmpty(titleKey))
+                UI.L(panel.transform, titleKey, Anc.TL, 34, 18, w - 140, 60, UI.FBlack, 38, Color.white, TextAnchor.MiddleLeft, true);
+            GameObject self = go;
+            if (closeButton)
+            {
+                var x = UI.Button(panel.transform, "", Anc.TR, 18, 18, 60, 60, UI.Btn.Dark, () => ClosePopup(self), 0, 0f);
+                var xt = UI.Label(x.transform, "X", Anc.C, 0, 0, 60, 60, UI.FBlack, 30, Color.white, TextAnchor.MiddleCenter);
+                xt.text = "X";
+                UI.Hit(dim.rectTransform, () => ClosePopup(self), Sfx.Back);
+            }
+            handle = go;
+            _popups.Add(go);
+            StartCoroutine(PopIn(panel.rectTransform));
+            return panel.rectTransform;
+        }
+
+        IEnumerator PopIn(RectTransform rt)
+        {
+            float t = 0f;
+            while (t < 0.2f && rt != null)
+            {
+                t += Time.unscaledDeltaTime;
+                float k = Ease(t / 0.2f);
+                rt.localScale = Vector3.one * Mathf.Lerp(0.86f, 1f, k);
+                yield return null;
+            }
+            if (rt != null) rt.localScale = Vector3.one;
+        }
+
+        public void ClosePopup(GameObject go)
+        {
+            if (go == null) return;
+            _popups.Remove(go);
+            Destroy(go);
+        }
+
+        public void CloseAllPopups()
+        {
+            foreach (var p in _popups) if (p != null) Destroy(p);
+            _popups.Clear();
+        }
+
+        public bool PopupOpen { get { return _popups.Count > 0; } }
+
+        /// <summary>Evet/Hayir onayi.</summary>
+        public void Confirm(string titleKey, string bodyText, string yesKey, Action yes, UI.Btn yesStyle = UI.Btn.Gold)
+        {
+            GameObject h;
+            var p = Popup(900, 470, titleKey, out h);
+            var body = UI.Label(p, "Body", Anc.TL, 40, 100, 820, 200, UI.FBold, 28, Pal.Grey, TextAnchor.UpperLeft);
+            body.text = bodyText;
+            UI.Button(p, "common.cancel", Anc.BL, 40, 36, 330, 84, UI.Btn.Dark, () => ClosePopup(h));
+            UI.Button(p, yesKey, Anc.BR, 40, 36, 400, 84, yesStyle, () => { ClosePopup(h); if (yes != null) yes(); });
+        }
+
+        public void Info(string titleKey, string bodyText)
+        {
+            GameObject h;
+            var p = Popup(900, 470, titleKey, out h);
+            var body = UI.Label(p, "Body", Anc.TL, 40, 100, 820, 220, UI.FBold, 28, Pal.Grey, TextAnchor.UpperLeft);
+            body.text = bodyText;
+            UI.Button(p, "common.ok", Anc.BC, 0, 36, 360, 84, UI.Btn.Gold, () => ClosePopup(h));
+        }
+
+        public void TxError(TxResult r)
+        {
+            AudioSynth.I.Play(Sfx.Error);
+            switch (r)
+            {
+                case TxResult.NotEnoughCash: Toast("err.cash"); break;
+                case TxResult.NotEnoughGold: Toast("err.gold"); break;
+                case TxResult.MaxLevel: Toast("err.max"); break;
+                case TxResult.NeedProCard: Toast("err.procard"); break;
+                case TxResult.LastCar: Toast("err.lastcar"); break;
+                case TxResult.AlreadyOwned: Toast("err.owned"); break;
+                default: Toast("err.generic"); break;
+            }
+        }
+    }
+
+    /// <summary>Centik/kamera deligi icin guvenli alan.</summary>
+    public sealed class SafeArea : MonoBehaviour
+    {
+        Rect _last;
+        RectTransform _rt;
+        void Awake() { _rt = (RectTransform)transform; Apply(); }
+        void Update() { if (Screen.safeArea != _last) Apply(); }
+        void Apply()
+        {
+            var r = Screen.safeArea;
+            _last = r;
+            if (Screen.width <= 0 || Screen.height <= 0) return;
+            Vector2 mn = r.position, mx = r.position + r.size;
+            mn.x /= Screen.width; mn.y /= Screen.height; mx.x /= Screen.width; mx.y /= Screen.height;
+            _rt.anchorMin = mn; _rt.anchorMax = mx;
+            _rt.offsetMin = Vector2.zero; _rt.offsetMax = Vector2.zero;
+        }
+    }
+}

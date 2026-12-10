@@ -1,0 +1,93 @@
+using System;
+
+namespace LR.Economy
+{
+    public enum Part : byte { Motor, Aktarma, Turbo, Nitro, Lastik, Suspansiyon, Fren, Aerodinamik }
+
+    /// <summary>
+    /// PR ve yukseltme hesaplari. Sartnamedeki 0.32/0.34/0.18/0.16 agirliklari, parcalarin
+    /// hiz/ivme/kontrol/nitro katkisini dagitmak icin kullanilir; PR stok ile maks arasinda
+    /// bu agirlikli ilerlemeyle hesaplanir (boylece PR her zaman katalogdaki aralikta kalir).
+    /// </summary>
+    public static class UpgradeMath
+    {
+        public const int PartCount = 8;
+        public const int MaxLevel = 10;
+        public const int ProTiers = 3;           // Pro Ayar A/B/C
+        public const float ProShare = 0.15f;     // ilerlemenin %15'i Pro ayarlardan
+        public const double CostGrowth = 1.38;
+
+        // Parca -> (hiz, ivme, kontrol, nitro) katkisi
+        static readonly float[,] Contrib =
+        {
+            {0.55f,0.45f,0f,0f},   // Motor
+            {0.30f,0.60f,0.10f,0f},// Aktarma
+            {0.45f,0.55f,0f,0f},   // Turbo
+            {0f,0f,0f,1f},         // Nitro
+            {0f,0.50f,0.50f,0f},   // Lastik
+            {0f,0.20f,0.80f,0f},   // Suspansiyon
+            {0f,0f,1f,0f},         // Fren
+            {0.60f,0f,0.40f,0f},   // Aerodinamik
+        };
+        static readonly float[] StatWeight = { 0.32f, 0.34f, 0.18f, 0.16f };
+
+        public static long BasePartCost(CarClass c)
+        {
+            switch (c) { case CarClass.S: return 110000; case CarClass.A: return 45000; default: return 12000; }
+        }
+
+        /// <summary>level -> level+1 maliyeti (level 1..9). Sartname: Base * 1.38^(Lv-1).</summary>
+        public static long LevelCost(CarClass c, int currentLevel)
+        {
+            if (currentLevel < 1 || currentLevel >= MaxLevel) throw new ArgumentOutOfRangeException(nameof(currentLevel));
+            return (long)Math.Round(BasePartCost(c) * Math.Pow(CostGrowth, currentLevel - 1) / 100.0) * 100;
+        }
+
+        static float PartWeight(int part)
+        {
+            float w = 0f;
+            for (int s = 0; s < 4; s++) w += Contrib[part, s] * StatWeight[s];
+            return w;
+        }
+
+        /// <summary>0..1 yukseltme ilerlemesi. levels: 1..10, pro: 0..3</summary>
+        public static float Progress(int[] levels, int[] pro)
+        {
+            float total = 0f, got = 0f;
+            for (int p = 0; p < PartCount; p++)
+            {
+                float w = PartWeight(p);
+                total += w;
+                float lv = (Clamp(levels[p], 1, MaxLevel) - 1) / (float)(MaxLevel - 1);
+                float pr = Clamp(pro[p], 0, ProTiers) / (float)ProTiers;
+                got += w * (lv * (1f - ProShare) + pr * ProShare);
+            }
+            return total > 0f ? got / total : 0f;
+        }
+
+        public static int PR(CarInfo car, int[] levels, int[] pro)
+        {
+            return (int)Math.Round(car.StockPR + (car.MaxPR - car.StockPR) * Progress(levels, pro));
+        }
+
+        /// <summary>Fizikte kullanilacak carpanlar: tork, kutle azalmasi, tutus, nitro gucu.</summary>
+        public static void PhysicsMultipliers(int[] levels, int[] pro, out float torque, out float grip, out float nitro, out float drag)
+        {
+            float[] s = new float[4];
+            float[] w = new float[4];
+            for (int p = 0; p < PartCount; p++)
+            {
+                float lv = (Clamp(levels[p], 1, MaxLevel) - 1) / (float)(MaxLevel - 1) * (1f - ProShare) + Clamp(pro[p], 0, ProTiers) / (float)ProTiers * ProShare;
+                for (int k = 0; k < 4; k++) { s[k] += Contrib[p, k] * lv; w[k] += Contrib[p, k]; }
+            }
+            float speed = s[0] / w[0], accel = s[1] / w[1], ctrl = s[2] / w[2], nit = s[3] / w[3];
+            torque = 1f + 0.22f * accel + 0.08f * speed;
+            grip = 1f + 0.18f * ctrl;
+            nitro = 1f + 0.40f * nit;
+            drag = 1f - 0.10f * speed;
+        }
+
+        static int Clamp(int v, int a, int b) { return v < a ? a : (v > b ? b : v); }
+        static float Clamp(float v, float a, float b) { return v < a ? a : (v > b ? b : v); }
+    }
+}

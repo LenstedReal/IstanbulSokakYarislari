@@ -1,0 +1,14 @@
+{
+    "name": "LR.Game.Editor",
+    "rootNamespace": "LR.EditorTools",
+    "references": ["LR.SharedPhysics", "LR.Economy", "LR.Game", "UnityEngine.UI"],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

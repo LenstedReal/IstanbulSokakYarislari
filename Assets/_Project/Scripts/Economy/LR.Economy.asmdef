@@ -1,0 +1,14 @@
+{
+    "name": "LR.Economy",
+    "rootNamespace": "LR.Economy",
+    "references": ["LR.SharedPhysics"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}
