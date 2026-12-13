@@ -10,6 +10,7 @@
 | 4 | **Koleksiyon / Dükkân** | Kart düzeni yenilendi: ad, PR, fiyat ve düğmeler ayrı satırlarda, üst üste binmez |
 | 5 | **Çıkartma** | Önizleme kutuları artık dolu (görsel yükleme hatası); çıkartma kapı yüzeyine 4 mm mesafede oturur (havada durmaz, gövdeye gömülmez) |
 | 6 | **Boya** | Açık renklerde (beyaz, gümüş, sarı) metaliklik düşük: kirli griye dönmez; koyu renkler parlak metalik kalır |
+| 7 | **LR ve plaka** | Plakalar büyüdü (60 × 12,7 cm, okunur), LR amblemi büyüdü (22–30 cm); ikisi de modeldeki yerin tam ortasına, yüzeyin kendi eğimiyle ve 3 mm mesafede oturur (eğri durma, havada kalma, gövdeye gömülme yok); amblem büyüyen plakayla çakışmaz |
 
 ## 1.3.1 — İngilizce paket adı ve sürüm
 
