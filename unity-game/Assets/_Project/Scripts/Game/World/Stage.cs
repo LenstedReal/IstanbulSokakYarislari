@@ -247,8 +247,8 @@ namespace LR.Game
             _gapZoom = Mathf.Lerp(_gapZoom, Mathf.Clamp(Mathf.Abs(gap) * 0.55f, 0f, 16f), 1f - Mathf.Exp(-dt * 3f));
             _followX = _follow.position.z + _frameOff;
             // kamera kaldirimin icinde (yakin bina cephesi x = 9.2): arac yolda, sehir arkada
-            Vector3 pos = new Vector3(8.4f, 1.45f, _followX - 0.8f);
-            Vector3 look = new Vector3(-3.0f, 2.05f, _followX);
+            Vector3 pos = new Vector3(8.4f, 1.55f, _followX - 0.8f);
+            Vector3 look = new Vector3(-3.0f, 1.55f, _followX);   // arac ekranin dikey ortasinda: devir saatinin ustunde kalir
             if (_shake > 0.001f)
             {
                 pos += new Vector3(0f, Mathf.Sin(Time.time * 61f) * _shake * 0.04f, Mathf.Sin(Time.time * 47f) * _shake * 0.05f);
@@ -259,7 +259,7 @@ namespace LR.Game
             float fovTarget = 54f + Mathf.Clamp(speed * 0.06f, 0f, 6f) + _gapZoom;   // rakip uzaklasinca ikisini de kadraja al
             if (rig != null && rig.Sim != null && rig.Sim.NitroActive) fovTarget += 4f;
             Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, Fov(fovTarget), 1f - Mathf.Exp(-dt * 4f));
-            if (Post != null) Post.SpeedBlur = GameSettings.MotionBlur ? Mathf.Clamp01((speed - 25f) / 55f) : 0f;
+            if (Post != null) Post.SpeedBlur = GameSettings.MotionBlur ? Mathf.Clamp01((speed - 30f) / 70f) * 0.22f : 0f;   // eskisinin ~%20'si: goz yormaz
         }
 
         void UpdateFinish(float dt)
@@ -270,7 +270,7 @@ namespace LR.Game
             Cam.transform.position = Vector3.Lerp(Cam.transform.position, target, 1f - Mathf.Exp(-dt * 5f));
             Cam.transform.LookAt(new Vector3(p.x, 0.8f, p.z + 0.6f));
             Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, Fov(38f), dt * 3f);
-            if (Post != null) Post.SpeedBlur = Mathf.MoveTowards(Post.SpeedBlur, 0.35f, dt);
+            if (Post != null) Post.SpeedBlur = Mathf.MoveTowards(Post.SpeedBlur, GameSettings.MotionBlur ? 0.06f : 0f, dt);
         }
     }
 }

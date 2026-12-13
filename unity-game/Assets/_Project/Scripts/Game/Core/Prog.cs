@@ -203,6 +203,13 @@ namespace LR.Game
 
         /// <summary>Yeni tamamlanan basarilar icin bildirim (bir kez).</summary>
         static readonly HashSet<string> _announced = new HashSet<string>();
+        /// <summary>Acilista: daha once ulasilmis (alinmamis) basarilar yeniden "acildi" diye duyurulmaz; yalnizca bu oturumda yeni ulasilanlar.</summary>
+        public static void PrimeAnnouncements()
+        {
+            if (P == null) return;
+            foreach (var a in Achievements) if (AchClaimable(a)) _announced.Add(a.Id);
+        }
+
         public static void AnnounceAchievements()
         {
             foreach (var a in Achievements)

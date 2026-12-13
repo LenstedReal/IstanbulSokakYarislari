@@ -25,7 +25,6 @@ namespace LR.Game
         Shape[] _chev = new Shape[2];
         float _fbT, _fb2T;
         const float TachFrom = 215f, TachTo = -35f;   // derece (0 = sag)
-        GameObject _pausePanel;
 
         // HUD onbellegi: deger degismedikce dize/mesh yeniden uretilmez (karede bellek ayirma yok)
         static readonly string[] IntStr = BuildIntStr(1000);
@@ -58,15 +57,10 @@ namespace LR.Game
 
         protected override void Build()
         {
-            // ust: duraklat + pist
-            var pause = UI.Box(Root, "Pause", Anc.TL, 22, 20, 60, 60, new Color(0, 0, 0, 0.45f));
-            pause.Circle = true; pause.Border = 3f; pause.BorderColor = new Color(1, 1, 1, 0.85f);
-            UI.Box(pause.transform, "B1", Anc.C, -8, 0, 8, 22, Color.white);
-            UI.Box(pause.transform, "B2", Anc.C, 8, 0, 8, 22, Color.white);
-            UI.Hit(pause.rectTransform, Pause);
-            _city = UI.Label(Root, "City", Anc.TL, 98, 16, 540, 44, UI.FBlack, 34, Color.white);
+            // ust: pist adi (yarista duraklatma yok: Asphalt tarzi kesintisiz yaris)
+            _city = UI.Label(Root, "City", Anc.TL, 26, 16, 600, 44, UI.FBlack, 34, Color.white);
             UI.Shadow(_city);
-            _sub = UI.Label(Root, "Sub", Anc.TL, 100, 58, 550, 28, UI.FBold, 17, Pal.Hex("DFE4EC"));   // ilerleme cubugu/fark yazisi (x 660) ile cakismaz
+            _sub = UI.Label(Root, "Sub", Anc.TL, 28, 58, 600, 28, UI.FBold, 17, Pal.Hex("DFE4EC"));   // ilerleme cubugu/fark yazisi (x 660) ile cakismaz
             UI.Shadow(_sub);
             // ilerleme
             var bar = UI.Box(Root, "Prog", Anc.TL, 660, 24, 700, 10, Pal.Hex("0B0B0F", 0.72f));
@@ -103,7 +97,8 @@ namespace LR.Game
             _skip = UI.L(Root, "race.tap_skip", Anc.BC, 0, 424, 700, 40, UI.FXB, 22, new Color(1, 1, 1, 0.7f), TextAnchor.MiddleCenter, true);
 
             // devir saati
-            var tach = UI.Rect(Root, "Tach"); UI.Place(tach, Anc.BC, 0, 10, 400, 400);
+            var tach = UI.Rect(Root, "Tach"); UI.Place(tach, Anc.BC, 0, -24, 400, 400);
+            tach.pivot = new Vector2(0.5f, 0f); tach.localScale = Vector3.one * 0.72f;   // kucuk devir saati: arac ekranin ortasinda gorunur kalir
             var glow = UI.Ring(tach, "Glow", Anc.C, 0, 0, 392, 14, Pal.Hex("E3263A", 0.22f));
             var tbg = UI.Box(tach, "Bg", Anc.C, 0, 0, 372, 372, Color.white); tbg.Circle = true;
             tbg.SetGradient(Pal.Hex("1A1C22", 0.86f), Pal.Hex("07080B", 0.92f));
@@ -210,8 +205,6 @@ namespace LR.Game
             var dist = Root.Find("Prog/Dist");
             if (dist != null) dist.GetComponent<Text>().text = Mathf.RoundToInt(s.Distance) + " m";
             _fb.text = ""; _fb2.text = "";
-            if (_pausePanel != null) Destroy(_pausePanel);
-            _paused = false;
             ResetHudCache();
             _unit.text = Loc.T(GameSettings.SpeedUnitKey);
         }
@@ -221,15 +214,6 @@ namespace LR.Game
             if (_rc != null) _rc.Feedback -= OnFeedback;
             Time.timeScale = 1f;
             AudioListener.pause = false;   // duraklatilmis yaristan cikista ses kilitli kalmasin
-            _paused = false;
-        }
-
-        // uygulama arka plana gecince yaris duraklar (geri donuste oyuncu devam'a basar)
-        void OnApplicationPause(bool paused)
-        {
-            if (!paused || _paused || !Visible || _rc == null) return;
-            var st = _rc.StageNow;
-            if (st == RaceStage.Countdown || st == RaceStage.Racing) Pause();
         }
 
         void OnFeedback(string key, Color c)
@@ -240,11 +224,9 @@ namespace LR.Game
             _fb.rectTransform.localScale = Vector3.one * 1.25f;
         }
 
-        bool _paused;
 
         void Update()
         {
-            if (_paused && _pausePanel == null) { _paused = false; Time.timeScale = 1f; AudioListener.pause = false; }
             if (!Visible || _rc == null || _rc.S == null) return;
             var me = _rc.S.PlayerEntry;
             if (me == null || me.Sim == null) return;
@@ -417,38 +399,6 @@ namespace LR.Game
             a.From = Lerp(lo); a.To = Lerp(hi); a.Fill = 1f; a.SetVerticesDirty();
         }
 
-        void Pause()
-        {
-            if (_rc == null || _rc.StageNow == RaceStage.Done) return;
-            Time.timeScale = 0f;
-            AudioListener.pause = true;
-            _paused = true;
-            GameObject h;
-            var p = UIRoot.I.Popup(760, 470, "race.paused", out h, false);
-            _pausePanel = h;
-            UI.Button(p, "race.resume", Anc.TC, 0, 120, 520, 84, UI.Btn.Gold, () => { UIRoot.I.ClosePopup(h); Time.timeScale = 1f; AudioListener.pause = false; }, 32);
-            UI.Button(p, "race.restart", Anc.TC, 0, 220, 520, 76, UI.Btn.Dark, () =>
-            {
-                var s = _rc.S;
-                // bahisli modlarda yeniden baslatma yok: menu acik ve yaris duraklatilmis kalir
-                if (s.Mode == RaceMode.PinkSlip || s.Mode == RaceMode.Bet || s.Mode == RaceMode.FourP) { UIRoot.I.Toast("race.no_restart"); return; }
-                UIRoot.I.ClosePopup(h); _pausePanel = null; Time.timeScale = 1f; AudioListener.pause = false; _paused = false;
-                _rc.Restart();
-            }, 28);
-            UI.Button(p, "race.quit", Anc.TC, 0, 312, 520, 76, UI.Btn.Red, () =>
-            {
-                // onay acikken yaris duraklatilmis kalir; vazgecilirse duraklatma menusune donulur
-                var s = _rc.S;
-                if (s != null && s.Mode == RaceMode.PinkSlip)
-                {
-                    // ruhsat yarisindan kacis yok: cikmak araci kaybettirir
-                    string carName = VehicleCatalog.Get(s.PlayerEntry.CarId).Name;
-                    UIRoot.I.Confirm("race.quit", Loc.T("race.quit_pink_body", carName), "race.quit", () => { UIRoot.I.ClosePopup(h); Time.timeScale = 1f; AudioListener.pause = false; _paused = false; _rc.Forfeit(); }, UI.Btn.Red);
-                }
-                else UIRoot.I.Confirm("race.quit", Loc.T("race.quit_body"), "race.quit", () => { UIRoot.I.ClosePopup(h); Time.timeScale = 1f; AudioListener.pause = false; _paused = false; _rc.Abort(); }, UI.Btn.Red);
-            }, 28);
-        }
-
-        public override void OnBack() { Pause(); }
+        public override void OnBack() { }   // yarista geri tusu yok sayilir (duraklatma/kacis yok)
     }
 }

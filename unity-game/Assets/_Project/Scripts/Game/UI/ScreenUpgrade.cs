@@ -26,7 +26,7 @@ namespace LR.Game
         protected override void Build()
         {
             _carName = UI.Label(Root, "Car", Anc.TL, 40, 104, 900, 56, UI.FBlack, 40, UIX.Snow);
-            UI.L(Root, "upgrade.title", Anc.TL, 40, 156, 600, 34, UI.FXB, 22, UIX.Crimson, TextAnchor.MiddleLeft, true);
+            UI.L(Root, "upgrade.title", Anc.TL, 40, 164, 600, 34, UI.FXB, 22, UIX.Crimson, TextAnchor.MiddleLeft, true);
             bool icons = UIX.Has("Icons/set/" + PartIcons[0]);
             var list = UIX.GlassPanel(Root, "Parts", Anc.TL, 30, 200, 820, 720);
             for (int i = 0; i < 8; i++)
