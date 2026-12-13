@@ -38,13 +38,14 @@ namespace LR.Game
             _leftCard = UI.Rect(Root, "Left"); UI.Place(_leftCard, Anc.TL, 28, 26, 600, 230);
             _rightCard = UI.Rect(Root, "Right"); UI.Place(_rightCard, Anc.TR, 28, 26, 600, 230);
 
-            _countdown = UI.Label(Root, "Count", Anc.TC, 0, 16, 700, 46, UI.FBlack, 30, Pal.Orange, TextAnchor.MiddleCenter);
+            _countdown = UI.Label(Root, "Count", Anc.TC, 0, 16, 620, 46, UI.FBlack, 30, Pal.Orange, TextAnchor.MiddleCenter);
             _turn = UI.Label(Root, "Turn", Anc.TC, 0, 58, 640, 50, UI.FBlack, 36, Pal.Gold, TextAnchor.MiddleCenter);
             UI.L(Root, "bet.total", Anc.TC, 0, 108, 500, 30, UI.FBold, 19, Pal.Hex("E8EBF0"), TextAnchor.MiddleCenter, true);
             _total = UI.Label(Root, "Total", Anc.TC, 0, 136, 640, 76, UI.FBlack, 64, Pal.Gold, TextAnchor.MiddleCenter);
             var dv = UI.Rect(Root, "Divider"); UI.Place(dv, Anc.TC, 0, 214, 420, 5);
             for (int i = 0; i < 13; i++) UI.Box(dv, "d", Anc.ML, i * 32.5f, 0, 26, 5, Pal.Gold);
-            _sub = UI.Label(Root, "Sub", Anc.TC, 0, 226, 900, 34, UI.FBold, 18, Pal.Grey, TextAnchor.MiddleCenter);
+            _sub = UI.Label(Root, "Sub", Anc.TC, 0, 226, 620, 34,   // yan kartlarla (28..628) cakismaz
+                UI.FBold, 18, Pal.Grey, TextAnchor.MiddleCenter);
 
             // bahis seridi
             _rail = UI.Rect(Root, "Rail"); UI.Place(_rail, Anc.TC, 0, 770, 1500, 86);
@@ -54,7 +55,7 @@ namespace LR.Game
             var sel = UI.Box(_rail, "Sel", Anc.C, 0, 0, 360, 80, new Color(0, 0, 0, 0.55f));
             sel.Border = 3f; sel.BorderColor = UIX.Gold;
             sel.SetGradient(Pal.A(UIX.Carbon, 0.7f), Pal.A(UIX.Carbon, 0.85f));
-            _railSel = UI.Label(sel.transform, "T", Anc.C, 0, 0, 260, 76, UI.FBlack, 42, Pal.Gold, TextAnchor.MiddleCenter);
+            _railSel = UI.Label(sel.transform, "T", Anc.C, 0, 0, 232, 76, UI.FBlack, 42, Pal.Gold, TextAnchor.MiddleCenter);
             var l = UI.Button(sel.transform, "", Anc.ML, 4, 0, 56, 76, UI.Btn.Ghost, () => Step(-1), 0, 0f);
             var lt = UI.Label(l.transform, "A", Anc.C, 0, -2, 56, 76, UI.FBlack, 48, Pal.Gold, TextAnchor.MiddleCenter); lt.text = "‹";
             var r = UI.Button(sel.transform, "", Anc.MR, 4, 0, 56, 76, UI.Btn.Ghost, () => Step(1), 0, 0f);
@@ -66,7 +67,7 @@ namespace LR.Game
             _flee = UI.Button(Root, "bet.flee", Anc.BL, 40, 44, 330, 84, UI.Btn.Dark, Flee, 30);
             _raise = UI.Button(Root, "bet.raise", Anc.BC, 0, 44, 380, 84, UI.Btn.Gold, Raise, 34);
             _goStrip = UI.Box(Root, "GoStrip", Anc.BR, 40, 132, 420, 40, new Color(0, 0, 0, 0.85f)).gameObject;
-            UI.L(_goStrip.transform, "bet.look_and_race", Anc.ML, 18, 0, 260, 36, UI.FXB, 18, Pal.Gold, TextAnchor.MiddleLeft, true);
+            UI.L(_goStrip.transform, "bet.look_and_race", Anc.ML, 18, 0, 218, 36, UI.FXB, 18, Pal.Gold, TextAnchor.MiddleLeft, true);
             _goStripAmt = UI.Label(_goStrip.transform, "A", Anc.MR, 18, 0, 160, 36, UI.FXB, 18, Color.white, TextAnchor.MiddleRight);
             _race = UI.Button(Root, "bet.race", Anc.BR, 40, 44, 420, 84, UI.Btn.Gold, Race, 44);
         }
@@ -92,9 +93,10 @@ namespace LR.Game
             UI.Box(inf.transform, "Edge", right ? Anc.TR : Anc.TL, 0, 0, 3, 120, right ? Pal.Grey : UIX.Crimson);
             Anc a = right ? Anc.TR : Anc.TL;
             TextAnchor al = right ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
-            var br = UI.Label(inf.transform, "Br", a, 112, 8, 330, 28, UI.FXB, 20, UIX.Gold, al); br.text = "LENSTEDREAL";
-            var md = UI.Label(inf.transform, "Md", a, 112, 34, 330, 36, UI.FXB, 26, Color.white, al); md.text = car.Name;
-            var st = UI.Label(inf.transform, "St", a, 112, 76, 360, 30, UI.FBold, 17, Color.white, al);
+            var br = UI.Label(inf.transform, "Br", a, 112, 8, 270, 28, UI.FXB, 20, UIX.Gold, al); br.text = "LENSTEDREAL";
+            var md = UI.Label(inf.transform, "Md", a, 112, 34, 270, 36, UI.FXB, 26, Color.white, al); md.text = car.Name;
+            var st = UI.Label(inf.transform, "St", a, 112, 76, 270, 30,   // PR kutusuyla (ic kenar 390..530) cakismaz
+                UI.FBold, 17, Color.white, al);
             st.text = "<color=#FFB800><b>" + Loc.T("bet.weight") + "</b></color> " + Loc.Money((long)e.Spec.MassKg) + " kg   <color=#FFB800><b>" + Loc.T("bet.torque") + "</b></color> " + Mathf.RoundToInt(CarTuning.Profile(e.CarId).PeakTorqueNm * e.Spec.TorqueScale) + " Nm";
             var pr = UI.Label(inf.transform, "PR", right ? Anc.TL : Anc.TR, 70, 30, 140, 60, UI.FBlack, 36, Color.white, right ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight);
             pr.text = e.PR.ToString();
@@ -343,7 +345,7 @@ namespace LR.Game
             if (_busy || _over) return;
             if (_s.Mode == RaceMode.PinkSlip)
             {
-                UIRoot.I.Confirm("bet.pink_confirm_title", Loc.T("bet.pink_confirm", VehicleCatalog.Get(_s.PlayerEntry.CarId).Name), "bet.race", () => StartCoroutine(StartRaceCountdown()), UI.Btn.Red);
+                UIRoot.I.Confirm("bet.pink_confirm_title", Loc.T("bet.pink_confirm", VehicleCatalog.Get(_s.PlayerEntry.CarId).Name), "bet.race", () => { if (_busy || _over) return; StartCoroutine(StartRaceCountdown()); }, UI.Btn.Red);
                 return;
             }
             if (SaveSystem.P.Cash < _stake) { UIRoot.I.TxError(TxResult.NotEnoughCash); return; }

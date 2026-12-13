@@ -21,7 +21,8 @@ namespace LR.Game
             _logo = UI.Img(Root, "LR", Anc.C, 0, 0, 520, 520, "Brand/lr_logo");
             // baslik karti iki katman: zemin ekrani her oranda tamamen doldurur (kirpilabilir, yalnizca karbon doku),
             // on katman (LR rozeti + baslik yazilari) asla kirpilmaz, ekranin yuksekligini ya da genisligini tam doldurur
-            _cardBg = UI.Img(Root, "CardBg", Anc.C, 0, 0, 1920, 1080, "Brand/title_card_bg", false);
+            var cardHost = Bleed.On(UI.Stretch(UI.Rect(Root, "CardBgHost")));   // zemin centik seridini de kaplar
+            _cardBg = UI.Img(cardHost, "CardBg", Anc.C, 0, 0, 1920, 1080, "Brand/title_card_bg", false);
             UI.Stretch(_cardBg.rectTransform);
             var fitBg = _cardBg.gameObject.AddComponent<AspectRatioFitter>();
             fitBg.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
@@ -145,7 +146,8 @@ namespace LR.Game
 
         protected override void Build()
         {
-            var bg = UI.Img(Root, "Bg", Anc.C, 0, 0, 1920, 1080, "Brand/loading_bg", false);
+            var bgHost = Bleed.On(UI.Stretch(UI.Rect(Root, "BgHost")));   // yukleme gorseli tam ekran (centik dahil)
+            var bg = UI.Img(bgHost, "Bg", Anc.C, 0, 0, 1920, 1080, "Brand/loading_bg", false);
             UI.Stretch(bg.rectTransform);
             bg.raycastTarget = true;
             var fitter = bg.gameObject.AddComponent<AspectRatioFitter>();
@@ -153,6 +155,7 @@ namespace LR.Game
             fitter.aspectRatio = 16f / 9f;   // yeni anahtar gorsel 2560x1440
             var shade = UI.Box(Root, "Shade", Anc.C, 0, 0, 10, 10, Color.white);
             UI.Stretch(shade.rectTransform);
+            Bleed.On(shade.rectTransform);
             shade.SetGradient(new Color(0, 0, 0, 0.15f), new Color(0, 0, 0, 0.85f));
             UI.Img(Root, "Logo", Anc.TC, 0, 70, 820, 410, "Brand/game_logo");
             UI.Img(Root, "BarFrame", Anc.BC, 0, 120, 1400, 88, "Brand/bar_frame", false);

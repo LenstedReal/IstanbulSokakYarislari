@@ -117,7 +117,7 @@ namespace LR.Game
             if (right != null) { right.position = new Vector3(2.15f, 0f, -2.4f); right.rotation = Quaternion.Euler(0f, 204f, 0f); }
             Cam.transform.position = new Vector3(0f, 1.0f, -8.4f);
             Cam.transform.LookAt(new Vector3(0f, 0.85f, -2.0f));
-            Cam.fieldOfView = 44f;
+            Cam.fieldOfView = Fov(44f);
         }
 
         // ---------- yaris
@@ -195,7 +195,7 @@ namespace LR.Game
             Cam.transform.LookAt(c);
             // aracin ekranda sola kaymasi
             Cam.transform.position += Cam.transform.right * -GarageScreenShift;
-            Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, 40f, dt * 4f);
+            Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, Fov(40f), dt * 4f);
         }
 
         void UpdateCinematic(float dt)
@@ -207,7 +207,16 @@ namespace LR.Game
             Vector3 basePos = _cinTarget.position;
             Cam.transform.position = basePos + Vector3.Lerp(_cinFrom, _cinTo, e);
             Cam.transform.LookAt(basePos + Vector3.Lerp(_cinLookFrom, _cinLookTo, e));
-            Cam.fieldOfView = Mathf.Lerp(_cinFovA, _cinFovB, e);
+            Cam.fieldOfView = Fov(Mathf.Lerp(_cinFovA, _cinFovB, e));
+        }
+
+        /// <summary>16:9 icin verilen dikey goruş acisini dar ekranlarda (4:3, 3:2) yatay kadraj ayni kalacak sekilde buyutur.</summary>
+        float Fov(float v16)
+        {
+            float a = Cam != null ? Cam.aspect : 16f / 9f;
+            if (a >= 16f / 9f - 0.01f) return v16;
+            float t = Mathf.Tan(v16 * 0.5f * Mathf.Deg2Rad) * (16f / 9f) / Mathf.Max(0.5f, a);
+            return Mathf.Min(80f, 2f * Mathf.Atan(t) * Mathf.Rad2Deg);
         }
 
         public bool CinematicDone { get { return Mode != CamMode.Cinematic || _cinT >= _cinDur; } }
@@ -223,8 +232,15 @@ namespace LR.Game
             if (rig != null && rig.Sim != null) speed = rig.Sim.SpeedMs;
             // kamera araca kilitli: aracin konumu dogrudan izlenir (gecikme yok), yalnizca kadraj kaymasi yumusatilir
             float lead = Mathf.Clamp(speed * 0.06f, 0f, 3.2f);
+            // kadraj acilmasi yalnizca CIK isaretinden sonra ve sahneleme farki dusulerek (geri sayimda kamera oynamaz)
             float gap = 0f;
-            if (_rival != null) gap = _rival.position.z - _follow.position.z;
+            if (_rival != null && rig != null && rig.Sim != null && rig.Sim.GoSignaled)
+            {
+                var rr = _rival.GetComponent<CarRig>();
+                if (rr != null && rr.Sim != null)
+                    gap = (rr.Sim.DistanceM - rr.Sim.Spec.StageGapM) - (rig.Sim.DistanceM - rig.Sim.Spec.StageGapM);
+                else gap = _rival.position.z - _follow.position.z;
+            }
             float frame = Mathf.Clamp(gap * 0.5f, -7f, 7f);
             _frameOff = Mathf.Lerp(_frameOff, lead + frame, 1f - Mathf.Exp(-dt * 4f));
             _gapZoom = Mathf.Lerp(_gapZoom, Mathf.Clamp(Mathf.Abs(gap) * 0.55f, 0f, 16f), 1f - Mathf.Exp(-dt * 3f));
@@ -241,7 +257,7 @@ namespace LR.Game
             Cam.transform.LookAt(look);
             float fovTarget = 54f + Mathf.Clamp(speed * 0.06f, 0f, 6f) + _gapZoom;   // rakip uzaklasinca ikisini de kadraja al
             if (rig != null && rig.Sim != null && rig.Sim.NitroActive) fovTarget += 4f;
-            Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, fovTarget, 1f - Mathf.Exp(-dt * 4f));
+            Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, Fov(fovTarget), 1f - Mathf.Exp(-dt * 4f));
             if (Post != null) Post.SpeedBlur = GameSettings.MotionBlur ? Mathf.Clamp01((speed - 25f) / 55f) : 0f;
         }
 
@@ -252,7 +268,7 @@ namespace LR.Game
             Vector3 target = new Vector3(Mathf.Min(p.x + 5.2f, 8.2f), 0.75f, p.z + 4.5f);
             Cam.transform.position = Vector3.Lerp(Cam.transform.position, target, 1f - Mathf.Exp(-dt * 5f));
             Cam.transform.LookAt(new Vector3(p.x, 0.8f, p.z + 0.6f));
-            Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, 38f, dt * 3f);
+            Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, Fov(38f), dt * 3f);
             if (Post != null) Post.SpeedBlur = Mathf.MoveTowards(Post.SpeedBlur, 0.35f, dt);
         }
     }

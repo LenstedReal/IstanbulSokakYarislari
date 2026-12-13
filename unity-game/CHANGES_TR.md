@@ -1,5 +1,15 @@
 # İSTANBUL SOKAK YARIŞLARI — Değişiklikler
 
+## 1.1.1 — oyun içi hata düzeltmeleri
+
+| # | Alan | Değişiklik |
+|---|---|---|
+| 1 | **Tam ekran / çentik** | Oyun her zaman tam ekran (durum ve gezinme çubuğu gizli, uygulamaya dönüşte yeniden gizlenir); arka planlar, karartmalar ve üst bant çentik şeridine kadar uzanır |
+| 2 | **Yarış kamerası** | Kadraj açılması yalnızca ÇIK işaretinden sonra (geri sayımda kamera oynamaz); 4:3 ve 3:2 ekranlarda yatay kadraj 16:9 ile aynı |
+| 3 | **Duraklatma menüsü** | "Baştan başla" düğmesi menüyü kapatıp yarışı yeniden başlatır; bahisli modlarda menü ikinci kez açılmaz |
+| 4 | **Üst üste binen yazılar** | Yarış: geri bildirim yazıları kalkış afişinin altına alındı, hız/birim ve nitro yazıları ayrıldı. Bahis: kart yazıları PR kutusuyla, alt yazı yan kartlarla, bahis rayı okları ve "bak ve yarış" şeridi ayrıldı. Garaj: araç adı PR ile çakışmaz |
+| 5 | **Mantık** | Ruhsat onayında çift dokunuş iki geri sayım başlatmaz; bozuk kayıtta araç listesi boşsa oyun çökmez |
+
 ## 1.1.0 — baştan yenileme
 
 Kayıtlar korunur (kayıt dosyası ve alan adları aynı). Unity'de derlenmedi, cihazda denenmedi; C# kodu her push'ta

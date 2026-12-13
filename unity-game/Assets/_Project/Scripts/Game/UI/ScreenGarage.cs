@@ -87,7 +87,8 @@ namespace LR.Game
             // sag bilgi paneli
             var pn = UIX.GlassPanel(Root, "Info", Anc.TR, 24, 120, 590, 560);
             UI.Box(pn.transform, "Accent", Anc.TL, 30, 12, 120, 4, UIX.Crimson, 3f);
-            _name = UI.Label(pn.transform, "Name", Anc.TL, 28, 18, 400, 56, UI.FBlack, 40, UIX.Snow);
+            _name = UI.Label(pn.transform, "Name", Anc.TL, 28, 18, 310, 56,   // PR (346..496) ve sinif rozetiyle cakismaz
+                UI.FBlack, 40, UIX.Snow);
             _classBadge = UI.Box(pn.transform, "Cls", Anc.TR, 26, 22, 58, 50, Pal.Red2, 12f);
             _classBadge.Border = 2f; _classBadge.BorderColor = Color.white;
             _classText = UI.Label(_classBadge.transform, "C", Anc.C, 0, 0, 58, 50, UI.FBlack, 30, Color.white, TextAnchor.MiddleCenter);

@@ -113,6 +113,8 @@ namespace LR.EditorTools
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
             PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Low);
             PlayerSettings.Android.renderOutsideSafeArea = true;
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;   // tam ekran: durum/gezinme cubugu gizli
+            PlayerSettings.Android.startInFullscreen = true;
             PlayerSettings.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
             PlayerSettings.SetStackTraceLogType(LogType.Warning, StackTraceLogType.None);
         }
@@ -212,6 +214,8 @@ namespace LR.EditorTools
             PlayerSettings.SplashScreen.showUnityLogo = false;
             PlayerSettings.runInBackground = false;
             PlayerSettings.Android.renderOutsideSafeArea = true;
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;   // tam ekran: durum/gezinme cubugu gizli
+            PlayerSettings.Android.startInFullscreen = true;
             if (PlayerSettings.Android.minSdkVersion < AndroidSdkVersions.AndroidApiLevel24)
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
             var id = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
