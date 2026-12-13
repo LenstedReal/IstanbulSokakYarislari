@@ -4,7 +4,7 @@
 
 | # | Alan | Değişiklik |
 |---|---|---|
-| 1 | **Paket adı** | Android paket adı `com.lenstedreal.istanbulstreetracing` (İngilizce); her derlemede sabitlenir |
+| 1 | **Paket adı ve uygulama adı** | Android paket adı `com.lenstedreal.istanbulstreetracing`, telefonda görünen uygulama adı "Istanbul Street Racing" (ikisi de İngilizce); her derlemede sabitlenir |
 | 2 | **Sürüm** | Sürüm adı 1.3.1, sürüm kodu 131 (komut satırından sürüm verilmezse) |
 | 3 | **Yasal metinler** | Gizlilik/koşullar sayfaları ve mağaza metni yeni paket adı ve sürümle yeniden üretildi |
 
