@@ -13,6 +13,8 @@ namespace LR.Economy
         public string RimHex = "";
         public string CaliperHex = "";
         public string AeroHex = "";
+        public int RideLevel;   // 0 fabrika .. 3 en alcak (govde 1,5 cm adimla iner)
+        public int Sticker;     // 0 yok, 1..5 yan cikartma
     }
 
     [Serializable]

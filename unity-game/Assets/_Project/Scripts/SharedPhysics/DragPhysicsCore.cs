@@ -274,20 +274,17 @@ namespace LR.SharedPhysics
             float bt = input.Throttle ? BoostTarget(_stageRpm) * 0.6f : 0f;
             _boost = MoveToward(_boost, bt, (_s.TurboBoostMax / Math.Max(0.05f, _s.TurboSpoolSec)) * FixedDt);
 
-            // KALKIS KILIDI: basili tutulunca kurulur, CIK'tan sonra birakilinca kalkar (dokunmak tek basina kalkis yapmaz).
-            // CIK'tan once birakmak yalnizca kilidi acar (hatali kalkis yok). Kilitsiz oyuncu/yapay zeka CIK'tan sonra basarak kalkar.
+            // KALKIS KILIDI: geri sayimda basili tutulursa CIK aninda kendiliginden kalkar (milisaniyelik cikis).
+            // CIK'tan once birakmak yalnizca kilidi acar (hatali kalkis yok). CIK'tan sonra dokunmak da aninda kaldirir.
             if (input.LeftPressed)
             {
                 if (_go && !_armed) { BeginLaunch(false); return; }
                 if (!_go) _armed = true;
             }
-            if (_armed && !input.LeftHeld)
-            {
-                _armed = false;
-                if (_go) { BeginLaunch(false); return; }
-                EarlyReleaseCount++;
-            }
-            if (_go && (_armed ? _goClock >= _s.AutoLaunchAfterGoSec + 1.0f : _goClock >= _s.AutoLaunchAfterGoSec)) { _armed = false; BeginLaunch(true); }
+            // kilit CIK aninda basiliysa araç o adimda (milisaniyede) kalkar: tepki ~0
+            if (_go && _armed) { _armed = false; BeginLaunch(false); return; }
+            if (_armed && !input.LeftHeld) { _armed = false; EarlyReleaseCount++; }   // CIK'tan once birakildi: ceza yok, kilit acilir
+            if (_go && _goClock >= _s.AutoLaunchAfterGoSec) BeginLaunch(true);
         }
 
         void BeginLaunch(bool forced)

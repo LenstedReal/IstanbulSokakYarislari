@@ -20,6 +20,16 @@ namespace LR.Game
         const float PlateW = 0.52f, PlateH = 0.11f;      // AB plaka olcusu (m)
         const float EmblemAspect = 2048f / 1040f;
 
+        public static Mesh SharedQuad { get { return Quad; } }
+        static readonly Material[] _stickers = new Material[6];
+        /// <summary>Yan cikartma malzemesi (Brand/cikartma_N), paylasilir.</summary>
+        public static Material StickerMat(int id)
+        {
+            if (id < 1 || id > 5) return null;
+            if (_stickers[id] == null) _stickers[id] = Mat("cikartma_" + id, 0f, 0.82f, 1.1f);
+            return _stickers[id];
+        }
+
         static Mesh Quad
         {
             get

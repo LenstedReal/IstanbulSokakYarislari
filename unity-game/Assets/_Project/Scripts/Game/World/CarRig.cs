@@ -348,6 +348,63 @@ namespace LR.Game
             SetMatColor("rim", look.RimHex);
             SetMatColor("caliper", look.CaliperHex);
             SetMatColor("carbon", look.AeroHex);
+            SetRideHeight(look.RideLevel);
+            SetSticker(look.Sticker);
+        }
+
+        public const int RideLevels = 4, StickerCount = 5;
+
+        /// <summary>Surus yuksekligi: govde tekerleklere gore 1,5 cm adimlarla alcalir (tekerlek yerinde kalir).</summary>
+        public void SetRideHeight(int level)
+        {
+            if (_pivot == null) return;
+            level = Mathf.Clamp(level, 0, RideLevels - 1);
+            _pivot.localPosition = new Vector3(0f, 0.36f - level * 0.015f, 0f);
+        }
+
+        /// <summary>Yan cikartma: govdenin iki yanina (kapi hizasi) LR cikartma dokusu. 0 = yok.</summary>
+        public void SetSticker(int id)
+        {
+            foreach (var old in GetComponentsInChildren<Transform>(true))
+                if (old != null && old.name.StartsWith("Sticker_")) Destroy(old.gameObject);
+            if (id <= 0 || id > StickerCount || _pivot == null) return;
+            // govde boyasi olan meshlerin arac koku uzayindaki sinirlari
+            var inv = transform.worldToLocalMatrix;
+            bool any = false; Bounds b = new Bounds();
+            foreach (var r in _pivot.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                bool paint = false;
+                foreach (var m in r.sharedMaterials) if (m != null && m.name == "paint") paint = true;
+                if (!paint) continue;
+                var mf = r.GetComponent<MeshFilter>(); if (mf == null || mf.sharedMesh == null) continue;
+                var mb = mf.sharedMesh.bounds; var mtx = inv * r.transform.localToWorldMatrix;
+                for (int k = 0; k < 8; k++)
+                {
+                    var c = mb.center + Vector3.Scale(mb.extents, new Vector3((k & 1) == 0 ? -1 : 1, (k & 2) == 0 ? -1 : 1, (k & 4) == 0 ? -1 : 1));
+                    var w = mtx.MultiplyPoint3x4(c);
+                    if (!any) { b = new Bounds(w, Vector3.zero); any = true; } else b.Encapsulate(w);
+                }
+            }
+            if (!any) return;
+            var mat = CarBranding.StickerMat(id);
+            if (mat == null) return;
+            float len = b.size.z, hgt = b.size.y;
+            float w2 = len * 0.52f, h2 = w2 * 0.25f;   // doku 4:1
+            float y = b.min.y + hgt * 0.40f;
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var go = new GameObject(s < 0 ? "Sticker_L" : "Sticker_R");
+                go.transform.SetParent(transform, false);
+                // govdenin en genis noktasinin hemen disinda (govdeye gomulmez)
+                go.transform.localPosition = new Vector3(b.center.x + s * (b.extents.x + 0.005f), y, b.center.z - len * 0.02f);
+                go.transform.localRotation = Quaternion.Euler(0f, s > 0 ? -90f : 90f, 0f);
+                go.transform.localScale = new Vector3(w2, h2, 1f);
+                go.transform.SetParent(_pivot, true);
+                go.AddComponent<MeshFilter>().sharedMesh = CarBranding.SharedQuad;
+                var mr = go.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = mat;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+            }
         }
 
         public void SetMatColor(string matName, string hex)

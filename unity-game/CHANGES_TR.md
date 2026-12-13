@@ -12,6 +12,9 @@
 | 6 | **Yarış görünümü** | Devir saati küçültüldü, kamera aracı ekranın ortasına alır (araç göstergenin arkasında kalmaz) |
 | 7 | **Yazı çakışmaları** | Yükseltme ekranında "YÜKSELTMELER" araç adının altına, bahiste "BAŞLIYOR" sayacı alt yazının altına alındı |
 | 8 | **Başarımlar** | Daha önce ulaşılmış başarımlar her açılışta yarış sonunda yeniden "açıldı" diye gösterilmez |
+| 9 | **Kalkış** | Kalkış kilidi geri sayımda basılıysa araç ÇIK anında, aynı fizik adımında (milisaniyede) fırlar; ÇIK'tan sonra dokunmak da anında kaldırır. ÇIK'tan önce bırakmak ceza değil, kilit açılır |
+| 10 | **Özelleştirme** | Plaka sekmesi kaldırıldı (plaka sabit); yerine SÜSPANSİYON (fabrika, −1,5 / −3 / −4,5 cm alçaltma) ve ÇIKARTMA (5 yan çıkartma: LR şerit, LENSTEDREAL, damalı + 07, alev, altın STREET) eklendi |
+| 11 | **Metinler** | Sonuç, bahis ve mod yazıları daha doğal ve duygulu (ör. "BU SEFER OLMADI", "Rakip yükseltti: … Var mısın?", "Sokak bunu unutmaz"); "DQ" yerine "DİSKALİFİYE", "TRK" yerine "TORK" |
 
 Bu sürüm 1.1.1 ve 1.1.2 düzeltmelerinin tamamını içerir.
 
