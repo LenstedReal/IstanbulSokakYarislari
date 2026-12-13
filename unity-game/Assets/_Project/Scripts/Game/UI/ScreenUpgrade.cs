@@ -223,21 +223,22 @@ namespace LR.Game
         static readonly string[] Rims = { "", "#C9CDD3", "#16181D", "#B8892E", "#C4121F", "#E8E9EC", "#1E88E5", "#3A3D44" };
         static readonly string[] Calipers = { "", "#E6192E", "#FFD600", "#1E88E5", "#22E56A", "#FF8A1F", "#E8E9EC", "#16181D" };
         static readonly string[] Aeros = { "", "#16181D", "#C4121F", "#E8E9EC", "#B8892E", "#1E88E5" };
-        public const long PaintCost = 15000, RimCost = 8000, CaliperCost = 5000, AeroCost = 10000;
+        public const long PaintCost = 15000, RimCost = 8000, CaliperCost = 5000, AeroCost = 10000, RideCost = 6000, StickerCost = 7000;
 
         protected override void Build()
         {
-            string[] t = { "custom.paint", "custom.rims", "custom.calipers", "custom.aero", "custom.plate" };
-            for (int i = 0; i < 5; i++)
+            // plaka sekmesi yok (plaka sabit: LENSTEDREAL); yerine surus yuksekligi ve cikartma
+            string[] t = { "custom.paint", "custom.rims", "custom.calipers", "custom.aero", "custom.ride", "custom.sticker" };
+            for (int i = 0; i < t.Length; i++)
             {
                 int k = i;
-                _tabs.Add(UI.Button(Root, t[i], Anc.BL, 30 + i * 250, 200, 240, 66, UI.Btn.Tab, () => { _tab = k; Refresh(); }, 20));
+                _tabs.Add(UI.Button(Root, t[i], Anc.BL, 30 + i * 232, 200, 222, 66, UI.Btn.Tab, () => { _tab = k; Refresh(); }, 20));
                 if (i < 2) UIX.ButtonIcon(_tabs[i], i == 0 ? "boya" : "jant");   // sekme ikonu: yazinin solunda
             }
             var pn = UIX.GlassPanel(Root, "Swatches", Anc.BL, 30, 20, 1860, 170);
             _grid = UI.Rect(pn.transform, "Grid");
             UI.Place(_grid, Anc.TL, 24, 20, 1810, 130);
-            _hint = UI.Label(Root, "Hint", Anc.BR, 40, 210, 600, 50, UI.FXB, 22, Pal.Grey, TextAnchor.MiddleRight);
+            _hint = UI.Label(Root, "Hint", Anc.BR, 40, 210, 440, 50, UI.FXB, 22, Pal.Grey, TextAnchor.MiddleRight);
         }
 
         public override void OnShow(object arg)
@@ -258,14 +259,31 @@ namespace LR.Game
             var p = SaveSystem.P;
             var own = p.Find(p.SelectedCarId);
             if (own == null) return;
-            if (_tab == 4)
+            if (_tab >= 4)
             {
-                var plate = UI.Box(_grid, "Plate", Anc.ML, 0, 0, 420, 100, Pal.Ink, 0f, 6f);
-                plate.Border = 5f; plate.BorderColor = Pal.Red2;
-                var pt = UI.Label(plate.transform, "T", Anc.C, 0, 0, 400, 90, UI.FBlack, 44, Color.white, TextAnchor.MiddleCenter);
-                pt.text = "LENSTEDREAL";
-                var info = UI.L(_grid, "custom.plate_info", Anc.ML, 460, 0, 1300, 110, UI.FBold, 24, Pal.Grey, TextAnchor.MiddleLeft);
-                UI.SetKey(_hint, "custom.plate_fixed");
+                bool ride = _tab == 4;
+                int cnt = ride ? CarRig.RideLevels : CarRig.StickerCount + 1;
+                int curV = ride ? own.RideLevel : own.Sticker;
+                long c2 = ride ? RideCost : StickerCost;
+                UI.SetKey(_hint, "custom.cost", Loc.T("cur.cash.n", Loc.Money(c2)));
+                for (int i = 0; i < cnt; i++)
+                {
+                    int v = i;
+                    float w = ride ? 220f : (i == 0 ? 120f : 260f);
+                    float x = ride ? i * 232f : (i == 0 ? 0f : 132f + (i - 1) * 272f);
+                    var sw = UI.Box(_grid, "V" + i, Anc.ML, x, 0, w, 100, Pal.Hex("2A2F3A"), 0f, 12f);
+                    sw.Border = v == curV ? 4f : 1.5f;
+                    sw.BorderColor = v == curV ? Pal.Gold : new Color(1, 1, 1, 0.25f);
+                    if (ride)
+                    {
+                        var lt = UI.Label(sw.transform, "T", Anc.C, 0, 0, w - 16, 90, UI.FXB, 24, Color.white, TextAnchor.MiddleCenter);
+                        lt.text = i == 0 ? Loc.T("custom.factory") : "-" + (i * 1.5f).ToString("0.#", Loc.Culture) + " cm";
+                    }
+                    else if (i == 0) UI.L(sw.transform, "custom.none", Anc.C, 0, 0, w - 12, 90, UI.FXB, 20, Color.white, TextAnchor.MiddleCenter, true);
+                    else UI.Img(sw.transform, "I", Anc.C, 0, 0, w - 16, (w - 16) / 4f, "Brand/cikartma_" + i);
+                    int tb = _tab;
+                    UI.Hit(sw.rectTransform, () => ApplyInt(tb, v, c2));
+                }
                 return;
             }
             string[] set = _tab == 0 ? Paints : (_tab == 1 ? Rims : (_tab == 2 ? Calipers : Aeros));
@@ -285,6 +303,23 @@ namespace LR.Game
                 int tab = _tab;
                 UI.Hit(sw.rectTransform, () => Apply(tab, hex, cost));
             }
+        }
+
+        void ApplyInt(int tab, int v, long cost)
+        {
+            var p = SaveSystem.P;
+            var own = p.Find(p.SelectedCarId);
+            if (own == null) return;
+            int cur = tab == 4 ? own.RideLevel : own.Sticker;
+            if (cur == v) return;
+            long price = v == 0 ? 0 : cost;
+            if (p.Cash < price) { UIRoot.I.TxError(TxResult.NotEnoughCash); return; }
+            p.Cash -= price;
+            if (tab == 4) own.RideLevel = v; else own.Sticker = v;
+            if (Stage.I.GarageCar != null) Stage.I.GarageCar.ApplyLook(own);
+            AudioSynth.I.Play(price > 0 ? Sfx.Cash : Sfx.Click);
+            Prog.Notify();
+            Refresh();
         }
 
         void Apply(int tab, string hex, long cost)
