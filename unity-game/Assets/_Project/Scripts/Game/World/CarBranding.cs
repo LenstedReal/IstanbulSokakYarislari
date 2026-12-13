@@ -17,7 +17,7 @@ namespace LR.Game
         static Mesh _quad;
         static readonly string[] BakedNames = { "Plate_Front", "Plate_Rear", "Emblem_Front", "Emblem_Rear" };
 
-        const float PlateW = 0.52f, PlateH = 0.11f;      // AB plaka olcusu (m)
+        const float PlateW = 0.60f, PlateH = 0.127f;     // plaka (doku 2048x432 orani); oyunda okunur buyuklukte
         const float EmblemAspect = 2048f / 1040f;
 
         public static Mesh SharedQuad { get { return Quad; } }
@@ -119,7 +119,7 @@ namespace LR.Game
             L.FrontPlate = Surface(pts, ground + Mathf.Clamp(hgt * 0.30f, 0.30f, 0.48f), true, PlateW * 0.5f);
             L.Emblem = Surface(pts, ground + Mathf.Clamp(hgt * 0.50f, 0.52f, 0.78f), true, 0.10f);
             L.RearPlate = Surface(pts, ground + Mathf.Clamp(hgt * 0.46f, 0.48f, 0.72f), false, PlateW * 0.5f);
-            L.EmblemW = Mathf.Clamp(width * 0.11f, 0.17f, 0.24f);
+            L.EmblemW = Mathf.Clamp(width * 0.14f, 0.22f, 0.30f);   // LR amblemi uzaktan da secilir
             // arka LR: bagaj kapaginda, arka plakanin ustunde
             if (L.RearPlate.Ok) L.RearEmblem = Surface(pts, L.RearPlate.Pos.y + 0.19f, false, 0.10f);
             // amblem plakayla cakismasin
@@ -130,6 +130,12 @@ namespace LR.Game
             Baked(car, "Plate_Rear", false, ref L.RearPlate);
             Baked(car, "Emblem_Front", true, ref L.Emblem);
             Baked(car, "Emblem_Rear", false, ref L.RearEmblem);
+            // buyutulmus plaka ile amblem cakismasin (merkezler arasi en az yarim yukseklikler toplami + 2 cm)
+            float eh = L.EmblemW / EmblemAspect;
+            float need = (PlateH + eh) * 0.5f + 0.02f;
+            if (L.Emblem.Ok && L.FrontPlate.Ok && L.Emblem.Pos.y - L.FrontPlate.Pos.y < need) ShiftUp(ref L.Emblem, need - (L.Emblem.Pos.y - L.FrontPlate.Pos.y), true);
+            float needR = (PlateH + eh * 0.9f) * 0.5f + 0.02f;
+            if (L.RearEmblem.Ok && L.RearPlate.Ok && L.RearEmblem.Pos.y - L.RearPlate.Pos.y < needR) ShiftUp(ref L.RearEmblem, needR - (L.RearEmblem.Pos.y - L.RearPlate.Pos.y), false);
             return L;
         }
 
@@ -139,10 +145,12 @@ namespace LR.Game
             if (t == null) return;
             var inv = car.worldToLocalMatrix;
             bool any = false; Bounds b = new Bounds();
+            Vector3 nsum = Vector3.zero;
             foreach (var mf in t.GetComponentsInChildren<MeshFilter>(true))
             {
-                if (mf.sharedMesh == null) continue;
-                var mb = mf.sharedMesh.bounds;
+                var mesh = mf.sharedMesh;
+                if (mesh == null) continue;
+                var mb = mesh.bounds;
                 var mtx = inv * mf.transform.localToWorldMatrix;
                 for (int i = 0; i < 8; i++)
                 {
@@ -150,11 +158,27 @@ namespace LR.Game
                     var w = mtx.MultiplyPoint3x4(c);
                     if (!any) { b = new Bounds(w, Vector3.zero); any = true; } else b.Encapsulate(w);
                 }
+                if (mesh.isReadable)
+                {
+                    var ns = mesh.normals;
+                    for (int i = 0; i < ns.Length; i++) nsum += mtx.MultiplyVector(ns[i]);
+                }
             }
             if (!any) return;
-            var pos = b.center;
-            pos.z = front ? b.max.z + 0.002f : b.min.z - 0.002f;
-            f.Pos = pos; f.Ok = true;
+            // yuzey normali: hazir parcanin kendi egimi (olculen egim baska yukseklikten gelebilir)
+            Vector3 n = nsum.sqrMagnitude > 1e-6f ? nsum.normalized : new Vector3(0f, 0f, front ? 1f : -1f);
+            if (front ? n.z < 0.2f : n.z > -0.2f) n = new Vector3(0f, 0f, front ? 1f : -1f);
+            f.Tilt = Mathf.Clamp(-Mathf.Atan2(n.y, front ? n.z : -n.z) * Mathf.Rad2Deg, -40f, 40f);
+            f.Pos = b.center + n * 0.003f;   // parcanin ortasi, yuzeyden 3 mm disarida
+            f.Ok = true;
+        }
+
+        /// <summary>Eğimli yuzeyde dikey kaydirma: z de yuzeyi izler.</summary>
+        static void ShiftUp(ref Fit f, float dy, bool front)
+        {
+            float k = Mathf.Tan(f.Tilt * Mathf.Deg2Rad);
+            f.Pos.y += dy;
+            f.Pos.z += dy * (front ? k : -k);
         }
 
         static Transform FindDeep(Transform t, string name)
