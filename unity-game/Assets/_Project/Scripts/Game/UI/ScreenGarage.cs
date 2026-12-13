@@ -85,7 +85,7 @@ namespace LR.Game
             }
 
             // sag bilgi paneli
-            var pn = UIX.GlassPanel(Root, "Info", Anc.TR, 24, 120, 590, 560);
+            var pn = UIX.GlassPanel(Root, "Info", Anc.TR, 24, 120, 590, 592);   // alt satir (KULLANIMDA/fiyat + dugme) ikinci stat satirinin altinda kalir
             UI.Box(pn.transform, "Accent", Anc.TL, 30, 12, 120, 4, UIX.Crimson, 3f);
             _name = UI.Label(pn.transform, "Name", Anc.TL, 28, 18, 310, 56,   // PR (346..496) ve sinif rozetiyle cakismaz
                 UI.FBlack, 40, UIX.Snow);

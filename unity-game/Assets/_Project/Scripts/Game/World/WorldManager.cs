@@ -590,7 +590,29 @@ namespace LR.Game
             foreach (var t in _root.GetComponentsInChildren<Transform>(true))
                 if (t.name == "Extras")
                     foreach (var r in t.GetComponents<Renderer>()) r.enabled = !on;
+            // garaj vitrininin cevresindeki kucuk nesneler (direk, kiosk, bank, cop kutusu) kamerayla arac arasina girmesin
+            if (on)
+            {
+                var g = Stage.GaragePos;
+                foreach (var r in _root.GetComponentsInChildren<MeshRenderer>(false))
+                {
+                    if (!r.enabled) continue;
+                    var b = r.bounds;
+                    if (b.size.magnitude > 24f) continue;   // yol, zemin, bina cepheleri kalir
+                    float dx = b.center.x - g.x, dz = b.center.z - g.z;
+                    if (dx * dx + dz * dz > 9f * 9f) continue;
+                    r.enabled = false;
+                    _garageHidden.Add(r);
+                }
+            }
+            else
+            {
+                foreach (var r in _garageHidden) if (r != null) r.enabled = true;
+                _garageHidden.Clear();
+            }
         }
+
+        readonly List<Renderer> _garageHidden = new List<Renderer>();
 
         public static Transform FindDeep(Transform t, string name)
         {

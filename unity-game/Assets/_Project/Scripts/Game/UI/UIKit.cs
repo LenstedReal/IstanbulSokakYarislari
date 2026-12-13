@@ -253,6 +253,7 @@ namespace LR.Game
             Sprite s;
             if (_sprites.TryGetValue(path, out s)) return s;
             var t = Resources.Load<Texture2D>("UI/" + path);
+            if (t == null) t = Resources.Load<Texture2D>(path);   // UI disindaki dokular (ör. Brand/cikartma_N onizlemesi)
             if (t == null) { _sprites[path] = null; return null; }
             t.wrapMode = TextureWrapMode.Clamp;
             s = UnityEngine.Sprite.Create(t, new UnityEngine.Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f), 100f);

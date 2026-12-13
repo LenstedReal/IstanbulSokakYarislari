@@ -1,5 +1,16 @@
 # İSTANBUL SOKAK YARIŞLARI — Değişiklikler
 
+## 1.3.1 (2. yama) — bahis akışı, garaj, koleksiyon, boya ve çıkartma
+
+| # | Alan | Değişiklik |
+|---|---|---|
+| 1 | **Bahis** | "BU BAHİSLE" kısayolu kaldırıldı: bahis koymadan yarışa geçilmez. Açılışta düğme "BAHİS KOY"; YARIŞ yalnızca rakibin artırmasını görmek (ya da ruhsat) için. Süre dolarsa seçili tutar bahis olarak konur, rakip cevap verir |
+| 2 | **Yarış ekranı** | Devir saati eski tam boyutuna döndü |
+| 3 | **Garaj** | Bilgi paneli uzadı: KULLANIMDA/fiyat ve düğme stat kutularının üstüne binmez; garaj vitrininin çevresindeki direk/kiosk gibi küçük nesneler kamerayla araç arasına girmez |
+| 4 | **Koleksiyon / Dükkân** | Kart düzeni yenilendi: ad, PR, fiyat ve düğmeler ayrı satırlarda, üst üste binmez |
+| 5 | **Çıkartma** | Önizleme kutuları artık dolu (görsel yükleme hatası); çıkartma kapı yüzeyine 4 mm mesafede oturur (havada durmaz, gövdeye gömülmez) |
+| 6 | **Boya** | Açık renklerde (beyaz, gümüş, sarı) metaliklik düşük: kirli griye dönmez; koyu renkler parlak metalik kalır |
+
 ## 1.3.1 — İngilizce paket adı ve sürüm
 
 | # | Alan | Değişiklik |

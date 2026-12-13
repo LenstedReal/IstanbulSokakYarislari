@@ -21,10 +21,10 @@ namespace LR.Game
         bool _myTurn, _busy, _opening;   // _opening: henuz kimse artirmadi, oyuncu acilis bahsini serbestce secer (azaltabilir)
         bool _over;                      // rakip kacti: oturum bitti, yalnizca garaja donulur
         float _turnTimer;
-        Text _turn, _total, _sub, _countdown, _rail0, _rail1, _railSel, _rail3, _rail4, _win, _goStripAmt;
+        Text _turn, _total, _sub, _countdown, _rail0, _rail1, _railSel, _rail3, _rail4, _win;
         RectTransform _rail, _leftCard, _rightCard;
         Button _flee, _raise, _race;
-        GameObject _goStrip, _pinkInfo;
+        GameObject _pinkInfo;
 
         protected override void Build()
         {
@@ -67,9 +67,6 @@ namespace LR.Game
             // butonlar
             _flee = UI.Button(Root, "bet.flee", Anc.BL, 40, 44, 330, 84, UI.Btn.Dark, Flee, 30);
             _raise = UI.Button(Root, "bet.raise", Anc.BC, 0, 44, 380, 84, UI.Btn.Gold, Raise, 34);
-            _goStrip = UI.Box(Root, "GoStrip", Anc.BR, 40, 132, 420, 40, new Color(0, 0, 0, 0.85f)).gameObject;
-            UI.L(_goStrip.transform, "bet.look_and_race", Anc.ML, 18, 0, 218, 36, UI.FXB, 18, Pal.Gold, TextAnchor.MiddleLeft, true);
-            _goStripAmt = UI.Label(_goStrip.transform, "A", Anc.MR, 18, 0, 160, 36, UI.FXB, 18, Color.white, TextAnchor.MiddleRight);
             _race = UI.Button(Root, "bet.race", Anc.BR, 40, 44, 420, 84, UI.Btn.Gold, Race, 44);
         }
 
@@ -228,15 +225,13 @@ namespace LR.Game
                 _rail3.text = _selIdx + 1 <= last ? RailLabel(_selIdx + 1) : "";
                 _rail4.text = _selIdx + 2 <= last ? RailLabel(_selIdx + 2) : "";
                 _win.text = Loc.T("bet.win_line", Loc.Money(_stake * 2), Loc.Money(p.Cash));
-                _goStripAmt.text = Loc.Money(_stake);
                 var rt = _raise.GetComponentInChildren<Text>();
-                if (rt != null) UI.SetKey(rt, PinkSel ? "bet.raise_pink" : "bet.raise");
+                if (rt != null) UI.SetKey(rt, PinkSel ? "bet.raise_pink" : (_opening ? "bet.place" : "bet.raise"));
                 _raise.interactable = _myTurn && !_busy && (PinkSel || _opening || _steps[_selIdx] > _stake);
             }
-            else _goStripAmt.text = Loc.T("bet.pink_short");
-            _race.interactable = _myTurn && !_busy && !_over;
+            // bahis koymadan yarisa gecilmez: acilista once ARTIR ile bahis konur; YARIS yalnizca rakibin artirmasini gormek (ya da ruhsat) icindir
+            _race.interactable = _myTurn && !_busy && !_over && (pink || !_opening);
             _flee.interactable = !_busy && !_over;
-            _goStrip.SetActive(_myTurn);
         }
 
         void Update()
@@ -266,6 +261,18 @@ namespace LR.Game
                     GameFlow.ReturnToGarage();
                     return;
                 }
+            }
+            if (_s.Mode == RaceMode.Bet && _opening)
+            {
+                // sure doldu ve henuz bahis konmadi: secili tutar bahis olarak konur, rakip cevap verir
+                _opening = false;
+                if (PinkSel) _selIdx = _steps.Length - 1;
+                _stake = _steps[Mathf.Clamp(_selIdx, 0, _steps.Length - 1)];
+                _myTurn = false;
+                AudioSynth.I.Play(Sfx.Coin);
+                Refresh();
+                StartCoroutine(RivalThinks());
+                return;
             }
             StartCoroutine(StartRaceCountdown());
         }
@@ -359,6 +366,7 @@ namespace LR.Game
                 UIRoot.I.Confirm("bet.pink_confirm_title", Loc.T("bet.pink_confirm", VehicleCatalog.Get(_s.PlayerEntry.CarId).Name), "bet.race", () => { if (_busy || _over) return; StartCoroutine(StartRaceCountdown()); }, UI.Btn.Red);
                 return;
             }
+            if (_opening) return;   // once bahis konmali
             if (SaveSystem.P.Cash < _stake) { UIRoot.I.TxError(TxResult.NotEnoughCash); return; }
             StartCoroutine(StartRaceCountdown());
         }
