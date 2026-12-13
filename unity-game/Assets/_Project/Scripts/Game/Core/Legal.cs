@@ -152,7 +152,7 @@ namespace LR.Game
         // METINLER (scripts/sitepages_isy.py bu dizeleri okur; adlarini degistirme)
         // =====================================================================================================================
 
-        const string PrivacyTr = @"Bu metin, İstanbul Sokak Yarışları oyununun (Android paket adı com.lenstedreal.istanbulsokakyarislari, sürüm {VERSION}) hangi verileri, ne için ve ne kadar süre işlediğini anlatır. 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamındaki aydınlatma metni de budur. Son güncelleme: {DATE}.
+        const string PrivacyTr = @"Bu metin, İstanbul Sokak Yarışları oyununun (Android paket adı com.lenstedreal.istanbulstreetracing, sürüm {VERSION}) hangi verileri, ne için ve ne kadar süre işlediğini anlatır. 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamındaki aydınlatma metni de budur. Son güncelleme: {DATE}.
 
 Kısaca: Oyun tamamen çevrimdışıdır. Hesap, sunucu, reklam, uygulama içi ödeme, analiz ya da çökme raporu aracı yoktur. Oyun internete bağlanmaz ve hiçbir veri göndermez. İlerlemen ve ayarların yalnızca telefonunda kalır; biz onları göremeyiz.
 
@@ -216,7 +216,7 @@ Oyun Unity ile geliştirildi. Oyun internet bağlantısı kullanmadığı için 
 
 Bu metin değişirse güncel hâli oyunda (Ayarlar › Hakkında › Gizlilik Politikası) ve web sayfasında yayımlanır: https://lenstedreal.github.io/istanbulsokakyarislari/privacy-policy.html";
 
-        const string PrivacyEn = @"This policy explains which data the game İstanbul Sokak Yarışları (Android package com.lenstedreal.istanbulsokakyarislari, version {VERSION}) processes, what for and for how long. It also serves as the information notice under Turkish Law No. 6698 on the Protection of Personal Data (KVKK). Last updated: {DATE}.
+        const string PrivacyEn = @"This policy explains which data the game İstanbul Sokak Yarışları (Android package com.lenstedreal.istanbulstreetracing, version {VERSION}) processes, what for and for how long. It also serves as the information notice under Turkish Law No. 6698 on the Protection of Personal Data (KVKK). Last updated: {DATE}.
 
 In short: The game is fully offline. There is no account, no server, no ads, no in-app payment and no analytics or crash-reporting tool. The game never connects to the internet and sends no data. Your progress and settings stay on your phone; we cannot see them.
 
@@ -280,7 +280,7 @@ The game is made with Unity. As the game does not use an internet connection, it
 
 If this policy changes, the current version is published in the game (Settings › About › Privacy Policy) and on the website: https://lenstedreal.github.io/istanbulsokakyarislari/privacy-policy.html";
 
-        const string TermsTr = @"İstanbul Sokak Yarışları'nı (Android paket adı com.lenstedreal.istanbulsokakyarislari) indirerek veya oynayarak bu koşulları kabul etmiş olursun. Bu koşullar aynı zamanda oyunun son kullanıcı lisans sözleşmesidir. Son güncelleme: {DATE}.
+        const string TermsTr = @"İstanbul Sokak Yarışları'nı (Android paket adı com.lenstedreal.istanbulstreetracing) indirerek veya oynayarak bu koşulları kabul etmiş olursun. Bu koşullar aynı zamanda oyunun son kullanıcı lisans sözleşmesidir. Son güncelleme: {DATE}.
 
 ## Oyunu kullanma
 
@@ -332,7 +332,7 @@ Oyun “olduğu gibi” sunulur. Yürürlükteki tüketici hakların saklı kalm
 
 Bu koşullara Türkiye Cumhuriyeti hukuku uygulanır; tüketici olarak yerleşim yerindeki tüketici hakem heyetine ve mahkemelere başvurma hakkın saklıdır. Koşullar değişirse güncel hâli oyunda (Ayarlar › Hakkında › Kullanım Koşulları) ve https://lenstedreal.github.io/istanbulsokakyarislari/terms.html adresinde yayımlanır. İletişim: contact.derbyarena@proton.me";
 
-        const string TermsEn = @"By downloading or playing İstanbul Sokak Yarışları (Android package com.lenstedreal.istanbulsokakyarislari) you accept these terms. These terms are also the game's end user licence agreement. Last updated: {DATE}.
+        const string TermsEn = @"By downloading or playing İstanbul Sokak Yarışları (Android package com.lenstedreal.istanbulstreetracing) you accept these terms. These terms are also the game's end user licence agreement. Last updated: {DATE}.
 
 ## Using the game
 

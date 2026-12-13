@@ -13,6 +13,9 @@ namespace LR.EditorTools
 {
     public static class BuildScript
     {
+        /// <summary>Surum komut satirindan verildiyse true (on-derleme kancasi ezmez).</summary>
+        public static bool ExplicitVersion;
+
         static Dictionary<string, string> Args()
         {
             var d = new Dictionary<string, string>();
@@ -63,9 +66,10 @@ namespace LR.EditorTools
             foreach (var f in fails) Debug.LogError("[LR] TEST: " + f);
             // test hatasi build'i durdurmaz; gunlukte gorunur
 
-            string version = Get(a, "buildVersion", PlayerSettings.bundleVersion);
+            string version = Get(a, "buildVersion", "");
             if (version.StartsWith("v")) version = version.Substring(1);
-            if (string.IsNullOrEmpty(version) || version == "none") version = "1.0.0";
+            ExplicitVersion = !string.IsNullOrEmpty(version) && version != "none" && version != "0.0.1";
+            if (!ExplicitVersion) version = "1.3.1";   // = ProjectSetup.Version
             PlayerSettings.bundleVersion = version;
             int code;
             if (int.TryParse(Get(a, "androidVersionCode", ""), out code) && code > 0) PlayerSettings.Android.bundleVersionCode = code;

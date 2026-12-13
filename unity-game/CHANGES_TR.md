@@ -1,5 +1,15 @@
 # İSTANBUL SOKAK YARIŞLARI — Değişiklikler
 
+## 1.3.1 — İngilizce paket adı ve sürüm
+
+| # | Alan | Değişiklik |
+|---|---|---|
+| 1 | **Paket adı** | Android paket adı `com.lenstedreal.istanbulstreetracing` (İngilizce); her derlemede sabitlenir |
+| 2 | **Sürüm** | Sürüm adı 1.3.1, sürüm kodu 131 (komut satırından sürüm verilmezse) |
+| 3 | **Yasal metinler** | Gizlilik/koşullar sayfaları ve mağaza metni yeni paket adı ve sürümle yeniden üretildi |
+
+Bu sürüm 1.1.1 ve 1.1.2 düzeltmelerinin tamamını içerir.
+
 ## 1.1.2 — videodaki hatalar
 
 | # | Alan | Değişiklik |
