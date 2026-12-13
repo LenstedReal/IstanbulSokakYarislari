@@ -217,6 +217,8 @@
  "race.nitro_ready": "LISTO · TOCA",
  "race.launch_lock": "BLOQUEO\nSALIDA",
  "race.brake": "FRENO",
+ "race.locked": "BLOQUEADO",
+ "fb.early_release": "¡DEMASIADO PRONTO! MANTÉN DE NUEVO",
  "race.hold": "mantén",
  "race.release_go": "suelta en verde",
  "race.gas": "GAS",

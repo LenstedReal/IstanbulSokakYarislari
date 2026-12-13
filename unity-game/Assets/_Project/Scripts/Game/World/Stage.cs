@@ -105,7 +105,7 @@ namespace LR.Game
             Mode = CamMode.Garage;
             Time.timeScale = 1f;
             if (Post != null) Post.SpeedBlur = 0f;
-            if (WorldManager.I != null) WorldManager.I.Follow = Cam.transform;
+            if (WorldManager.I != null) { WorldManager.I.Follow = Cam.transform; WorldManager.I.GarageClear(true); }
             HideGarageCar(false);
         }
 
@@ -113,6 +113,7 @@ namespace LR.Game
         public void EnterBet(Transform left, Transform right)
         {
             Mode = CamMode.Bet;
+            if (WorldManager.I != null) WorldManager.I.GarageClear(false);
             if (left != null) { left.position = new Vector3(-2.15f, 0f, -2.4f); left.rotation = Quaternion.Euler(0f, 156f, 0f); }
             if (right != null) { right.position = new Vector3(2.15f, 0f, -2.4f); right.rotation = Quaternion.Euler(0f, 204f, 0f); }
             Cam.transform.position = new Vector3(0f, 1.0f, -8.4f);
@@ -126,7 +127,7 @@ namespace LR.Game
             _follow = player; _rival = rival;
             _followX = 0f; _frameOff = 0f; _gapZoom = 0f;
             Mode = CamMode.RaceSide;
-            if (WorldManager.I != null) WorldManager.I.Follow = Cam.transform;
+            if (WorldManager.I != null) { WorldManager.I.Follow = Cam.transform; WorldManager.I.GarageClear(false); }
         }
 
         public void Cinematic(Transform target, Vector3 fromOff, Vector3 toOff, Vector3 lookFrom, Vector3 lookTo, float dur, float fovA, float fovB)

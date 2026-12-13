@@ -127,6 +127,7 @@ namespace LR.SharedPhysics
         bool _go;
         float _goClock;
         bool _crossed;
+        bool _armed;
         float _crossClock;
         float _stageRpm;
         float _slipRpm;
@@ -187,6 +188,10 @@ namespace LR.SharedPhysics
             get { return Phase == RacePhase.Staging ? LeftButtonMode.Launch : (_go ? LeftButtonMode.Nitro : LeftButtonMode.Brake); }
         }
         public bool CrossedLine { get { return _crossed; } }
+        /// <summary>Kalkis kilidi basili ve kurulu (CIK bekleniyor).</summary>
+        public bool Armed { get { return _armed; } }
+        /// <summary>Kilit CIK'tan once birakildi (HUD uyarisi icin sayac).</summary>
+        public int EarlyReleaseCount { get; private set; }
         public bool FalseStart { get; private set; }
         public float ReactionSec { get; private set; }
         public LaunchQuality LaunchResult { get; private set; }
@@ -218,7 +223,7 @@ namespace LR.SharedPhysics
             _s = spec;
             _grip = 1f - spec.TrackGripInfluence * (1f - gripMultiplier);
             Phase = RacePhase.Staging;
-            _go = false; _goClock = 0f; Braking = false;
+            _go = false; _goClock = 0f; Braking = false; _armed = false; EarlyReleaseCount = 0;
             _crossed = false; _crossClock = 0f;
             _stageRpm = spec.IdleRpm; _slipRpm = 0f;
             _shiftLock = 0f; _shiftMult = 1f; _shiftTimer = 0f;
@@ -269,8 +274,20 @@ namespace LR.SharedPhysics
             float bt = input.Throttle ? BoostTarget(_stageRpm) * 0.6f : 0f;
             _boost = MoveToward(_boost, bt, (_s.TurboBoostMax / Math.Max(0.05f, _s.TurboSpoolSec)) * FixedDt);
 
-            if (input.LeftPressed) { BeginLaunch(false); return; }
-            if (_go && _goClock >= _s.AutoLaunchAfterGoSec) BeginLaunch(true);
+            // KALKIS KILIDI: basili tutulunca kurulur, CIK'tan sonra birakilinca kalkar (dokunmak tek basina kalkis yapmaz).
+            // CIK'tan once birakmak yalnizca kilidi acar (hatali kalkis yok). Kilitsiz oyuncu/yapay zeka CIK'tan sonra basarak kalkar.
+            if (input.LeftPressed)
+            {
+                if (_go && !_armed) { BeginLaunch(false); return; }
+                if (!_go) _armed = true;
+            }
+            if (_armed && !input.LeftHeld)
+            {
+                _armed = false;
+                if (_go) { BeginLaunch(false); return; }
+                EarlyReleaseCount++;
+            }
+            if (_go && (_armed ? _goClock >= _s.AutoLaunchAfterGoSec + 1.0f : _goClock >= _s.AutoLaunchAfterGoSec)) { _armed = false; BeginLaunch(true); }
         }
 
         void BeginLaunch(bool forced)

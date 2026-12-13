@@ -583,6 +583,15 @@ namespace LR.Game
             _root = null; _baseTile = null; _backdrop = null; _finish = null; Current = null; _tiles = 0; _poolMat = null;
         }
 
+        /// <summary>Garajda pist suslemeleri (kiosk, agac, park etmis araclar) arac vitrininin onune girmesin diye gizlenir; yarista geri gelir.</summary>
+        public void GarageClear(bool on)
+        {
+            if (_root == null) return;
+            foreach (var t in _root.GetComponentsInChildren<Transform>(true))
+                if (t.name == "Extras")
+                    foreach (var r in t.GetComponents<Renderer>()) r.enabled = !on;
+        }
+
         public static Transform FindDeep(Transform t, string name)
         {
             if (t.name == name) return t;

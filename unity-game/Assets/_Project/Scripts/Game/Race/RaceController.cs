@@ -274,7 +274,7 @@ namespace LR.Game
             Clock = 0f; CountNumber = 4; _acc = 0f; _finishWait = 0f; _slowmo = false;
             _leftSeen = LeftBtn != null ? LeftBtn.PressCount : 0;
             _rightSeen = RightBtn != null ? RightBtn.PressCount : 0;
-            _lastShiftCount = 0; _lastLaunch = LaunchQuality.None;
+            _lastShiftCount = 0; _lastLaunch = LaunchQuality.None; _lastEarly = 0;
             bool goSent = false;
             while (StageNow != RaceStage.Done)
             {
@@ -354,6 +354,8 @@ namespace LR.Game
             }
         }
 
+        int _lastEarly;
+
         void WatchPlayer(RaceEntry me)
         {
             var sim = me.Sim;
@@ -381,6 +383,11 @@ namespace LR.Game
                     case ShiftQuality.Late: Fire("fb.shift_late", Pal.Red2); break;
                 }
                 Stage.I.Shake(0.35f);
+            }
+            if (sim.EarlyReleaseCount != _lastEarly)
+            {
+                _lastEarly = sim.EarlyReleaseCount;
+                if (_lastEarly > 0) { Fire("fb.early_release", Pal.Orange); Haptics.Pulse(15); }
             }
             if (sim.FalseStart && StageNow != RaceStage.Finishing)
             {
@@ -431,6 +438,14 @@ namespace LR.Game
         {
             var r = new RaceResult { Session = S };
             var me = S.PlayerEntry;
+            // oyuncu erken elendiyse (hatali kalkis) rakipler arka planda yarisi bitirir: gercek sure (tahmini 160 sn degil)
+            foreach (var e in S.Entries)
+            {
+                if (e.Player || e.Ai == null || e.Sim == null || e.Dq) continue;
+                if (!e.Sim.GoSignaled) e.Sim.SignalGo();
+                int g = 0;
+                while (e.Sim.Phase != RacePhase.Finished && g++ < 4000) e.Sim.Step(e.Ai.Step(e.Sim));
+            }
             // bitirmeyenler icin tahmini sure
             var times = new List<KeyValuePair<float, RaceEntry>>();
             foreach (var e in S.Entries)

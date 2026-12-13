@@ -217,6 +217,8 @@
  "race.nitro_ready": "BEREIT · TIPPEN",
  "race.launch_lock": "START-\nSPERRE",
  "race.brake": "BREMSE",
+ "race.locked": "GESPERRT",
+ "fb.early_release": "ZU FRÜH! WIEDER HALTEN",
  "race.hold": "halten",
  "race.release_go": "bei Grün loslassen",
  "race.gas": "GAS",

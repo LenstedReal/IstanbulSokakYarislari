@@ -120,7 +120,17 @@ namespace LR.Game
             _limit = GameFlow.BetLimit(cls);
             var list = new List<long>();
             long[] baseSteps = { 5000, 10000, 15000, 25000, 40000, 50000, 60000, 80000, 100000, 125000, 150000, 200000, 250000, 300000, 400000, 500000, 600000 };
-            foreach (var v in baseSteps) if (v <= _limit) list.Add(v);
+            // yalnizca cuzdanin karsilayabildigi tutarlar (limit ve nakit): oyuncu parasinin ustune bahis secemez
+            long wallet = p.Cash;
+            foreach (var v in baseSteps) if (v <= _limit && v <= wallet) list.Add(v);
+            if (list.Count == 0 && _s.Mode == RaceMode.Bet)
+            {
+                _over = true;
+                UIRoot.I.TxError(TxResult.NotEnoughCash);
+                GameFlow.ReturnToGarage();
+                return;
+            }
+            if (list.Count == 0) list.Add(baseSteps[0]);
             _steps = list.ToArray();
             _stake = _steps[Mathf.Min(1, _steps.Length - 1)];
             _selIdx = IndexOf(_stake);
