@@ -209,9 +209,14 @@ namespace LR.Game
         public void ToastAchievement(string text) { StartCoroutine(ToastCo(text, true)); }
 
         readonly List<bool> _toastSlots = new List<bool>();
+        readonly HashSet<string> _toastActive = new HashSet<string>();
 
         IEnumerator ToastCo(string text, bool achievement)
         {
+            // ayni yazi zaten ekrandaysa tekrar gosterilmez (art arda dokunusta yigilmasin); en fazla 4 satir
+            if (string.IsNullOrEmpty(text) || _toastActive.Contains(text)) yield break;
+            if (_toastActive.Count >= 4) yield break;
+            _toastActive.Add(text);
             // ayni anda birden cok bildirim ust uste binmesin: bos ilk siraya yerlesir
             int slot = _toastSlots.IndexOf(false);
             if (slot < 0) { slot = _toastSlots.Count; _toastSlots.Add(true); } else _toastSlots[slot] = true;
@@ -221,7 +226,7 @@ namespace LR.Game
             var t = UI.Label(bg.transform, "T", Anc.ML, achievement ? 84 : 24, 0, achievement ? 650 : 712, 66, UI.FXB, 26, achievement ? Pal.Ink : Color.white, TextAnchor.MiddleLeft);
             t.text = text;
             var rt = bg.rectTransform;
-            float y0 = -90f, y1 = 26f + slot * 88f, tt = 0f;
+            float y0 = -90f, y1 = 110f + slot * 88f, tt = 0f;   // ust bandin (96) altinda: para/ikonlarin ustune binmez
             if (AudioSynth.I != null) AudioSynth.I.Play(achievement ? Sfx.ShiftPerfect : Sfx.Coin);
             while (tt < 0.25f) { tt += Time.unscaledDeltaTime; rt.anchoredPosition = new Vector2(0, -Mathf.Lerp(y0, y1, Ease(tt / 0.25f))); yield return null; }
             yield return new WaitForSecondsRealtime(2.2f);
@@ -229,6 +234,7 @@ namespace LR.Game
             while (tt < 0.25f) { tt += Time.unscaledDeltaTime; rt.anchoredPosition = new Vector2(0, -Mathf.Lerp(y1, y0, tt / 0.25f)); yield return null; }
             Destroy(bg.gameObject);
             if (slot < _toastSlots.Count) _toastSlots[slot] = false;
+            _toastActive.Remove(text);
         }
 
         static float Ease(float t) { t = Mathf.Clamp01(t); return 1f - (1f - t) * (1f - t) * (1f - t); }

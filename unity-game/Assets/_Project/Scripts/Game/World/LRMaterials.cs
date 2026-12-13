@@ -75,6 +75,8 @@ namespace LR.Game
         {
             if (string.IsNullOrEmpty(name)) return false;
             string n = name.ToLowerInvariant();
+            // surucu kaski: koyu antrasit + ince parlaklik (sari kask cam arkasindan cizgi film figuru gibi gorunuyordu)
+            if (n == "helmet") { col = new Color(0.07f, 0.07f, 0.08f, 1f); metal = 0.35f; sm = 0.8f; cc = 0.6f; return true; }
             // govde boyasi: tam vernik, parlak; metaliklik glTF'den (pul miktari buna bagli)
             if (Has(n, "paint") || Has(n, "body") || Has(n, "boya") || Has(n, "govde"))
             {

@@ -217,6 +217,8 @@
  "race.nitro_ready": "HAZIR · DOKUN",
  "race.launch_lock": "KALKIŞ\nKİLİDİ",
  "race.brake": "FREN",
+ "race.locked": "KİLİTLİ",
+ "fb.early_release": "ERKEN BIRAKTIN! TEKRAR BASILI TUT",
  "race.hold": "basılı tut",
  "race.release_go": "yeşilde bırak",
  "race.gas": "GAZ",

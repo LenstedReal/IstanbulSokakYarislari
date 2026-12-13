@@ -217,6 +217,8 @@
  "race.nitro_ready": "READY · TAP",
  "race.launch_lock": "LAUNCH\nLOCK",
  "race.brake": "BRAKE",
+ "race.locked": "LOCKED",
+ "fb.early_release": "TOO EARLY! HOLD AGAIN",
  "race.hold": "hold",
  "race.release_go": "release on green",
  "race.gas": "THROTTLE",

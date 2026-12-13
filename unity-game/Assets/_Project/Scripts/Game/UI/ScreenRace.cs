@@ -366,8 +366,9 @@ namespace LR.Game
                     _nitroRing.gameObject.SetActive(false);
                     _nitroIcon.gameObject.SetActive(false);
                 }
-                SetLeftLbl(mode == LeftButtonMode.Launch ? "race.launch_lock" : "race.brake");
-                SetLeftSub(mode == LeftButtonMode.Launch ? "race.hold" : "race.release_go");
+                bool armed = sim.Armed;
+                SetLeftLbl(mode == LeftButtonMode.Launch ? (armed ? "race.locked" : "race.launch_lock") : "race.brake");
+                SetLeftSub(mode == LeftButtonMode.Launch && !armed ? "race.hold" : "race.release_go");
             }
             int rightState = sim.Phase == RacePhase.Staging ? 0 : 1;
             if (rightState != _cRightState)

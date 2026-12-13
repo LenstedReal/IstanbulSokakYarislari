@@ -1,5 +1,16 @@
 # İSTANBUL SOKAK YARIŞLARI — Değişiklikler
 
+## 1.1.2 — videodaki hatalar
+
+| # | Alan | Değişiklik |
+|---|---|---|
+| 1 | **Kalkış kilidi** | Artık gerçekten basılı tutulur: basınca kilitlenir, ÇIK'tan sonra bırakınca kalkar. Dokunmak tek başına kalkış yapmaz; ÇIK'tan önce bırakmak hatalı kalkış (DQ) değil, "erken bıraktın" uyarısı verir ve kilit açılır. ÇIK'tan sonra dokunarak da kalkılabilir |
+| 2 | **Bahis** | Bahis rayında yalnızca cüzdanın karşılayabildiği tutarlar var (nakdin üstüne bahis seçilemez, "nakit yetmiyor" yığılması bitti); nakit en düşük bahse yetmiyorsa bahis moduna girilmez |
+| 3 | **Sonuç** | Oyuncu erken elenirse rakibin süresi gerçekten hesaplanır (160 sn gibi saçma süre yok) |
+| 4 | **Bildirimler** | Aynı bildirim üst üste yığılmaz (en fazla 4); bildirimler üst bandın altında çıkar, para/ikonların üstüne binmez |
+| 5 | **Garaj** | Pist süslemeleri (kiosk, ağaç, park etmiş araç) garaj vitrininde aracın önüne girmez; sürücü kaskı koyu antrasit |
+| 6 | **Koleksiyon** | Kart fiyatı ad ve PR satırlarıyla üst üste binmez |
+
 ## 1.1.1 — oyun içi hata düzeltmeleri
 
 | # | Alan | Değişiklik |

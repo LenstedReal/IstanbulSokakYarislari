@@ -58,7 +58,7 @@ namespace LR.Game
                 UI.Img(card.transform, "Img", Anc.TC, 0, 16, 420, 236, UI.CarSprite(c.Id));
                 var nm = UI.Label(card.transform, "N", Anc.TL, 22, 256, 330, 40, UI.FBlack, 26, UIX.Snow); nm.text = c.Name;
                 UIX.ClassBadge(card.transform, Anc.TR, 22, 258, 38, c.Class);
-                var pr = UI.Label(card.transform, "PR", Anc.TL, 22, 294, 400, 30, UI.FBold, 18, Pal.Grey);
+                var pr = UI.Label(card.transform, "PR", Anc.TL, 22, 296, 196, 30, UI.FBold, 18, Pal.Grey);
                 pr.text = Loc.T("collection.pr_range", c.StockPR, c.MaxPR);
                 if (own != null)
                 {
@@ -68,7 +68,8 @@ namespace LR.Game
                 }
                 else
                 {
-                    var price = UI.Label(card.transform, "Price", Anc.BL, 22, 78, 400, 30, UI.FBlack, 22, UIX.Gold); price.text = ScreenGarage.PriceText(c);
+                    // fiyat PR satirinin sag tarafinda: ad/PR satirlariyla ust uste binmez
+                    var price = UI.Label(card.transform, "Price", Anc.TR, 22, 296, 200, 30, UI.FBlack, 22, UIX.Gold, TextAnchor.MiddleRight); price.text = ScreenGarage.PriceText(c);
                     var cc = c;
                     UI.Button(card.transform, "collection.test", Anc.BL, 24, 20, 196, 52, UI.Btn.Dark, () =>
                     {
@@ -215,7 +216,7 @@ namespace LR.Game
             switch (i)
             {
                 case 0: UIRoot.I.Go("career"); break;
-                case 1: UIRoot.I.Go("map", new MapRequest(RaceMode.Bet)); break;
+                case 1: if (p.Cash < Rewards.MinBet) { UIRoot.I.TxError(TxResult.NotEnoughCash); return; } UIRoot.I.Go("map", new MapRequest(RaceMode.Bet)); break;
                 case 2:
                     {
                         long fee = GameFlow.FourPFee(VehicleCatalog.Get(p.SelectedCarId).Class);
