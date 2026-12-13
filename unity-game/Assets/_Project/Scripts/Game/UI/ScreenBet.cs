@@ -38,7 +38,8 @@ namespace LR.Game
             _leftCard = UI.Rect(Root, "Left"); UI.Place(_leftCard, Anc.TL, 28, 26, 600, 230);
             _rightCard = UI.Rect(Root, "Right"); UI.Place(_rightCard, Anc.TR, 28, 26, 600, 230);
 
-            _countdown = UI.Label(Root, "Count", Anc.TC, 0, 16, 620, 46, UI.FBlack, 30, Pal.Orange, TextAnchor.MiddleCenter);
+            _countdown = UI.Label(Root, "Count", Anc.TC, 0, 264, 620, 46,   // alt yazinin altinda: SIRA yazisiyla cakismaz
+                UI.FBlack, 30, Pal.Orange, TextAnchor.MiddleCenter);
             _turn = UI.Label(Root, "Turn", Anc.TC, 0, 58, 640, 50, UI.FBlack, 36, Pal.Gold, TextAnchor.MiddleCenter);
             UI.L(Root, "bet.total", Anc.TC, 0, 108, 500, 30, UI.FBold, 19, Pal.Hex("E8EBF0"), TextAnchor.MiddleCenter, true);
             _total = UI.Label(Root, "Total", Anc.TC, 0, 136, 640, 76, UI.FBlack, 64, Pal.Gold, TextAnchor.MiddleCenter);

@@ -36,6 +36,7 @@ namespace LR.Game
             GameSettings.Load();
             SaveSystem.Load();
             PinkGuard.Resolve();   // yarim kalan ruhsat yarisi = hukmen yenilgi
+            Prog.PrimeAnnouncements();
             Loc.Init(GameSettings.Language);
             GameSettings.Apply();
             Shader.SetGlobalFloat("_LRReflOn", 0f);

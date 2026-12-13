@@ -7,6 +7,11 @@
 | 1 | **Paket adı ve uygulama adı** | Android paket adı `com.lenstedreal.istanbulstreetracing`, telefonda görünen uygulama adı "Istanbul Street Racing" (ikisi de İngilizce); her derlemede sabitlenir |
 | 2 | **Sürüm** | Sürüm adı 1.3.1, sürüm kodu 131 (komut satırından sürüm verilmezse) |
 | 3 | **Yasal metinler** | Gizlilik/koşullar sayfaları ve mağaza metni yeni paket adı ve sürümle yeniden üretildi |
+| 4 | **Hareket bulanıklığı** | Yarışta hareket bulanıklığı eskisinin yaklaşık %20'si (yaklaşık %80 azaltıldı), bitiş çekiminde de çok hafif |
+| 5 | **Duraklatma yok** | Yarışta duraklatma düğmesi ve menüsü kaldırıldı; geri tuşu yarışı kesmez, uygulamaya dönünce yarış sürer |
+| 6 | **Yarış görünümü** | Devir saati küçültüldü, kamera aracı ekranın ortasına alır (araç göstergenin arkasında kalmaz) |
+| 7 | **Yazı çakışmaları** | Yükseltme ekranında "YÜKSELTMELER" araç adının altına, bahiste "BAŞLIYOR" sayacı alt yazının altına alındı |
+| 8 | **Başarımlar** | Daha önce ulaşılmış başarımlar her açılışta yarış sonunda yeniden "açıldı" diye gösterilmez |
 
 Bu sürüm 1.1.1 ve 1.1.2 düzeltmelerinin tamamını içerir.
 
