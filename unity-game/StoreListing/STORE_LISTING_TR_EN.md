@@ -4,7 +4,7 @@ Play Console → Mağazada görünme → Ana mağaza girişi. Varsayılan dil T�
 Paket: `com.lenstedreal.istanbulstreetracing` · Geliştirici: Lenstedreal
 
 ## Uygulama adı (en fazla 30 karakter)
-İstanbul Sokak Yarışları
+Istanbul Street Racing
 
 ## Kısa açıklama (en fazla 80 karakter)
 - TR: İstanbul'un gece sokaklarında drag yarışı. Bahse gir, ruhsatına yarış!

@@ -97,7 +97,7 @@ namespace LR.EditorTools
         public static void ConfigurePlayer()
         {
             PlayerSettings.companyName = "Lenstedreal";
-            PlayerSettings.productName = "İstanbul Sokak Yarışları";
+            PlayerSettings.productName = "Istanbul Street Racing";   // uygulama adi Ingilizce (telefonda ve Play Store)
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, BundleId);
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, BundleId);
             PlayerSettings.colorSpace = ColorSpace.Linear;
@@ -211,7 +211,7 @@ namespace LR.EditorTools
             PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
             PlayerSettings.companyName = "Lenstedreal";
-            PlayerSettings.productName = "İstanbul Sokak Yarışları";
+            PlayerSettings.productName = "Istanbul Street Racing";   // uygulama adi Ingilizce (telefonda ve Play Store)
             PlayerSettings.SplashScreen.show = false;            // motorun acilisi kapali: "Made with Unity" logosu baslik kartinda
             PlayerSettings.SplashScreen.showUnityLogo = false;
             PlayerSettings.runInBackground = false;
