@@ -101,7 +101,7 @@ namespace LR.Game
                     UI.Img(card.transform, "I", Anc.TC, 0, 14, 320, 164, UI.CarSprite(c.Id));
                     UI.Label(card.transform, "N", Anc.TL, 20, 182, 264, 36, UI.FXB, 20, UIX.Snow).text = c.Name;
                     UIX.ClassBadge(card.transform, Anc.TR, 20, 182, 34, c.Class);
-                    UI.Label(card.transform, "P", Anc.BL, 20, 20, 176, 40, UI.FBlack, 22, UIX.Gold).text = ScreenGarage.PriceText(c);
+                    UI.Label(card.transform, "P", Anc.BL, 20, 16, 176, 36, UI.FBlack, 22, UIX.Gold).text = ScreenGarage.PriceText(c);
                     UI.Button(card.transform, "garage.view", Anc.BR, 20, 18, 130, 48, UI.Btn.Dark, () => UIRoot.I.Go("garage", cc.Id), 18, 10f);
                     n++;
                     if (n >= 10) break;

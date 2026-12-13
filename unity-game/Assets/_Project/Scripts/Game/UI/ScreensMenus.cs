@@ -55,10 +55,10 @@ namespace LR.Game
                 var card = UIX.GlassPanel(_grid, "C_" + c.Id, Anc.TL, col * 462, row * 400, 446, 384, true);
                 if (own != null) UIX.Highlight(card, 2f, Pal.Green);
                 UI.Box(card.transform, "Stripe", Anc.TC, 0, 8, 330, 4, Pal.ClassColor(c.Class), 3f);
-                UI.Img(card.transform, "Img", Anc.TC, 0, 16, 420, 236, UI.CarSprite(c.Id));
-                var nm = UI.Label(card.transform, "N", Anc.TL, 22, 256, 330, 40, UI.FBlack, 26, UIX.Snow); nm.text = c.Name;
-                UIX.ClassBadge(card.transform, Anc.TR, 22, 258, 38, c.Class);
-                var pr = UI.Label(card.transform, "PR", Anc.TL, 22, 296, 196, 30, UI.FBold, 18, Pal.Grey);
+                UI.Img(card.transform, "Img", Anc.TC, 0, 16, 356, 200, UI.CarSprite(c.Id));   // kart duzeni: resim 16..216, ad 222..258, PR/fiyat 262..290, dugmeler 312..364
+                var nm = UI.Label(card.transform, "N", Anc.TL, 22, 222, 330, 36, UI.FBlack, 26, UIX.Snow); nm.text = c.Name;
+                UIX.ClassBadge(card.transform, Anc.TR, 22, 222, 36, c.Class);
+                var pr = UI.Label(card.transform, "PR", Anc.TL, 22, 262, 196, 28, UI.FBold, 18, Pal.Grey);
                 pr.text = Loc.T("collection.pr_range", c.StockPR, c.MaxPR);
                 if (own != null)
                 {
@@ -69,7 +69,7 @@ namespace LR.Game
                 else
                 {
                     // fiyat PR satirinin sag tarafinda: ad/PR satirlariyla ust uste binmez
-                    var price = UI.Label(card.transform, "Price", Anc.TR, 22, 296, 200, 30, UI.FBlack, 22, UIX.Gold, TextAnchor.MiddleRight); price.text = ScreenGarage.PriceText(c);
+                    var price = UI.Label(card.transform, "Price", Anc.TR, 22, 262, 200, 28, UI.FBlack, 22, UIX.Gold, TextAnchor.MiddleRight); price.text = ScreenGarage.PriceText(c);
                     var cc = c;
                     UI.Button(card.transform, "collection.test", Anc.BL, 24, 20, 196, 52, UI.Btn.Dark, () =>
                     {

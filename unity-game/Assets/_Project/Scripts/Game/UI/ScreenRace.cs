@@ -97,8 +97,7 @@ namespace LR.Game
             _skip = UI.L(Root, "race.tap_skip", Anc.BC, 0, 424, 700, 40, UI.FXB, 22, new Color(1, 1, 1, 0.7f), TextAnchor.MiddleCenter, true);
 
             // devir saati
-            var tach = UI.Rect(Root, "Tach"); UI.Place(tach, Anc.BC, 0, -24, 400, 400);
-            tach.pivot = new Vector2(0.5f, 0f); tach.localScale = Vector3.one * 0.72f;   // kucuk devir saati: arac ekranin ortasinda gorunur kalir
+            var tach = UI.Rect(Root, "Tach"); UI.Place(tach, Anc.BC, 0, 10, 400, 400);   // devir saati tam boyut
             var glow = UI.Ring(tach, "Glow", Anc.C, 0, 0, 392, 14, Pal.Hex("E3263A", 0.22f));
             var tbg = UI.Box(tach, "Bg", Anc.C, 0, 0, 372, 372, Color.white); tbg.Circle = true;
             tbg.SetGradient(Pal.Hex("1A1C22", 0.86f), Pal.Hex("07080B", 0.92f));

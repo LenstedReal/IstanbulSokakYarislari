@@ -391,12 +391,32 @@ namespace LR.Game
             float len = b.size.z, hgt = b.size.y;
             float w2 = len * 0.52f, h2 = w2 * 0.25f;   // doku 4:1
             float y = b.min.y + hgt * 0.40f;
+            // cikartmanin kaplayacagi kapi bolgesindeki gercek yan yuzey (camur lugu siskinligi degil): bant icindeki en dis noktalar
+            float zc = b.center.z - len * 0.02f;
+            float sideR = float.MinValue, sideL = float.MaxValue;
+            foreach (var r in _pivot.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                bool paint = false;
+                foreach (var m in r.sharedMaterials) if (m != null && m.name == "paint") paint = true;
+                if (!paint) continue;
+                var mf = r.GetComponent<MeshFilter>(); if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) continue;
+                var mtx = inv * r.transform.localToWorldMatrix;
+                var vs = mf.sharedMesh.vertices;
+                for (int k = 0; k < vs.Length; k++)
+                {
+                    var q = mtx.MultiplyPoint3x4(vs[k]);
+                    if (Mathf.Abs(q.y - y) > h2 * 0.5f || Mathf.Abs(q.z - zc) > w2 * 0.5f) continue;
+                    if (q.x > sideR) sideR = q.x;
+                    if (q.x < sideL) sideL = q.x;
+                }
+            }
+            if (sideR == float.MinValue) { sideR = b.max.x; sideL = b.min.x; }
             for (int s = -1; s <= 1; s += 2)
             {
                 var go = new GameObject(s < 0 ? "Sticker_L" : "Sticker_R");
                 go.transform.SetParent(transform, false);
-                // govdenin en genis noktasinin hemen disinda (govdeye gomulmez)
-                go.transform.localPosition = new Vector3(b.center.x + s * (b.extents.x + 0.005f), y, b.center.z - len * 0.02f);
+                // kapi yuzeyinin 4 mm disinda: govdeye gomulmez, havada da durmaz
+                go.transform.localPosition = new Vector3(s > 0 ? sideR + 0.004f : sideL - 0.004f, y, zc);
                 go.transform.localRotation = Quaternion.Euler(0f, s > 0 ? -90f : 90f, 0f);
                 go.transform.localScale = new Vector3(w2, h2, 1f);
                 go.transform.SetParent(_pivot, true);
@@ -422,6 +442,12 @@ namespace LR.Game
                     if (reset) { _mpb.Clear(); r.SetPropertyBlock(_mpb, i); continue; }
                     r.GetPropertyBlock(_mpb, i);
                     _mpb.SetColor("_Color", c);
+                    // acik renkler (beyaz, gumus, sari) yuksek metaliklikte kirli griye doner: metaliklik renge gore
+                    if (matName == "paint")
+                    {
+                        float lum = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
+                        _mpb.SetFloat("_Metallic", lum > 0.55f ? 0.15f : (lum > 0.3f ? 0.35f : 0.5f));
+                    }
                     r.SetPropertyBlock(_mpb, i);
                 }
             }
