@@ -18,7 +18,9 @@ namespace LR.EditorTools
         public const string IconPath = "Assets/_Project/Art/Icon/app_icon.png";
         public const string IconFgPath = "Assets/_Project/Art/Icon/app_icon_fg.png";
         public const string IconBgPath = "Assets/_Project/Art/Icon/app_icon_bg.png";
-        public const string BundleId = "com.lenstedreal.istanbulsokakyarislari";
+        public const string BundleId = "com.lenstedreal.istanbulstreetracing";   // Ingilizce paket adi (Play Store)
+        public const string Version = "1.3.1";
+        public const int VersionCode = 131;
         static readonly string[] Shaders = { "LR/Lit", "LR/LitFade", "LR/Unlit", "LR/WetRoad", "LR/BlobShadow", "LR/Additive", "LR/Badge", "Hidden/LR/PostFX" };
 
         static ProjectSetup()
@@ -218,9 +220,11 @@ namespace LR.EditorTools
             PlayerSettings.Android.startInFullscreen = true;
             if (PlayerSettings.Android.minSdkVersion < AndroidSdkVersions.AndroidApiLevel24)
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
-            var id = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
-            if (string.IsNullOrEmpty(id) || id.Contains("DefaultCompany"))
-                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, ProjectSetup.BundleId);
+            // paket adi ve surum her derlemede sabitlenir (Cloud Build varsayilan ayarlariyla da dogru cikar)
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, ProjectSetup.BundleId);
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, ProjectSetup.BundleId);
+            if (!BuildScript.ExplicitVersion) PlayerSettings.bundleVersion = ProjectSetup.Version;
+            if (PlayerSettings.Android.bundleVersionCode < ProjectSetup.VersionCode) PlayerSettings.Android.bundleVersionCode = ProjectSetup.VersionCode;
 
             if (!File.Exists(ProjectSetup.ScenePath))
                 throw new UnityEditor.Build.BuildFailedException("[LR] Sahne yok: " + ProjectSetup.ScenePath);

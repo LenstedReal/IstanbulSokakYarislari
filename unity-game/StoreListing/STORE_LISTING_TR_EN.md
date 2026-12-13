@@ -1,7 +1,7 @@
 # İSTANBUL SOKAK YARIŞLARI — Google Play mağaza metinleri (TR + EN)
 
 Play Console → Mağazada görünme → Ana mağaza girişi. Varsayılan dil Türkçe, çeviri olarak İngilizce eklenir.
-Paket: `com.lenstedreal.istanbulsokakyarislari` · Geliştirici: Lenstedreal
+Paket: `com.lenstedreal.istanbulstreetracing` · Geliştirici: Lenstedreal
 
 ## Uygulama adı (en fazla 30 karakter)
 İstanbul Sokak Yarışları

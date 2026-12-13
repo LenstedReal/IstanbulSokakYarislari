@@ -21,10 +21,11 @@ import html, os, re, shutil, sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 OUT = os.path.join(ROOT, 'site', 'istanbulsokakyarislari')
 BASE = 'https://lenstedreal.github.io/istanbulsokakyarislari/'
-PROJ = os.path.join(ROOT, 'Assets', '_Project')
+UG = os.path.join(ROOT, 'unity-game') if os.path.isdir(os.path.join(ROOT, 'unity-game')) else ROOT   # Unity projesi
+PROJ = os.path.join(UG, 'Assets', '_Project')
 LEGAL_CS = os.path.join(PROJ, 'Scripts', 'Game', 'Core', 'Legal.cs')
 OFL = os.path.join(PROJ, 'Resources', 'Fonts', 'OFL.txt')
-STORE = os.path.join(ROOT, 'StoreListing')
+STORE = os.path.join(UG, 'StoreListing')
 STORE_PRIVACY = os.path.join(STORE, 'PRIVACY_POLICY.md')
 NAME = 'İstanbul Sokak Yarışları'
 
@@ -32,7 +33,7 @@ NAME = 'İstanbul Sokak Yarışları'
 def game_version():
     """The version the game shows ({VERSION} = Application.version): PlayerSettings.bundleVersion when the project has a
     ProjectSettings.asset, otherwise the fallback Editor/BuildScript.cs uses when the build gets no -buildVersion."""
-    ps = os.path.join(ROOT, 'ProjectSettings', 'ProjectSettings.asset')
+    ps = os.path.join(UG, 'ProjectSettings', 'ProjectSettings.asset')
     if os.path.exists(ps):
         m = re.search(r'^\s*bundleVersion:\s*([0-9][0-9.]*)\s*$', open(ps, encoding='utf-8').read(), re.M)
         if m: return m.group(1)
