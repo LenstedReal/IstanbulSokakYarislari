@@ -341,6 +341,8 @@ namespace LR.Game
     /// <summary>Centik/kamera deligi icin guvenli alan.</summary>
     public sealed class SafeArea : MonoBehaviour
     {
+        public static Vector2 Min = Vector2.zero, Max = Vector2.one;
+        public static int Version;
         Rect _last;
         RectTransform _rt;
         void Awake() { _rt = (RectTransform)transform; Apply(); }
@@ -352,8 +354,36 @@ namespace LR.Game
             if (Screen.width <= 0 || Screen.height <= 0) return;
             Vector2 mn = r.position, mx = r.position + r.size;
             mn.x /= Screen.width; mn.y /= Screen.height; mx.x /= Screen.width; mx.y /= Screen.height;
+            Min = mn; Max = mx; Version++;
             _rt.anchorMin = mn; _rt.anchorMax = mx;
             _rt.offsetMin = Vector2.zero; _rt.offsetMax = Vector2.zero;
+        }
+    }
+
+    /// <summary>Guvenli alanin icindeki bir ogeyi ekranin tamamina tasirir (centik seridi dahil): arka plan, karartma, ust bant.</summary>
+    public sealed class Bleed : MonoBehaviour
+    {
+        public bool Horizontal = true, Vertical = true;
+        RectTransform _rt;
+        int _ver = -1;
+        void Awake() { _rt = (RectTransform)transform; }
+        void LateUpdate()
+        {
+            if (_ver == SafeArea.Version || _rt == null) return;
+            _ver = SafeArea.Version;
+            Vector2 mn = SafeArea.Min, mx = SafeArea.Max;
+            float w = Mathf.Max(0.01f, mx.x - mn.x), h = Mathf.Max(0.01f, mx.y - mn.y);
+            var a0 = _rt.anchorMin; var a1 = _rt.anchorMax;
+            if (Horizontal) { a0.x = -mn.x / w; a1.x = (1f - mn.x) / w; }
+            if (Vertical) { a0.y = -mn.y / h; a1.y = (1f - mn.y) / h; }
+            _rt.anchorMin = a0; _rt.anchorMax = a1;
+            if (Horizontal) { var o = _rt.offsetMin; o.x = 0; _rt.offsetMin = o; o = _rt.offsetMax; o.x = 0; _rt.offsetMax = o; }
+            if (Vertical) { var o = _rt.offsetMin; o.y = 0; _rt.offsetMin = o; o = _rt.offsetMax; o.y = 0; _rt.offsetMax = o; }
+        }
+        public static T On<T>(T c, bool horizontal = true, bool vertical = true) where T : Component
+        {
+            var b = c.gameObject.AddComponent<Bleed>(); b.Horizontal = horizontal; b.Vertical = vertical;
+            return c;
         }
     }
 }

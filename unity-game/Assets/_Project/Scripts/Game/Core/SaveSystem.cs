@@ -47,6 +47,7 @@ namespace LR.Game
             if (p.AchClaimed == null) p.AchClaimed = new System.Collections.Generic.List<string>();
             if (p.History == null) p.History = new System.Collections.Generic.List<RaceRecord>();
             if (p.InboxRead == null) p.InboxRead = new System.Collections.Generic.List<string>();
+            if (p.Cars == null) p.Cars = new System.Collections.Generic.List<OwnedCar>();
             for (int i = p.Cars.Count - 1; i >= 0; i--)
             {
                 var c = p.Cars[i];

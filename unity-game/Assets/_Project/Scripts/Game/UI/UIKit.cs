@@ -391,6 +391,7 @@ namespace LR.Game
         public static Shape FullDim(Transform p, float alpha)
         {
             var rt = Stretch(Rect(p, "Dim"));
+            rt.gameObject.AddComponent<Bleed>();   // centik seridi de kararsin
             var s = rt.gameObject.AddComponent<Shape>();
             s.SetFill(new Color(0.012f, 0.016f, 0.03f, alpha));
             s.raycastTarget = true;

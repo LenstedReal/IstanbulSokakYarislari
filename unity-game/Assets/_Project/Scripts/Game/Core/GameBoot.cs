@@ -9,6 +9,15 @@ namespace LR.Game
         static bool _booted;
         float _saveTimer;
 
+        /// <summary>Tam ekran (centik dahil) — sistem cubuklari geri gelirse tekrar gizlenir.</summary>
+        static void ImmersiveOn()
+        {
+            Screen.fullScreenMode = FullScreenMode.FullScreenWindow;
+            Screen.fullScreen = true;
+        }
+
+        void OnApplicationFocus(bool focus) { if (focus) ImmersiveOn(); }
+
         void Awake()
         {
             if (_booted) { Destroy(gameObject); return; }
@@ -17,6 +26,7 @@ namespace LR.Game
             CrashLog.Init();
             Application.runInBackground = false;
             Input.multiTouchEnabled = true;
+            ImmersiveOn();
             Screen.orientation = ScreenOrientation.AutoRotation;
             Screen.autorotateToLandscapeLeft = true;
             Screen.autorotateToLandscapeRight = true;

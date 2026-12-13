@@ -84,9 +84,10 @@ namespace LR.Game
             _t1 = Stopwatch(20, Pal.Red2, 34);
             _t2 = Stopwatch(66, Pal.Grey, 28);
             // geri bildirim
-            _fb = UI.Label(Root, "Fb", Anc.TC, 0, 92, 1000, 64, UI.FBlack, 46, Color.white, TextAnchor.MiddleCenter);
+            _fb = UI.Label(Root, "Fb", Anc.TC, 0, 214, 1000, 64,   // kalkis afisinin (96..206) altinda: ust uste binmez
+                UI.FBlack, 46, Color.white, TextAnchor.MiddleCenter);
             UI.Shadow(_fb, 3f, 0.9f);
-            _fb2 = UI.Label(Root, "Fb2", Anc.TC, 0, 160, 900, 44, UI.FBlack, 30, Pal.Cyan, TextAnchor.MiddleCenter);
+            _fb2 = UI.Label(Root, "Fb2", Anc.TC, 0, 280, 900, 44, UI.FBlack, 30, Pal.Cyan, TextAnchor.MiddleCenter);
             UI.Shadow(_fb2, 2f, 0.9f);
             // kalkis afisi + geri sayim halkasi
             _banner = UI.Rect(Root, "Banner"); UI.Place(_banner, Anc.TC, 0, 96, 900, 110);
@@ -138,7 +139,7 @@ namespace LR.Game
             var hub = UI.Box(tach, "Hub", Anc.C, 0, 0, 34, 34, Pal.Hex("15161B")); hub.Circle = true;
             hub.Border = 3f; hub.BorderColor = Pal.Hex("E3263A");
             _speed = UI.Label(tach, "Spd", Anc.C, -48, 70, 170, 70, UI.FBlack, 54, Color.white, TextAnchor.MiddleRight);
-            _unit = UI.Label(tach, "Unit", Anc.C, -48, 112, 170, 28, UI.FBold, 18, Pal.Grey, TextAnchor.MiddleRight);
+            _unit = UI.Label(tach, "Unit", Anc.C, -48, 120, 170, 28, UI.FBold, 18, Pal.Grey, TextAnchor.MiddleRight);
             _gear = UI.Label(tach, "Gear", Anc.C, 94, 68, 76, 80, UI.FBlack, 62, Pal.Gold2, TextAnchor.MiddleCenter);   // hiz ile cakismaz (hiz: -133..37, vites: 56..132)
             var gwin = UI.Box(tach, "GearWin", Anc.C, 94, 70, 80, 84, Pal.Hex("0B0B0F", 0.8f), 0f, 12f);
             gwin.Border = 2.5f; gwin.BorderColor = Pal.Hex("F2B33D"); gwin.raycastTarget = false;
@@ -153,7 +154,7 @@ namespace LR.Game
             _nitroRing = UI.Ring(lrt, "NRing", Anc.C, 0, 0, 226, 10, Pal.Gold);
             _nitroIcon = UI.Img(lrt, "NIcon", Anc.C, 0, -30, 74, 74, "Icons/icon_nitro_tupu");
             _leftLbl = UI.Label(lrt, "L", Anc.C, 0, 18, 200, 70, UI.FBlack, 26, Color.white, TextAnchor.MiddleCenter);
-            _leftSub = UI.Label(lrt, "S", Anc.C, 0, 64, 200, 30, UI.FBold, 15, Color.white, TextAnchor.MiddleCenter);
+            _leftSub = UI.Label(lrt, "S", Anc.C, 0, 70, 200, 30, UI.FBold, 15, Color.white, TextAnchor.MiddleCenter);
 
             // sag buton: GAZ -> VITES (beyaz oklar)
             var rrt = UI.Place(UI.Rect(Root, "Right"), Anc.BR, 50, 50, 240, 240);
@@ -427,9 +428,10 @@ namespace LR.Game
             UI.Button(p, "race.resume", Anc.TC, 0, 120, 520, 84, UI.Btn.Gold, () => { UIRoot.I.ClosePopup(h); Time.timeScale = 1f; AudioListener.pause = false; }, 32);
             UI.Button(p, "race.restart", Anc.TC, 0, 220, 520, 76, UI.Btn.Dark, () =>
             {
-                // onay acikken yaris duraklatilmis kalir; vazgecilirse duraklatma menusune donulur
                 var s = _rc.S;
-                if (s.Mode == RaceMode.PinkSlip || s.Mode == RaceMode.Bet || s.Mode == RaceMode.FourP) { UIRoot.I.Toast("race.no_restart"); Time.timeScale = 0f; AudioListener.pause = true; Pause(); return; }
+                // bahisli modlarda yeniden baslatma yok: menu acik ve yaris duraklatilmis kalir
+                if (s.Mode == RaceMode.PinkSlip || s.Mode == RaceMode.Bet || s.Mode == RaceMode.FourP) { UIRoot.I.Toast("race.no_restart"); return; }
+                UIRoot.I.ClosePopup(h); _pausePanel = null; Time.timeScale = 1f; AudioListener.pause = false; _paused = false;
                 _rc.Restart();
             }, 28);
             UI.Button(p, "race.quit", Anc.TC, 0, 312, 520, 76, UI.Btn.Red, () =>

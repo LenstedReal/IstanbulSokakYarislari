@@ -20,6 +20,7 @@ namespace LR.Game
             bg.rectTransform.anchorMax = new Vector2(1, 1);
             bg.rectTransform.sizeDelta = new Vector2(0, 96);
             bg.SetGradient(Pal.A(UIX.Carbon, 0.92f), Pal.A(UIX.Carbon, 0f));
+            Bleed.On(bg.rectTransform, true, false);   // ust bant centik tarafina kadar uzar
 
             var back = UI.Button(root, "", Anc.TL, 20, 14, 86, 66, UI.Btn.Dark, () => UIRoot.I.Back(), 0, 14f);
             var arrow = UI.Label(back.transform, "A", Anc.C, 0, -2, 80, 60, UI.FBlack, 40, Color.white, TextAnchor.MiddleCenter);
