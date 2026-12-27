@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9</LangVersion></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../unity-game/Assets/_Project/Scripts/SharedPhysics/*.cs" />
+    <Compile Include="../../unity-game/Assets/_Project/Scripts/Economy/*.cs" />
+  </ItemGroup>
+</Project>

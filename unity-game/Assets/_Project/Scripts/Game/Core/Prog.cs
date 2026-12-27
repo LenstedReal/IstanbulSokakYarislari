@@ -57,7 +57,12 @@ namespace LR.Game
                 P.Cash += cash; P.Gold += 10;
                 UIRoot.I.ToastAchievement(Loc.T("level.up", P.Level) + "  +" + Loc.T("cur.cash.n", Loc.Money(cash)) + " · +" + Loc.T("cur.gold.n", 10));
             }
-            if (P.Level >= MaxLevel && P.Xp > XpForLevel(P.Level)) P.Xp = XpForLevel(P.Level);
+            if (P.Level >= MaxLevel && P.Xp > XpForLevel(P.Level))
+            {
+                // son seviyede XP cubugu dolu kalir; artan XP sezon kartina yazilmaya devam eder
+                P.SeasonXpBase -= P.Xp - XpForLevel(P.Level);
+                P.Xp = XpForLevel(P.Level);
+            }
         }
 
         public static long TotalXp(PlayerProfile p)
@@ -115,15 +120,19 @@ namespace LR.Game
             new TaskDef("task.launch3", Stat.PerfectLaunch, 3, 10000, 0),
             new TaskDef("task.shift10", Stat.PerfectShift, 10, 10000, 2),
             new TaskDef("task.nitro5", Stat.NitroUse, 5, 6000, 0),
-            new TaskDef("task.wet1", Stat.WetWin, 1, 0, 0, 0),
+            new TaskDef("task.wet1", Stat.WetWin, 1, 8000, 0, 0),
             new TaskDef("task.upgrade2", Stat.Upgrade, 2, 9000, 0),
             new TaskDef("task.win5", Stat.Win, 5, 25000, 5),
             new TaskDef("task.win800", Stat.Win800, 1, 14000, 2),
         };
 
+        static TaskDef[] _tasks;
+        static long _tasksDay = long.MinValue;
+
         public static TaskDef[] TodayTasks()
         {
             EnsureTaskDay();
+            if (_tasks != null && _tasksDay == SaveSystem.Today) return _tasks;   // gun boyunca ayni liste
             var res = new TaskDef[5];
             var rng = new System.Random((int)(SaveSystem.Today % 100000) * 7919 + 13);
             var idx = new List<int>();
@@ -134,6 +143,7 @@ namespace LR.Game
                 res[i] = TaskPool[idx[k]];
                 idx.RemoveAt(k);
             }
+            _tasks = res; _tasksDay = SaveSystem.Today;
             return res;
         }
 
@@ -183,7 +193,7 @@ namespace LR.Game
             new AchDef("launch25", "ach.launch25", p => p.PerfectLaunches, 25, 40000, 10),
             new AchDef("shift100", "ach.shift100", p => p.PerfectShifts, 100, 60000, 15),
             new AchDef("cars5", "ach.cars5", p => p.Cars.Count, 5, 100000, 20),
-            new AchDef("cars15", "ach.cars15", p => p.Cars.Count, 15, 1000000, 200),
+            new AchDef("cars15", "ach.cars15", p => p.Cars.Count, VehicleCatalog.All.Length, 1000000, 200),
             new AchDef("career", "ach.career", p => p.CareerIndex, Career.Count, 500000, 100),
             new AchDef("bet10", "ach.bet10", p => p.BetWins, 10, 60000, 15),
             new AchDef("pink1", "ach.pink1", p => p.PinkWins, 1, 50000, 20),
@@ -232,18 +242,41 @@ namespace LR.Game
             return TxResult.Ok;
         }
 
+        static readonly System.Random _crateRng = new System.Random();
+
+        /// <summary>Ise yarayan bir Pro Kart parcasi secer: araclardaki bos Pro yuvasi eldeki karttan fazla olan parcalar. Hepsi doluysa -1.</summary>
+        static int RollProCard()
+        {
+            var need = new List<int>();
+            for (int i = 0; i < UpgradeMath.PartCount; i++)
+            {
+                int free = 0;
+                foreach (var c in P.Cars) free += UpgradeMath.ProTiers - c.Pro[i];
+                if (free > P.ProCards[i]) need.Add(i);
+            }
+            return need.Count == 0 ? -1 : need[_crateRng.Next(need.Count)];
+        }
+
+        /// <summary>Pro Kart yazar; yeri yoksa karsiligi kadar nakit ekler.</summary>
+        static void AddCard(Reward r, long cashInstead)
+        {
+            r.ProCard = RollProCard();
+            if (r.ProCard < 0) r.Cash += cashInstead;
+        }
+
+        // Denge: kutunun nakit + altin degeri fiyatinin belirgin altinda kalir (al-ac dongusuyle para basilamaz); farki Pro Kart kapatir.
         public static Reward OpenCrate(int type)
         {
             if (type < 0 || type > 2 || P.Crates[type] <= 0) return null;
             P.Crates[type]--;
             P.Crates_Opened++;
-            var rng = new System.Random(Environment.TickCount);
+            var rng = _crateRng;
             var r = new Reward();
             switch (type)
             {
-                case 0: r.Cash = 15000 + rng.Next(0, 4) * 5000; if (rng.NextDouble() < 0.25) r.ProCard = rng.Next(8); else r.Gold = 2 + rng.Next(4); break;
-                case 1: r.Cash = 60000 + rng.Next(0, 6) * 10000; r.ProCard = rng.Next(8); r.Gold = rng.NextDouble() < 0.5 ? 8 : 0; break;
-                default: r.Cash = 150000 + rng.Next(0, 6) * 25000; r.ProCard = rng.Next(8); r.Gold = 15 + rng.Next(10); break;
+                case 0: r.Cash = 10000 + rng.Next(0, 3) * 5000; if (rng.NextDouble() < 0.25) AddCard(r, 5000); else r.Gold = 1 + rng.Next(3); break;
+                case 1: r.Cash = 35000 + rng.Next(0, 4) * 10000; if (rng.NextDouble() < 0.60) AddCard(r, 15000); else r.Gold = 5; break;
+                default: r.Cash = 60000 + rng.Next(0, 5) * 10000; r.Gold = 5 + rng.Next(6); AddCard(r, 20000); break;
             }
             Report(Stat.CrateOpen);
             Grant(r);
@@ -279,7 +312,34 @@ namespace LR.Game
         // ---------- sezon karti (30 kademe, ucretsiz)
         public const int PassTiers = 30;
         public static long PassXpPerTier = 1800;
-        public static int PassTierReached() { return (int)Math.Min(PassTiers, TotalXp(P) / PassXpPerTier); }
+        public const int SeasonDays = 30;
+        public static long SeasonXp() { return Math.Max(0L, TotalXp(P) - P.SeasonXpBase); }
+        public static int PassTierReached() { return (int)Math.Min(PassTiers, SeasonXp() / PassXpPerTier); }
+        public static int SeasonDaysLeft() { return (int)Math.Max(0L, Math.Min(SeasonDays, P.SeasonStartDay + SeasonDays - SaveSystem.Today)); }
+
+        /// <summary>30 gunde bir yeni sezon. Acilmis ama alinmamis kademeler once otomatik verilir: odul kaybolmaz.</summary>
+        public static bool RollSeason()
+        {
+            if (P == null) return false;
+            long today = SaveSystem.Today;
+            if (P.SeasonNo <= 0)
+            {
+                P.SeasonNo = 1; P.SeasonStartDay = today; P.SeasonXpBase = 0;   // eski kayit: mevcut kademeler korunur
+                SaveSystem.MarkDirty();
+                return false;
+            }
+            if (P.SeasonStartDay > today) { P.SeasonStartDay = today; SaveSystem.MarkDirty(); }   // cihaz saati geri alinmis
+            long passed = (today - P.SeasonStartDay) / SeasonDays;
+            if (passed <= 0) return false;
+            int reached = PassTierReached();
+            while (P.PassClaimed < reached) { P.PassClaimed++; Grant(PassReward(P.PassClaimed)); }
+            P.PassClaimed = 0;
+            P.SeasonXpBase = TotalXp(P);
+            P.SeasonNo++;
+            P.SeasonStartDay += passed * SeasonDays;
+            Notify();
+            return true;
+        }
         public static Reward PassReward(int tier)
         {
             var r = new Reward();

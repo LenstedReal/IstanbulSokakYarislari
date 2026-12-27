@@ -312,18 +312,8 @@ def _std(zf, zr, zwf, zwr, rw, hw, H, **kw):
 
 
 # ---- kivilcim_88: yakut kirmizisi acilir farli turbo coupe (80'ler kama, notchback, siyah kuyruk paneli)
-CARSPEC['kivilcim_88'] = _std(2.29, -2.23, 1.32, -1.28, 0.33, 0.895, 1.27,
-    floor=0.14, zwb=0.62, zwt=-0.10, zrt=-0.86, zrb=-1.38, z_peak=-0.45,
-    hood_wb=0.93, hood_ff=0.80, deck_rb=1.02, deck_rr=1.005, belt=0.95, wedge=0.04, belt_f=0.78, belt_wb=0.90, belt_wf=0.85,
-    le=0.76, hood_dome=-0.01, fkit='retro', hkit='popup', rkit='diff', tkit='retro', tl_y=0.90,
-    fprof=[(0.0, 0.0), (0.06, 0.26), (0.15, 0.35), (0.40, 0.37), (0.62, 0.36), (0.80, 0.31), (0.92, 0.17), (1.0, 0.0)],
-    rprof=[(0.0, 0.0), (0.06, 0.2), (0.15, 0.26), (0.40, 0.27), (0.70, 0.27), (0.88, 0.24), (0.96, 0.12), (1.0, 0.0)],
-    front_p=4.5, rear_p=4.5, y_rk=0.26, y_mid=0.44, y_fl=0.62, d_sh=0.04, tumble=0.03, bt_in=0.035, crown=0.02, scallop=0.012,
-    hard=(1, 2, 3, 4, 5, 7, 8, 9), roof_x=0.63, rw_pow=1.0, rt_drop=0.02, ws_bow=0.01,
-    pillar_mat='dlo', roof_mat='paint', z_ge=-0.98, slant=[(-0.98, 0.05)], z_ab=0.50, door_cuts=[0.80, -0.62], handles=[-0.50],
-    hood=(0.62, 1.70), trunk=(0.62, -2.0), fuel_z=-0.95, ducktail=(0.78, 0.045, 0.06),
-    vents=[dict(box=(0.40, 0.70, 1.85, 2.05), skew=0.0, louvres=1, frame='gap')],
-    flare=0.02, splitter=0.03, exhaust='round', ex_r=0.042, mirror_dz=0.16, fins=2)
+from designs.kivilcim_88 import design as design_kivilcim_88
+CARSPEC['kivilcim_88'] = design_kivilcim_88(_std)
 
 # ---- doruk_20t (LR SERAP T): titanyum gri kompakt spor sedan, 4 kapi, genis izgara, ikiz serit far, ikiz stop
 CARSPEC['doruk_20t'] = _std(2.29, -2.27, 1.32, -1.30, 0.33, 0.895, 1.37,
@@ -440,18 +430,8 @@ CARSPEC['safak_v10'] = _std(2.34, -2.28, 1.36, -1.30, 0.355, 0.965, 1.13,
     flare=0.04, flare_r=0.06, skirt_out=0.02, splitter=0.06, exhaust='round', ex_r=0.04, mirror_dz=0.10, fins=4)
 
 # ---- alaz_x1: seker kirmizisi genis govde performans coupe, perchinli camurluk, kanat, yan solungac
-CARSPEC['alaz_x1'] = _std(2.44, -2.43, 1.40, -1.36, 0.355, 0.945, 1.31,
-    floor=0.15, zwb=0.84, zwt=0.06, zrt=-0.70, zrb=-1.58, z_peak=-0.30, z_ff=1.98, z_rr=-1.96,
-    hood_wb=0.97, hood_ff=0.93, deck_rb=1.04, deck_rr=1.03, belt=0.96, wedge=0.04,
-    fkit='suv', hkit='twin', rkit='vent', tkit='C', front_p=3.6, rear_p=4.0, gw=0.50,
-    y_rk=0.28, y_mid=0.49, y_fl=0.70, d_sh=0.07, roof_x=0.62, rw_pow=0.9,
-    pillar_mat='dlo', roof_mat='dlo', z_ge=-1.05, slant=[(-1.05, 0.2)], z_ab=0.70,
-    door_cuts=[0.95, -0.55], handles=[-0.42], hood=(0.64, 1.96), trunk=(0.62, -1.94), fuel_z=-1.12,
-    overfender=True, rivets=False, of_out=0.03, of_w=0.06, of_mat='paint', flare=0.06, flare_r=0.07,
-    wing=dict(span=1.50, chord=0.22, y=1.24, z=-1.72, aoa=10, up_x=0.40, base_y=1.03, base_z=-1.80, ep_h=0.16),
-    vents=[dict(box=(0.30, 0.48, 1.35, 1.62), skew=0.06, louvres=4)],
-    gills=[dict(box=(0.92, 1.0, 0.46, 0.70), n=2, slant=0.06)], skirt_out=0.02,
-    exhaust='round', ex_r=0.04, mirror_dz=0.17)
+from designs.alaz_x1 import design as design_alaz_x1
+CARSPEC['alaz_x1'] = design_alaz_x1(_std)
 
 # ---- kuzgun_s9: metalik gumus cift seritli super coupe, uzun kaput, fastback, karbon tavan
 CARSPEC['kuzgun_s9'] = _std(2.44, -2.43, 1.40, -1.36, 0.355, 0.935, 1.29,
@@ -467,3 +447,21 @@ CARSPEC['kuzgun_s9'] = _std(2.44, -2.43, 1.40, -1.36, 0.355, 0.935, 1.29,
     vents=[dict(box=(0.24, 0.44, 1.30, 1.58), skew=0.0, louvres=4)],
     gills=[dict(box=(0.92, 1.0, 0.46, 0.70), n=3, slant=0.05)],
     flare=0.04, exhaust='round', ex_r=0.04, mirror_dz=0.16)
+
+from designs.ada_rs import design as design_ada_rs
+CARSPEC["ada_rs"] = design_ada_rs(_std)
+
+from designs.sarnic_16 import design as design_sarnic_16
+CARSPEC["sarnic_16"] = design_sarnic_16(_std)
+
+from designs.kordon_6 import design as design_kordon_6
+CARSPEC["kordon_6"] = design_kordon_6(_std)
+
+from designs.volkan_8 import design as design_volkan_8
+CARSPEC["volkan_8"] = design_volkan_8(_std)
+
+from designs.simsek_r import design as design_simsek_r
+CARSPEC["simsek_r"] = design_simsek_r(_std)
+
+from designs.yakamoz_gt import design as design_yakamoz_gt
+CARSPEC["yakamoz_gt"] = design_yakamoz_gt(_std)

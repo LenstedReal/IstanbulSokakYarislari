@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LR / Istanbul Sokak Yarislari - environment pass on the shipped track GLBs (reads /home/claude/work/worldbackup).
+"""LR / Istanbul Sokak Yarislari - environment pass on the shipped track GLBs (reads work/worldbackup).
 
 Per track:
  1) the props on the camera side of the road (Unity x 2.7..8.8: cones, fences, barriers, bins, tyres) are removed

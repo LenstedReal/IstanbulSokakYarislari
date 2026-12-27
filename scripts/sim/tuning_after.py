@@ -44,10 +44,11 @@ g.AFTER_HOOK["fn"] = spec_hook
 g.MU_CAP["after"] = lambda prog: 1.45 + 0.30 * prog
 
 # --- 3) Yapay zeka
-g.AI_PARAMS["after"] = dict(g.AI_PARAMS["before"])
+# kilitli kalkista oyuncunun tepkisi 0: rakip de buna yakin kalkar (yoksa her beceride %92-99 oyuncu kazaniyordu)
+g.AI_PARAMS["after"] = dict(g.AI_PARAMS["before"], react_lo=0.12, react_hi=0.0, react_rand_lo=0.08, react_rand_hi=0.01)
 
 # GameFlow: mod bazinda rakip becerisi (skillBase + U[0,0.2])
-g.MODE_SKILL["after"] = {"quick": 0.42, "bet": 0.42, "daily": 0.50, "pink": 0.45, "fourp": (0.36, 0.08)}
+g.MODE_SKILL["after"] = {"quick": 0.55, "bet": 0.55, "daily": 0.62, "pink": 0.55, "fourp": (0.48, 0.08)}
 
 # --- 4) Ekonomi
 g.ECON["after"] = dict(g.ECON["before"])

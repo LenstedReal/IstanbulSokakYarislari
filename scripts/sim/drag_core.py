@@ -5,7 +5,7 @@
 import math
 import copy
 
-FIXED_DT = 0.02          # L115
+FIXED_DT = 0.01          # L115
 AIR = 1.2                # L116
 G = 9.81                 # L117
 TWO_PI = 6.2831855       # L118
@@ -413,8 +413,6 @@ class DragSimulation:
                 self.reaction = self.go_clock
             else:
                 self.false_start = True
-        if AFTER[0] and not self.go and self.dist > s.FalseStartRollM:
-            self.false_start = True   # after: CIK'tan once yuvarlanma = hatali kalkis
         if self.crossed and not self.go:
             self.cross_clock += dt
         if self.go or (self.crossed and not AFTER[0]):

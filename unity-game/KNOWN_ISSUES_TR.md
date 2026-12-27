@@ -1,4 +1,4 @@
-# İSTANBUL SOKAK YARIŞLARI 1.1.0 — Bilinen sınırlar
+# ISTANBUL STREET RACING 2.0.0 — Bilinen sınırlar
 
 1. **Unity'de oynatılmadı, cihazda denenmedi.** Bu ortamda Unity ve C# derleyicisi yok. İlk gerçek derleme GitHub'daki
    `check.yml` (Unity taklitleriyle 5 yapılandırma) ve ardından Cloud Build'dir. Taklit dosyaları da ilk kez orada

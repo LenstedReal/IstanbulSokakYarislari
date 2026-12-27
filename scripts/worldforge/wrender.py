@@ -560,6 +560,8 @@ def render(sc, cam_pos, cam_tgt, vfov, W=1280, H=720, ss=2, rain=None, refl=True
     Wr, Hr = W * ss, H * ss
     cam = Cam(cam_pos, cam_tgt, vfov, Wr, Hr)
     allm = np.ones(len(sc.Ta), bool)
+    glazing = np.array([m["name"].endswith("car_glass") for m in sc.mats])[sc.Ma]
+    allm &= ~glazing
     R = None
     if refl:
         # reflection pass at half resolution like PlanarReflection (ResolutionScale 0.5), upsampled
@@ -568,6 +570,9 @@ def render(sc, cam_pos, cam_tgt, vfov, W=1280, H=720, ss=2, rain=None, refl=True
         R = np.repeat(np.repeat(Rh, 2, 0), 2, 1)[:Hr, :Wr]
         R = ndi.gaussian_filter(R, (1.0, 1.0, 0))
     img, _ = shade(sc, cam, allm, refl=R, ss_lod=1.0 / ss)
+    if glazing.any():
+        with_glass,_=shade(sc,cam,np.ones_like(allm),refl=R,ss_lod=1.0/ss)
+        img=img*.86+with_glass*.14
     if rain is None:
         rain = sc.env.get('rain', False)
     if rain:

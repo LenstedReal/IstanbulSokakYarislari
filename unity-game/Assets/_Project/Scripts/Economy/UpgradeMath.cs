@@ -36,7 +36,7 @@ namespace LR.Economy
             switch (c) { case CarClass.S: return 40000; case CarClass.A: return 16000; default: return 5000; }
         }
 
-        /// <summary>level -> level+1 maliyeti (level 1..9). Sartname: Base * 1.38^(Lv-1).</summary>
+        /// <summary>level -> level+1 maliyeti (level 1..9). Base * CostGrowth^(Lv-1).</summary>
         public static long LevelCost(CarClass c, int currentLevel)
         {
             if (currentLevel < 1 || currentLevel >= MaxLevel) throw new ArgumentOutOfRangeException(nameof(currentLevel));
@@ -63,6 +63,13 @@ namespace LR.Economy
                 got += w * (lv * (1f - ProShare) + pr * ProShare);
             }
             return total > 0f ? got / total : 0f;
+        }
+
+        /// <summary>Tek parcanin 0..1 ilerlemesi (seviye + Pro).</summary>
+        public static float PartLevel01(int[] levels, int[] pro, Part part)
+        {
+            int i = (int)part;
+            return (Clamp(levels[i], 1, MaxLevel) - 1) / (float)(MaxLevel - 1) * (1f - ProShare) + Clamp(pro[i], 0, ProTiers) / (float)ProTiers * ProShare;
         }
 
         public static int PR(CarInfo car, int[] levels, int[] pro)

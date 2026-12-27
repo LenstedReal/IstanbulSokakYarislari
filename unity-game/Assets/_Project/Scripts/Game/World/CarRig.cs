@@ -120,6 +120,9 @@ namespace LR.Game
         readonly Transform[] _wheels = new Transform[4];   // FL FR RL RR
         readonly Quaternion[] _wheelBase = new Quaternion[4];
         readonly float[] _wheelAng = new float[4];
+        float _spinK = 1f;               // fizik tekeri (0,355 m) / modeldeki teker capi: donus yolla uyumlu kalir
+        /// <summary>Burnun arac merkezine uzakligi (m): start ve bitis cizgisi burna gore hizalanir.</summary>
+        public float NoseZ { get; private set; } = 2.35f;
         readonly List<Transform> _tips = new List<Transform>();
         Quaternion _headBase;
         float _pitch, _pitchVel, _roll, _headT, _flameT, _nitroLerp;
@@ -145,7 +148,7 @@ namespace LR.Game
             done(rig);
         }
 
-        void OnDestroy() { CarLibrary.Release(CarId, Lod); }
+        void OnDestroy() { if (_neonMat != null) Destroy(_neonMat); CarLibrary.Release(CarId, Lod); }
 
         void Setup()
         {
@@ -178,6 +181,9 @@ namespace LR.Game
                 foreach (var c in cal) c.SetParent(t, true);
             }
             foreach (var c in move) c.SetParent(_pivot, true);
+            float hub = _wheels[0] != null ? t.InverseTransformPoint(_wheels[0].position).y : 0f;
+            if (hub > 0.2f && hub < 0.6f) _spinK = 0.355f / hub;
+            Vector3 size = MeasureBody(t);
 
             _head = WorldManager.FindDeep(t, "Driver_Head");
             if (_head != null) _headBase = _head.localRotation;
@@ -188,20 +194,46 @@ namespace LR.Game
             sh.transform.SetParent(t, false);
             sh.transform.localPosition = new Vector3(0f, 0.015f, 0f);
             sh.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            sh.transform.localScale = new Vector3(2.35f, 5.3f, 1f);
+            sh.transform.localScale = new Vector3(size.x * 1.18f, size.z * 1.12f, 1f);   // kisa ve uzun araclarda golge govdeye uyar
+            sh.transform.localPosition = new Vector3(0f, 0.015f, NoseZ - size.z * 0.5f);
             sh.AddComponent<MeshFilter>().sharedMesh = WorldManager.SharedQuad;
             var smr = sh.AddComponent<MeshRenderer>();
-            var sm = new Material(LRMaterials.ShadowS);
-            sm.SetTexture("_MainTex", LRMaterials.Soft);
-            sm.SetFloat("_Strength", 0.82f);
-            smr.sharedMaterial = sm;
+            if (_shadowMat == null)
+            {
+                _shadowMat = new Material(LRMaterials.ShadowS);
+                _shadowMat.SetTexture("_MainTex", LRMaterials.Soft);
+                _shadowMat.SetFloat("_Strength", 0.82f);
+            }
+            smr.sharedMaterial = _shadowMat;
             smr.shadowCastingMode = ShadowCastingMode.Off;
             smr.receiveShadows = false;
 
-            CarBranding.Apply(t, _pivot, CarId);
             BuildFlames();
             foreach (var r in GetComponentsInChildren<MeshRenderer>(true))
                 if (r.gameObject != sh) r.shadowCastingMode = Lod ? ShadowCastingMode.Off : ShadowCastingMode.On;
+        }
+
+        /// <summary>Boyali govdenin arac uzayindaki boyutu; burun mesafesini de yazar.</summary>
+        Vector3 MeasureBody(Transform t)
+        {
+            var inv = t.worldToLocalMatrix;
+            Vector3 lo = Vector3.one * float.MaxValue, hi = Vector3.one * float.MinValue;
+            foreach (var r in _pivot.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                bool paint = false;
+                foreach (var m in r.sharedMaterials) if (m != null && m.name == "paint") paint = true;
+                var mf = r.GetComponent<MeshFilter>();
+                if (!paint || mf == null || mf.sharedMesh == null) continue;
+                var b = mf.sharedMesh.bounds; var mtx = inv * r.transform.localToWorldMatrix;
+                for (int k = 0; k < 8; k++)
+                {
+                    var p = mtx.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents, new Vector3((k & 1) == 0 ? -1 : 1, (k & 2) == 0 ? -1 : 1, (k & 4) == 0 ? -1 : 1)));
+                    lo = Vector3.Min(lo, p); hi = Vector3.Max(hi, p);
+                }
+            }
+            if (hi.z - lo.z < 2f || hi.z - lo.z > 8f) return new Vector3(2f, 1.3f, 4.7f);
+            NoseZ = Mathf.Clamp(hi.z, 1.4f, 2.8f);
+            return hi - lo;
         }
 
         void FindTips(Transform t)
@@ -211,7 +243,7 @@ namespace LR.Game
         }
 
         static Mesh _flameMesh;
-        static Material _flameMat, _nitroMat;
+        static Material _flameMat, _nitroMat, _shadowMat, _smokeMat;   // tum araclar paylasir (her yarista yeni malzeme birikmez)
 
         /// <summary>Capraz iki duzlemden olusan alev konisi (arkaya dogru, -Z).</summary>
         static Mesh FlameMesh()
@@ -287,7 +319,8 @@ namespace LR.Game
                 var sh = _smoke.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(1.8f, 0.1f, 0.4f);
                 var em = _smoke.emission; em.rateOverTime = 0f;
                 var r = go.GetComponent<ParticleSystemRenderer>();
-                r.material = LRMaterials.Additive(LRMaterials.Radial, new Color(0.5f, 0.5f, 0.55f, 0.35f));
+                if (_smokeMat == null) _smokeMat = LRMaterials.Additive(LRMaterials.Radial, new Color(0.5f, 0.5f, 0.55f, 0.35f));
+                r.sharedMaterial = _smokeMat;
                 r.shadowCastingMode = ShadowCastingMode.Off;
                 _smoke.Play();
             }
@@ -345,14 +378,91 @@ namespace LR.Game
         {
             if (look == null) return;
             SetMatColor("paint", look.PaintHex);
+            SetFinish(look.Finish);
             SetMatColor("rim", look.RimHex);
             SetMatColor("caliper", look.CaliperHex);
             SetMatColor("carbon", look.AeroHex);
             SetRideHeight(look.RideLevel);
             SetSticker(look.Sticker);
+            SetMatColor("seat", look.SeatHex);
+            SetMatColor("drl", look.LightHex);
+            SetTint(look.Tint);
+            SetNeon(look.NeonHex);
         }
 
-        public const int RideLevels = 4, StickerCount = 5;
+        public const int FinishCount = 4;
+        // metalik, puruzsuzluk, vernik
+        static readonly Vector3[] Finishes = { Vector3.zero, new Vector3(0.75f, 0.80f, 0.91f), new Vector3(0.10f, 0.34f, 0f), new Vector3(0.40f, 0.84f, 1f) };
+
+        /// <summary>Boya yuzeyi: 0 fabrika parlakligi, 1 metalik, 2 mat, 3 inci. SetMatColor("paint") ardindan cagrilir.</summary>
+        public void SetFinish(int kind)
+        {
+            kind = Mathf.Clamp(kind, 0, FinishCount - 1);
+            if (kind == 0) return;
+            if (_mpb == null) _mpb = new MaterialPropertyBlock();
+            foreach (var r in GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == null || mats[i].name != "paint") continue;
+                    r.GetPropertyBlock(_mpb, i);
+                    _mpb.SetFloat("_Metallic", Finishes[kind].x);
+                    _mpb.SetFloat("_Glossiness", Finishes[kind].y);
+                    _mpb.SetFloat("_Clearcoat", Finishes[kind].z);
+                    r.SetPropertyBlock(_mpb, i);
+                }
+            }
+        }
+
+        public const int RideLevels = 4, StickerCount = 5, TintLevels = 4;
+        static readonly float[] TintAlpha = { 0f, 0.18f, 0.32f, 0.48f };   // en koyuda bile surucu secilir
+
+        /// <summary>On ve yan cam filmi. 0 = fabrika.</summary>
+        public void SetTint(int level)
+        {
+            if (_mpb == null) _mpb = new MaterialPropertyBlock();
+            level = Mathf.Clamp(level, 0, TintLevels - 1);
+            foreach (var r in GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == null || mats[i].name != "glass") continue;
+                    _mpb.Clear();
+                    if (level > 0) _mpb.SetColor("_Color", new Color(0.03f, 0.035f, 0.04f, TintAlpha[level]));
+                    r.SetPropertyBlock(_mpb, i);
+                }
+            }
+        }
+
+        GameObject _neon;
+        Material _neonMat;
+
+        /// <summary>Arac alti neon: yere vuran renkli isik. Bos = yok.</summary>
+        public void SetNeon(string hex)
+        {
+            Color c = Color.black;
+            bool on = !string.IsNullOrEmpty(hex) && ColorUtility.TryParseHtmlString(hex.StartsWith("#") ? hex : "#" + hex, out c);
+            if (!on) { if (_neon != null) _neon.SetActive(false); return; }
+            if (_neon == null)
+            {
+                _neon = new GameObject("Neon");
+                _neon.transform.SetParent(transform, false);
+                _neon.transform.localPosition = new Vector3(0f, 0.022f, NoseZ - 2.3f);
+                _neon.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                _neon.transform.localScale = new Vector3(3.3f, 5.9f, 1f);
+                _neon.AddComponent<MeshFilter>().sharedMesh = WorldManager.SharedQuad;
+                _neonMat = LRMaterials.Additive(LRMaterials.Radial, c);
+                var mr = _neon.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = _neonMat;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+            }
+            c *= 1.6f; c.a = 1f;
+            _neonMat.SetColor("_TintColor", c);
+            _neon.SetActive(true);
+        }
 
         /// <summary>Surus yuksekligi: govde tekerleklere gore 1,5 cm adimlarla alcalir (tekerlek yerinde kalir).</summary>
         public void SetRideHeight(int level)
@@ -440,7 +550,7 @@ namespace LR.Game
                 {
                     if (mats[i] == null || mats[i].name != matName) continue;
                     if (reset) { _mpb.Clear(); r.SetPropertyBlock(_mpb, i); continue; }
-                    r.GetPropertyBlock(_mpb, i);
+                    if (matName == "paint") _mpb.Clear(); else r.GetPropertyBlock(_mpb, i);   // onceki boya yuzeyi kalmasin
                     _mpb.SetColor("_Color", c);
                     // acik renkler (beyaz, gumus, sari) yuksek metaliklikte kirli griye doner: metaliklik renge gore
                     if (matName == "paint")
@@ -448,6 +558,7 @@ namespace LR.Game
                         float lum = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
                         _mpb.SetFloat("_Metallic", lum > 0.55f ? 0.15f : (lum > 0.3f ? 0.35f : 0.5f));
                     }
+                    else if (matName == "drl") _mpb.SetColor("_EmissionColor", c * 2f);
                     r.SetPropertyBlock(_mpb, i);
                 }
             }
@@ -494,7 +605,7 @@ namespace LR.Game
                 if (_wheels[i] == null) continue;
                 bool front = i < 2;
                 float w = (front ? frontDriven : rearDriven) ? omDrive : omFree;
-                _wheelAng[i] = Mathf.Repeat(_wheelAng[i] + w * dt * Mathf.Rad2Deg, 360f);
+                _wheelAng[i] = Mathf.Repeat(_wheelAng[i] + w * _spinK * dt * Mathf.Rad2Deg, 360f);
                 _wheels[i].localRotation = _wheelBase[i] * Quaternion.Euler(_wheelAng[i], 0f, 0f);
             }
 

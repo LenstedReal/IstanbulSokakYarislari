@@ -13,7 +13,7 @@ sys.path.insert(0, HERE)
 from isy_glb import GlbIn, GlbOut
 
 CARS = os.path.join(HERE, '..', 'unity-game', 'Assets', '_Project', 'Resources', 'Cars')
-BACK = '/home/claude/work/carbackup'
+BACK = 'work/carbackup'
 IDS = ['yildirim_hb', 'koray_v8', 'poyraz_zr', 'kivilcim_88', 'doruk_20t', 'zumrut_r', 'yanki_q', 'bozkurt_x',
        'tufan_k8', 'pars_400', 'ayaz_gt', 'ruzgar_s', 'safak_v10', 'alaz_x1', 'kuzgun_s9']
 BRAND = ('Plate_Front', 'Plate_Rear', 'Emblem_Front', 'Emblem_Rear')

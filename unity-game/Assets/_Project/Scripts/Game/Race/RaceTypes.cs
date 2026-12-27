@@ -34,6 +34,8 @@ namespace LR.Game
         public string TrackId = "bogaz";
         public float Distance = 400f;
         public long Bet;
+        public WeatherKind Weather;
+        public bool Tutorial;           // egitim: kolay rakip, adim adim yonlendirme, vites aninda yavaslama
         public int CareerIndex = -1;
         public string PlayerCarId;      // test/gunluk denemede odunc arac
         public readonly List<RaceEntry> Entries = new List<RaceEntry>();
@@ -73,7 +75,7 @@ namespace LR.Game
         {
             _skill = Mathf.Clamp01(skill);
             _rng = new System.Random(seed);
-            _reaction = Mathf.Lerp(0.42f, 0.08f, _skill) + (float)_rng.NextDouble() * Mathf.Lerp(0.18f, 0.04f, _skill);
+            _reaction = Mathf.Lerp(0.12f, 0f, _skill) + (float)_rng.NextDouble() * Mathf.Lerp(0.08f, 0.01f, _skill);   // oyuncu kilitle 0 sn'de kalkar: iyi rakip de ona yakin
             NewShiftTarget();
             _nitroAt = 1.2f + (float)_rng.NextDouble() * Mathf.Lerp(3f, 0.6f, _skill);
         }

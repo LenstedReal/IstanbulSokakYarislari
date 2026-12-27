@@ -2,7 +2,7 @@
 """LR / Istanbul Sokak Yarislari - adds a lit skyline layer (mosque domes + minarets, city blocks with glowing
 window bands) and, for bogaz, a red-lit Bosphorus bridge silhouette to the shipped track GLBs.
 The new mesh is a child of the existing 'Backdrop' node, so WorldManager moves it with the parallax and
-hides it on tile copies exactly like the original backdrop. Reads originals from /home/claude/work/worldbackup.
+hides it on tile copies exactly like the original backdrop. Reads originals from work/worldbackup.
 
 Usage: python3 skyline_patch.py
 """
@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from geo import MeshBuilder
 
-BACKUP = '/home/claude/work/worldbackup'
+BACKUP = 'work/worldbackup'
 OUT = os.path.abspath(os.path.join(HERE, '..', '..', 'unity-game', 'Assets', '_Project', 'Resources', 'World'))
 
 MATS = {

@@ -17,6 +17,12 @@ namespace LR.Game
         // arac kimligi -> motor sesi tipi
         static readonly Dictionary<string, string> _byCar = new Dictionary<string, string>
         {
+            { "ada_rs", I4Turbo },
+            { "sarnic_16", I4Turbo },
+            { "kordon_6", V6Turbo },
+            { "volkan_8", V8 },
+            { "simsek_r", V10 },
+            { "yakamoz_gt", V8 },
             // B sinifi: 4 silindir turbo (bozkurt_x haric)
             { "kivilcim_88", I4Turbo },
             { "yildirim_hb", I4Turbo },

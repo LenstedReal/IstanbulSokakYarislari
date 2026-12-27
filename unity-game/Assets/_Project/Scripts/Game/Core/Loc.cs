@@ -90,6 +90,13 @@ namespace LR.Game
             _ci[n] = c;
             return c;
         }
+        /// <summary>Motor tanimi ("3.0 Sıralı 6 Turbo"): teknik kelimeler secili dile cevrilir.</summary>
+        public static string Engine(string label)
+        {
+            if (Lang == "tr" || string.IsNullOrEmpty(label)) return label;
+            return label.Replace("Sıralı", T("eng.inline")).Replace("Çift Turbo", T("eng.twin")).Replace("Atmosferik", T("eng.na"))
+                .Replace("Kompresör", T("eng.super")).Replace("Hibrit", T("eng.hybrid"));
+        }
         public static string Upper(string s) { return s == null ? "" : s.ToUpper(Culture); }
     }
 

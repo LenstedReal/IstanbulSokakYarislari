@@ -40,10 +40,13 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from isy_glb import GlbIn, GlbOut
+import fleet_detail
+with open(os.path.join(HERE,'designs','new.json')) as stream:
+    NEW_CARS=json.load(stream)
 
 ROOT = os.path.normpath(os.path.join(HERE, '..'))
 CARS = os.path.join(ROOT, 'unity-game', 'Assets', '_Project', 'Resources', 'Cars')
-OUT_IMG = '/mnt/user-data/outputs/forge'
+OUT_IMG = os.environ.get('ISY_SHOTS', os.path.join(ROOT, 'review'))
 ORDER = ['yildirim_hb', 'koray_v8', 'poyraz_zr', 'kivilcim_88', 'doruk_20t', 'zumrut_r', 'yanki_q', 'bozkurt_x',
          'tufan_k8', 'pars_400', 'ayaz_gt', 'ruzgar_s', 'safak_v10', 'alaz_x1', 'kuzgun_s9']
 
@@ -398,8 +401,9 @@ def make_spec(cid):
     s = dict(DEF)
     s.update(CARSPEC[cid])
     s['id'] = cid
-    si = src_info(cid)
+    si = src_info(NEW_CARS.get(cid,[cid])[0])
     s['src'] = si
+    s['hard'] = (1,2,3,4,5,8)
     w = si['wheels']
     s['zw_f'] = float(w['Wheel_FL'][2]); s['zw_r'] = float(w['Wheel_RL'][2])
     s['wx_f'] = float(abs(w['Wheel_FL'][0])); s['wx_r'] = float(abs(w['Wheel_RL'][0]))
@@ -561,7 +565,7 @@ def shell_stations(s, q):
 def build_shell(st, s, q):
     zs, cab = shell_stations(s, q)
     hard = np.zeros(12, bool); hard[list(s['hard'])] = True
-    nseg = [max(1, int(round(n * (q if q < 1 else 1)))) for n in NSEG]
+    nseg = [max(1, int(round(n * q))) for n in NSEG]
     if q < 1:
         nseg = [max(1, int(math.ceil(n * 0.55))) for n in NSEG]
     sv = row_params(nseg, hard)
@@ -643,7 +647,7 @@ class EndPatch:
 
     def build(self, st, q):
         s = self.s; cfg = self.cfg
-        nc = max(8, int(cfg.get('nc', 22) * (q if q < 1 else 1)))
+        nc = max(8, int(cfg.get('nc', 22) * q))
         u = np.linspace(0, 1, nc)
         xb = self.Xe * (0.45 * u + 0.55 * (1 - (1 - u) ** 2.2))
         cols = [(float(x), None) for x in xb]
@@ -667,7 +671,7 @@ class EndPatch:
             # left edge: out then in; right edge: in then out
             return (x, (order[io] if side == 0 else 1 - order[io]) - 0.5)
         cols.sort(key=ckey)
-        R = int(cfg.get('nr', 20) * (q if q < 1 else 1)) + 4 * max(1, len(self.openings))
+        R = int(cfg.get('nr', 20) * q) + 4 * max(1, len(self.openings))
         cols_x = np.array([c[0] for c in cols])
         Pg = np.zeros((R, len(cols), 3)); INS = np.zeros((R, len(cols)), int) - 1
         for j, (x, tag) in enumerate(cols):
@@ -912,17 +916,17 @@ def build_greenhouse(st, s, q):
         sv = [0.0, 0.14, 1.0, 1.84, 2.0, 2.0, 2.16, 3.0, 4.0]
     sv = np.array(sv)
     zl = set()
-    nws = max(3, int(6 * min(q, 1)))
+    nws = max(3, int(6 * q))
     for z in np.linspace(zwb, zwt, nws + 1):
         zl.add(round(float(z), 5))
     zl.add(round(zwb - 0.035, 5)); zl.add(round(zwt + 0.035, 5))
     ge = s.get('z_ge', zrt)
     a_end = s.get('z_ab', zwb - 0.14)
     if not rs:
-        nrf = max(2, int(5 * min(q, 1)))
+        nrf = max(2, int(5 * q))
         for z in np.linspace(zwt, zrt, nrf + 1):
             zl.add(round(float(z), 5))
-        nrw = max(2, int(4 * min(q, 1)))
+        nrw = max(2, int(4 * q))
         for z in np.linspace(zrt, zrb, nrw + 1):
             zl.add(round(float(z), 5))
         zl.add(round(zrt - 0.035, 5)); zl.add(round(zrb + 0.03, 5))
@@ -1196,11 +1200,31 @@ def lights(st, s, q):
         elif kind == 'lens' and q >= 1:
             for (x, y, r) in L['pts']:
                 P, N = fp.point(np.array([x]), np.array([y]), 0.0)
+                V,F=cyl(P[0]-N[0]*.014,P[0]+N[0]*.005,r*1.41,r*1.18,seg=32)
+                st.add('Headlights','hl_house',V,F,smooth=40,mirror=True)
                 p0 = P[0] - N[0] * 0.01; p1 = P[0] + N[0] * 0.008
-                V, F = cyl(p0, p1, r, r * 0.92, seg=14, cap0=False)
+                V, F = cyl(p0, p1, r, r * 0.92, seg=32, cap0=False)
                 st.add('Headlights', 'lens', V, F, smooth=40, mirror=True)
-                V, F = cyl(p1 - N[0] * 0.002, p1 + N[0] * 0.003, r * 0.55, r * 0.5, seg=12, cap0=False)
+                V, F = cyl(p1 - N[0] * 0.002, p1 + N[0] * 0.003, r * 0.55, r * 0.5, seg=28, cap0=False)
                 st.add('Headlights', 'drl', V, F, smooth=40, mirror=True)
+    if s['id'] in ('alaz_x1','kivilcim_88'):
+        # Rear light cassettes share a datum with the outer bumper.
+        sport = s['id']=='alaz_x1'
+        back = rp.z0 - max(d for _,d in rp.cfg['prof'])
+        y = .779 if sport else .742
+        def lamp(x,dy,z,w,h,depth,mat):
+            V,F=rbox((x,y+dy,back+z),(w,h,depth),min(.016,h*.28,depth*.3),2)
+            st.add('Taillights',mat,V,F,smooth=55,mirror=x>0)
+        lamp(0,0,.043,1.59,.119,.098,'dlo')
+        if sport:
+            lamp(0,.033,-.009,1.52,.011,.012,'tl')
+            for i in range(6):
+                lamp(.453+.054*i,-.014,-.009,.031,.048,.012,'tl')
+        else:
+            for x in (.451,.588,.725):
+                lamp(x,.022,-.009,.119,.037,.012,'tl')
+                lamp(x,-.028,-.009,.119,.021,.012,'tl')
+        return
     for L in s['tail']:
         kind = L['kind']
         if kind == 'house':
@@ -1333,45 +1357,45 @@ def build_handles(st, s, q):
         y = float(s['belt_f'](np.array([z]))[0]) - 0.085
         P, N = side_point(s, np.array([z]), np.array([y]))
         c = P[0] + N[0] * 0.004
-        V, F = rbox(c, (0.012, 0.022, 0.15), 0.0, 0)
+        V, F = rbox(c, (0.016, 0.025, 0.15), 0.006, 2)
         st.add('Door_Handles', 'metal', V, F, smooth=45, mirror=True)
 
 
 def build_panel_lines(st, s, q):
     if q < 1:
         return
-    w = 0.0045; lift = 0.0016
+    w = 0.006; lift = 0.0021
     parts = []
     belt = s['belt_f']
     # door cut lines (vertical) and bottom
     for z in s.get('door_cuts', []):
         ys = np.linspace(s['y_rk'] + 0.02, float(belt(np.array([z]))[0]) - 0.012, 14)
         P, N = side_point(s, np.full_like(ys, z), ys)
-        parts.append(surf_strip(P, N, w, lift))
+        parts.append(raised_strip(P, N, w, lift-.0018, .002))
     dc = s.get('door_cuts', [])
     if len(dc) >= 2:
         zz = np.linspace(min(dc), max(dc), 18)
         P, N = side_point(s, zz, np.full_like(zz, s['y_rk'] + 0.025))
-        parts.append(surf_strip(P, N, w, lift))
+        parts.append(raised_strip(P, N, w, lift-.0018, .002))
     # hood outline
     hd = s.get('hood')
     if hd:
         xh, z0 = hd
         zz = np.linspace(z0, s['z_wb'] - 0.03, 16)
         P = top_point(s, zz, np.full_like(zz, xh)); N = top_normal(s, zz, np.full_like(zz, xh))
-        parts.append(surf_strip(P, N, w, lift))
+        parts.append(raised_strip(P, N, w, lift-.0018, .002))
         xx = np.linspace(0, xh, 10)
         P = top_point(s, np.full_like(xx, s['z_wb'] - 0.03), xx); N = top_normal(s, np.full_like(xx, s['z_wb'] - 0.03), xx)
-        parts.append(surf_strip(P, N, w, lift))
+        parts.append(raised_strip(P, N, w, lift-.0018, .002))
     tk = s.get('trunk')
     if tk:
         xh, z1 = tk
         zz = np.linspace(s['z_rb'] + 0.03, z1, 12)
         P = top_point(s, zz, np.full_like(zz, xh)); N = top_normal(s, zz, np.full_like(zz, xh))
-        parts.append(surf_strip(P, N, w, lift))
+        parts.append(raised_strip(P, N, w, lift-.0018, .002))
         xx = np.linspace(0, xh, 10)
         P = top_point(s, np.full_like(xx, s['z_rb'] + 0.03), xx); N = top_normal(s, np.full_like(xx, s['z_rb'] + 0.03), xx)
-        parts.append(surf_strip(P, N, w, lift))
+        parts.append(raised_strip(P, N, w, lift-.0018, .002))
     # fuel cap (circle on the rear quarter)
     if s.get('fuel'):
         zc = s['zw_r'] + s['Ra'] + 0.05 if s.get('fuel_z') is None else s['fuel_z']
@@ -1595,6 +1619,27 @@ def build_interior(st, s, q):
     # dash
     V, F = rbox((0, yb - 0.08, zwb - 0.25), (2 * hw, 0.16, 0.42), 0.04, 1)
     st.add('Body', 'interior', V, F, smooth=45)
+    if q > 1:
+        # Dashboard binnacle, recessed console and three-spoke steering wheel
+        x, y, z = 0.355, yb - 0.117, zwb - 0.54
+        for pos, size, mat in [
+            ((x,yb,zwb-0.29),(.36,.085,.21),'interior'),
+            ((0,yb-.118,zwb-.47),(.246,.136,.02),'dlo'),
+            ((0,yb-.335,zwb-.68),(.194,.162,.69),'interior'),
+            ((0,yb-.226,zwb-.59),(.075,.076,.068),'trim')]:
+            V,F = rbox(pos,size,.009,2)
+            st.add('Body',mat,V,F,smooth=55)
+        a,b = np.meshgrid(np.linspace(0,2*np.pi,49),np.linspace(0,2*np.pi,13))
+        radius = .151 + .016*np.cos(b)
+        P=np.stack([x+radius*np.cos(a),y+radius*np.sin(a),z+.016*np.sin(b)],axis=-1)
+        V=P.reshape(-1,3)
+        F=np.vstack(grid_faces(*P.shape[:2]))[:,::-1]
+        st.add('Body','interior',V,F,smooth=70)
+        for angle in (0,np.pi,1.5*np.pi):
+            V,F=cyl((x,y,z),(x+.15*np.cos(angle),y+.15*np.sin(angle),z),.028,.014,up=(0,0,1))
+            st.add('Body','trim',V,F,smooth=45)
+        V,F=cyl((x,y,z-.032),(x,y,zwb-.34),.05,.03,seg=32)
+        st.add('Body','interior',V,F,smooth=45)
     # floor tub
     zb = s['z_cab_r'] if s['roadster'] else s['z_rb']
     V, F = rbox((0, s['floor'] + 0.12, (zwb + zb) / 2), (2 * hw, 0.05, zwb - zb), 0.0, 0)
@@ -1705,6 +1750,8 @@ def export(s, st, path, lod):
         prims = src.mesh_prims(n['mesh'])
         if lod:
             prims = lod_copy(nm, prims, s)
+        if not lod and nm.startswith('Wheel_'):
+            prims = fleet_detail.rolling_stock(prims,sys.modules[__name__],sum(map(ord,s['id'])))
         copy_prims[nm] = prims
         for p in prims:
             matnames.add(p[0])
@@ -1722,6 +1769,11 @@ def export(s, st, path, lod):
             ti = g.image(iname, data, mime)
             pbr['baseColorTexture'] = {"index": ti}
         md.pop('normalTexture', None); md.pop('emissiveTexture', None)
+        if name == 'paint':
+            if s['id'] in NEW_CARS:
+                pbr['baseColorFactor'] = NEW_CARS[s['id']][1]+[1]
+            pbr.update(metallicFactor=.61,roughnessFactor=.245)
+            md['extensions']={'KHR_materials_clearcoat':dict(clearcoatFactor=.91,clearcoatRoughnessFactor=.075)}
         g.material(md)
     # nodes in the original order
     order = [n for n in s['src']['names'] if not n.startswith(('Plate_', 'Emblem_'))]
@@ -1923,7 +1975,7 @@ def build_car(cid, lod=False):
             s['roof'] = [(z, y + lift * w(z)) for z, y in s['roof']]
             s['roof_f'] = kf(s['roof'])
         s['_clear'] = head_clearance(s)
-    q = 0.5 if lod else 1.0
+    q = .50 if lod else 2.04
     st = Store()
     build_shell(st, s, q)
     build_greenhouse(st, s, q)
@@ -1943,20 +1995,21 @@ def build_car(cid, lod=False):
     build_wing(st, s, q)
     build_ducktail(st, s, q)
     build_interior(st, s, q)
+    if not lod: fleet_detail.chassis(st,s,sys.modules[__name__])
     build_roadster_bits(st, s, q)
     build_roof_extras(st, s, q)
     build_stripes(st, s, q)
     return s, st
 
 
-LIMIT = {False: 34800, True: 11800}
+LIMIT = {False: 99000, True: 15000}
 
 
 def write_car(cid):
     res = {}
     global LAT
     for lod in (False, True):
-        LAT = 1.3
+        LAT = 1.3 if lod else 0.94
         for attempt in range(6):
             s, st = build_car(cid, lod)
             est = st.tris() + copied_tris(s, lod)
@@ -1980,7 +2033,7 @@ from carforge_isy_specs import CARSPEC  # noqa: E402
 def main():
     args = sys.argv[1:]
     cmd = args[0] if args else 'all'
-    ids = args[1:] or ORDER
+    ids = args[1:] or (ORDER+list(NEW_CARS))
     os.makedirs(OUT_IMG, exist_ok=True)
     if cmd in ('build', 'all'):
         for cid in ids:

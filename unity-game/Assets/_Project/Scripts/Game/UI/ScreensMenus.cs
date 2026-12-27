@@ -236,6 +236,7 @@ namespace LR.Game
         int _track;
         int _dist;   // 0 = 400 m, 1 = 800 m
         readonly List<Shape> _cards = new List<Shape>();
+        readonly List<Text> _grips = new List<Text>();
         readonly List<Button> _distBtns = new List<Button>();
         Text _weather, _modeT, _carT;
         // kariyerden gelindiyse kariyere, koleksiyondaki test surusunden gelindiyse koleksiyona doner
@@ -267,8 +268,7 @@ namespace LR.Game
                 else UIX.Shade(c.transform, 200f, 0.6f, false, 8f, 22f);
                 UI.Box(c.transform, "Accent", Anc.BL, 24, 132, 80, 4, UIX.Crimson, 3f);
                 UI.L(c.transform, t.NameKey, Anc.BL, 22, 74, 400, 56, UI.FBlack, 30, UIX.Snow, TextAnchor.MiddleLeft, true);
-                var g = UI.Label(c.transform, "Grip", Anc.BL, 22, 26, 400, 44, UI.FXB, 22, t.Grip >= 0.99f ? Pal.Green : (t.Grip >= 0.8f ? Pal.Gold2 : Pal.Orange));
-                g.text = Loc.T("map.grip", Mathf.RoundToInt(t.Grip * 100f)) + " · " + Loc.T(t.Rain ? "weather.rain" : (t.Wet > 0.4f ? "weather.wet" : "weather.dry"));
+                _grips.Add(UI.Label(c.transform, "Grip", Anc.BL, 22, 26, 400, 44, UI.FXB, 22, Pal.Green));
                 UI.Hit(c.rectTransform, () => { _track = k; Refresh(); });
                 _cards.Add(c);
             }
@@ -303,8 +303,15 @@ namespace LR.Game
         {
             for (int i = 0; i < _cards.Count; i++) UIX.Highlight(_cards[i], i == _track ? 4f : 0f, UIX.Gold, true);
             for (int i = 0; i < 2; i++) UI.SetStyle(_distBtns[i], i == _dist ? UI.Btn.TabOn : UI.Btn.Tab);
+            for (int i = 0; i < _grips.Count; i++)
+            {
+                var kind = Weather.For(_req.Mode, Tracks.All[i]);
+                float grip = Weather.Grip(Tracks.All[i], kind);
+                _grips[i].color = grip >= 0.95f ? Pal.Green : (grip >= 0.8f ? Pal.Gold2 : Pal.Orange);
+                _grips[i].text = Loc.T("map.grip", Mathf.RoundToInt(grip * 100f)) + " · " + Loc.T(Weather.Key(kind));
+            }
             var t = Tracks.All[_track];
-            _weather.text = Loc.T("map.weather_line", Loc.T(t.NameKey), Mathf.RoundToInt(t.Grip * 100f));
+            _weather.text = Loc.T("map.weather_line", Loc.T(t.NameKey), Mathf.RoundToInt(Weather.Grip(t, Weather.For(_req.Mode, t)) * 100f));
             _modeT.text = Loc.Upper(Loc.T("mode." + ModeKey(_req.Mode)));
             var p = SaveSystem.P;
             string carId = string.IsNullOrEmpty(_req.TestCarId) ? p.SelectedCarId : _req.TestCarId;

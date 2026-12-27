@@ -1,6 +1,16 @@
-# İSTANBUL SOKAK YARIŞLARI
+# ISTANBUL STREET RACING
 
-Unity 6 (6000.3.28f1, Built-in RP) gece drag yarışı · by Lenstedreal · sürüm 1.3.1 · tamamen çevrimdışı, rakipler yapay zekâ
+## Sürüm 2.0
+
+**[Güncel durum ve plan](docs/isy2/PLAN.md)** · [21 araç](docs/isy2/LR-21-v3.jpg) · [Model istatistikleri](docs/isy2/stats.csv) · Arşiv: [şartname](docs/isy2/ANA_SARTNAME.md), [devir 1](docs/isy2/DEVIR.md), [devir 2](docs/isy2/DEVIR_2.md), [devir 3](docs/isy2/DEVIR_3.md)
+
+21 araç, 100 Hz yarış fiziği, 3B cepheli dört bölge, hava, seyirciler, eğitim yarışı ve sezonlar mevcut. Grafik hattı Built-in. Unity ve Android cihaz testi açık.
+
+![LR araç kataloğu](docs/isy2/LR-21-v3.jpg)
+
+## Temel proje
+
+Unity 6 (6000.3.28f1, Built-in RP) gece drag yarışı · by Lenstedreal · sürüm 2.0.0 · tamamen çevrimdışı, rakipler yapay zekâ
 
 | Klasör | İçerik |
 |---|---|
@@ -11,4 +21,4 @@ Unity 6 (6000.3.28f1, Built-in RP) gece drag yarışı · by Lenstedreal · sür
 | `validate_isy.py` | Unity gerektirmeyen statik doğrulama (`python3 validate_isy.py`) |
 | `.github/workflows/` | `check.yml`: her push'ta derleme + doğrulama; `build.yml`: kontroller geçerse Unity derlemesi |
 
-Tek dal: `main`. Gizli anahtarlar (keystore, şifreler) depoya girmez; `.gitignore` dışlar.
+Tek dal `main`. Gizli anahtarlar (keystore, şifreler) depoya girmez; `.gitignore` dışlar.

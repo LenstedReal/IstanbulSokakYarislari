@@ -26,6 +26,7 @@ Shader "LR/WetRoad"
         sampler2D _LRReflTex;      // global: PlanarReflection
         float _LRWet;              // global: 0 kuru .. 1 cok islak
         float _LRReflOn;           // global: 0/1
+        float _LRSnow;             // global: 0/1 kar ortusu
         fixed4 _Color;
         half _Metallic;
         half _Glossiness;
@@ -71,10 +72,17 @@ Shader "LR/WetRoad"
             float puddle = saturate(max(pool * wet * 1.15, wet * saturate(1.25 - lum * 0.9) * 0.45));
             if (_WetBoost > 1.2) puddle = max(puddle, wet);   // su yuzeyi
 
+            // kar: kenarlarda ve seritler arasinda birikir, tekerlek izlerinde erir
+            float wheel = abs(abs(abs(xz.x) - 1.75) - 0.78);
+            float snow = _LRSnow * (_WetBoost > 1.2 ? 0.0 : 1.0) * smoothstep(0.30, 0.75, nz * 0.75 + saturate(wheel * 1.4) * 0.45);
+            puddle *= 1.0 - snow;
+
             // islak asfalt koyulasir (gozenekler suyla dolar), birikinti daha da koyu
             o.Albedo = c.rgb * lerp(1.0, 0.62, wet) * lerp(1.0, 0.55, puddle);
+            o.Albedo = lerp(o.Albedo, float3(0.60, 0.66, 0.76) * (0.85 + 0.15 * nz), snow);
             o.Metallic = _Metallic;
             o.Smoothness = lerp(lerp(_Glossiness, 0.8, wet), 0.96, puddle);
+            o.Smoothness = lerp(o.Smoothness, 0.28, snow);
 
             // Schlick fresnel (su F0 ~0.02) yatay yuzeyde: dik bakista zayif, sivri acida cok guclu
             float3 v = normalize(_WorldSpaceCameraPos - IN.worldPos);
@@ -91,7 +99,7 @@ Shader "LR/WetRoad"
             refl += tex2D(_LRReflTex, suv + float2(0, k)).rgb * 0.3;
             refl += tex2D(_LRReflTex, suv + float2(0, k * 2.2)).rgb * 0.2;
             float reflAmt = lerp(wet * 0.45, 1.0, puddle);
-            o.Emission = refl * (reflAmt * fres * _LRReflOn);
+            o.Emission = refl * (reflAmt * fres * _LRReflOn * (1.0 - snow * 0.9));
             o.Alpha = 1;
         }
         ENDCG

@@ -43,7 +43,8 @@ namespace LR.Game
             _big.color = _r.Won ? Pal.Gold : Pal.Red2;
             BuildTable(s);
             BuildRewards(s);
-            _rematch.gameObject.SetActive(s.Mode == RaceMode.Quick || s.Mode == RaceMode.Career || s.Mode == RaceMode.Test || s.Mode == RaceMode.Bet);
+            UI.SetLabel(_rematch, s.Mode == RaceMode.Bet ? "res.new_bet" : (s.Mode != RaceMode.Career ? "res.again" : (_r.CareerAdvanced ? "res.next_rival" : "res.rematch")));
+            _rematch.gameObject.SetActive(!(s.Mode == RaceMode.Career && SaveSystem.P.CareerIndex >= Career.Count) && (s.Mode == RaceMode.Quick || s.Mode == RaceMode.Career || s.Mode == RaceMode.Test || s.Mode == RaceMode.Bet));
             if (_r.WonCarId != null)
                 UIRoot.I.Info("res.car_won_title", Loc.T("res.car_won", VehicleCatalog.Get(_r.WonCarId).Name));
             else if (_r.LostCarId != null)
@@ -125,7 +126,7 @@ namespace LR.Game
             float y = RowsTop;
             if (s.Rewardless)
             {
-                UI.L(_rewards, "res.test_no_reward", Anc.TL, 26, y, 650, 80, UI.FBold, 22, Pal.Grey, TextAnchor.UpperLeft);
+                UI.L(_rewards, s.Tutorial ? "tut.done" : "res.test_no_reward", Anc.TL, 26, y, 650, 80, UI.FBold, 22, Pal.Grey, TextAnchor.UpperLeft);
                 return;
             }
             int rows = _r.Lines.Count + (_r.Gold > 0 ? 1 : 0) + 1;
@@ -168,7 +169,7 @@ namespace LR.Game
         {
             if (_r == null || _leaving) return;
             var s = _r.Session;
-            var req = new MapRequest(s.Mode) { CareerIndex = s.CareerIndex, TestCarId = s.Mode == RaceMode.Test || s.Mode == RaceMode.Daily ? s.PlayerEntry.CarId : null };
+            var req = new MapRequest(s.Mode) { Tutorial = s.Tutorial, CareerIndex = s.CareerIndex, TestCarId = s.Mode == RaceMode.Test || s.Mode == RaceMode.Daily ? s.PlayerEntry.CarId : null };
             string track = s.TrackId;
             float dist = s.Distance;
             if (s.Mode == RaceMode.Career && SaveSystem.P.CareerIndex >= Career.Count) { GameFlow.ReturnToGarage("career"); return; }

@@ -72,7 +72,7 @@ jobs:
           buildName: IstanbulSokakYarislari
           buildMethod: LR.EditorTools.BuildScript.BuildAndroid
           androidExportType: ${{ matrix.export }}
-          androidTargetSdkVersion: AndroidApiLevel35
+          androidTargetSdkVersion: AndroidApiLevel36
           androidKeystoreName: lenstedreal.keystore
           androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}

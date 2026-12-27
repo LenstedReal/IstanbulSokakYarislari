@@ -19,8 +19,8 @@ namespace LR.EditorTools
         public const string IconFgPath = "Assets/_Project/Art/Icon/app_icon_fg.png";
         public const string IconBgPath = "Assets/_Project/Art/Icon/app_icon_bg.png";
         public const string BundleId = "com.lenstedreal.istanbulstreetracing";   // Ingilizce paket adi (Play Store)
-        public const string Version = "1.3.1";
-        public const int VersionCode = 131;
+        public const string Version = "2.0.0";
+        public const int VersionCode = 200;
         static readonly string[] Shaders = { "LR/Lit", "LR/LitFade", "LR/Unlit", "LR/WetRoad", "LR/BlobShadow", "LR/Additive", "LR/Badge", "Hidden/LR/PostFX" };
 
         static ProjectSetup()

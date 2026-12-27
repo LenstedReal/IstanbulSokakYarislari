@@ -1,4 +1,4 @@
-// LR / Istanbul Sokak Yarislari - Acilis sirasi: LR filmi -> "Made with Unity" (siyah zeminde tek basina) -> Istanbul Sokak Yarislari baslik karti
+// LR filmi -> ortak oyun ve Unity kartı -> yükleme
 // ve yukleme ekrani (kirmizi bar gercek yuzdeye gore dolar).
 using System.Collections;
 using UnityEngine;
@@ -11,7 +11,7 @@ namespace LR.Game
     {
         public override bool ShowTopBar { get { return false; } }
         public override bool ShowBack { get { return false; } }
-        Image _logo, _card, _cardBg, _mwu;
+        Image _logo, _card, _cardBg;
         Shape _bg;
 
         protected override void Build()
@@ -27,14 +27,12 @@ namespace LR.Game
             var fitBg = _cardBg.gameObject.AddComponent<AspectRatioFitter>();
             fitBg.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
             fitBg.aspectRatio = 16f / 9f;
-            _card = UI.Img(Root, "Card", Anc.C, 0, 0, 1920, 1080, "Brand/title_card", false);
+            _card = UI.Img(Root, "Card", Anc.C, 0, 0, 1920, 1080, Loc.Lang == "tr" ? "Brand/title_card" : "Brand/title_card_en", false);
             UI.Stretch(_card.rectTransform);
             _card.preserveAspect = false;
             var fit = _card.gameObject.AddComponent<AspectRatioFitter>();
             fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
             fit.aspectRatio = 16f / 9f;
-            // "Made with Unity": LR filminden sonra siyah zeminde tek basina
-            _mwu = UI.Img(Root, "MadeWithUnity", Anc.C, 0, 0, 820, 140, "Brand/made_with_unity");
             UI.Hit(_bg.rectTransform, () => _skip = true, Sfx.Click).GetComponent<PressFx>().Silent = true;
         }
 
@@ -81,7 +79,7 @@ namespace LR.Game
             _logo.canvasRenderer.SetAlpha(0f);
             _card.canvasRenderer.SetAlpha(0f);
             _cardBg.canvasRenderer.SetAlpha(0f);
-            _mwu.canvasRenderer.SetAlpha(0f);
+            _skip = false;
             StartCoroutine(Run());
         }
 
@@ -105,29 +103,19 @@ namespace LR.Game
                 _logo.canvasRenderer.SetAlpha(0f);
                 if (t < 0.4f) AudioSynth.I.Play(Sfx.Whoosh, 0.5f);
             }
-            // 2) Made with Unity (her zaman gorunur, en az 1,2 sn)
+            // Unity imzası başlık kartına gömülü.
             _skip = false;
             t = 0f;
-            while (t < 2.4f && !(_skip && t > 1.2f))
+            while (t < 3f && !(_skip && t > 1.4f))
             {
                 t += Time.unscaledDeltaTime;
-                float a = t < 0.5f ? t / 0.5f : (t > 1.9f ? 1f - (t - 1.9f) / 0.5f : 1f);
-                _mwu.canvasRenderer.SetAlpha(Mathf.Clamp01(a));
+                float alpha = Mathf.Clamp01(Mathf.Min(t / 0.35f, (3f - t) / 0.35f));
+                _card.canvasRenderer.SetAlpha(alpha);
+                _cardBg.canvasRenderer.SetAlpha(alpha);
                 yield return null;
             }
-            _mwu.canvasRenderer.SetAlpha(0f);
-            // 3) baslik karti
-            t = 0f;
-            _skip = false;
-            // baslik karti film atlansa bile her zaman en az 1,6 sn gorunur
-            while (t < 2.8f && !(_skip && t > 1.6f))
-            {
-                t += Time.unscaledDeltaTime;
-                float a = t < 0.5f ? t / 0.5f : (t > 2.4f ? 1f - (t - 2.4f) / 0.4f : 1f);
-                _card.canvasRenderer.SetAlpha(Mathf.Clamp01(a)); _cardBg.canvasRenderer.SetAlpha(Mathf.Clamp01(a));
-                yield return null;
-            }
-            _card.canvasRenderer.SetAlpha(0f); _cardBg.canvasRenderer.SetAlpha(0f);
+            _card.canvasRenderer.SetAlpha(0f);
+            _cardBg.canvasRenderer.SetAlpha(0f);
             GameFlow.ReturnToGarage("garage", "first");
         }
     }
@@ -152,12 +140,11 @@ namespace LR.Game
             bg.raycastTarget = true;
             var fitter = bg.gameObject.AddComponent<AspectRatioFitter>();
             fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
-            fitter.aspectRatio = 16f / 9f;   // yeni anahtar gorsel 2560x1440
+            fitter.aspectRatio = 16f / 9f;   // yeni anahtar gorsel 1920x1080
             var shade = UI.Box(Root, "Shade", Anc.C, 0, 0, 10, 10, Color.white);
             UI.Stretch(shade.rectTransform);
             Bleed.On(shade.rectTransform);
-            shade.SetGradient(new Color(0, 0, 0, 0.15f), new Color(0, 0, 0, 0.85f));
-            UI.Img(Root, "Logo", Anc.TC, 0, 70, 820, 410, "Brand/game_logo");
+            shade.SetGradient(new Color(0, 0, 0, 0.03f), new Color(0, 0, 0, 0.71f));
             UI.Img(Root, "BarFrame", Anc.BC, 0, 120, 1400, 88, "Brand/bar_frame", false);
             _fill = UI.Img(Root, "BarFill", Anc.BC, 0, 120, 1400, 88, "Brand/bar_fill", false);
             _fill.type = Image.Type.Filled;
@@ -195,7 +182,7 @@ namespace LR.Game
             if (_fill == null) return;
             // dolgu gorselinin dolu kismi 28..1573 px (1600 genislikte)
             _fill.fillAmount = (28f + _shown * 1545f) / 1600f;
-            int pct = Mathf.RoundToInt(_shown * 100f);
+            int pct = _shown >= 1f ? 100 : Mathf.Min(99, Mathf.FloorToInt(_shown * 100f));
             if (pct != _lastPct) { _lastPct = pct; _pct.text = Loc.T("fmt.pct", pct); }   // her karede yeni dize olusmasin
         }
     }

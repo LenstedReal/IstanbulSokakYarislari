@@ -948,6 +948,22 @@ check(not sym_bad, 'Proje tiplerine yapilan Tip.Uye / Tip.I.Uye referanslari tan
 for t in ['UI', 'UIX', 'Loc', 'Pal', 'GameSettings', 'SaveSystem', 'Sfx', 'AudioSynth']:
     check(t in type_spans, 'Tip tanimli: ' + t)
 
+# ---- harita modelleri: ortak dokular ve kodun istedigi dosyalar
+import struct as _st
+_eksik, _bozuk = [], []
+for _f in sorted((RES / 'World').glob('*.bytes')):
+    _d = _f.read_bytes()
+    try:
+        _j = json.loads(_d[20:20 + _st.unpack('<I', _d[12:16])[0]])
+        _eksik += [_f.name + ': ' + i['uri'] for i in _j.get('images', []) if 'uri' in i and not (RES / (i['uri'] + '.bytes')).is_file()]
+    except Exception as e:  # noqa
+        _bozuk.append('%s: %r' % (_f.name, e))
+check(not _bozuk, 'Harita modelleri okunuyor', '; '.join(_bozuk))
+check(not _eksik, 'Haritalarin ortak dokulari yerinde', '; '.join(_eksik))
+_wm = read(SCRIPTS / 'Game/World/WorldManager.cs')
+_ad = re.findall(r'LoadDetail\("(\w+)"', _wm) + [x for t in re.findall(r'LoadRow\("(\w+)", "(\w+)"', _wm) for x in t]
+check(len(_ad) > 5 and all((RES / 'World' / (n + '.bytes')).is_file() for n in _ad), 'Harita ek modelleri yerinde (%d)' % len(_ad), ', '.join(_ad))
+
 # ----------------------------------------------------------------------------------------------------------------------
 quiet = '--quiet' in sys.argv
 counts = Counter(r[0] for r in results)

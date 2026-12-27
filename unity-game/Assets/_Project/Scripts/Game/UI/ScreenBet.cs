@@ -113,7 +113,7 @@ namespace LR.Game
             var me = _s.PlayerEntry; var rv = _s.MainRival;
             Plate(_leftCard, me, false, Pal.Hex("FF4F60"), Pal.RedDark, p.Level, null);
             int rvIdx = _s.Mode == RaceMode.Career && _s.CareerIndex >= 0 ? Mathf.Clamp(_s.CareerIndex, 0, Career.Count - 1) : UIX.RivalIndex(rv.Name);
-            Plate(_rightCard, rv, true, Pal.Hex("D8DDE6"), Pal.Hex("5B6270"), Mathf.Max(1, p.Level + Random.Range(-2, 4)), UIX.RivalPortrait(rvIdx));
+            Plate(_rightCard, rv, true, Pal.Hex("D8DDE6"), Pal.Hex("5B6270"), Mathf.Max(1, p.Level + NameHash(rv.Name) % 6 - 2), UIX.RivalPortrait(rvIdx));
             var cls = VehicleCatalog.Get(me.CarId).Class;
             _limit = GameFlow.BetLimit(cls);
             var list = new List<long>();
@@ -145,6 +145,14 @@ namespace LR.Game
             if (pink) PinkWarning(false);
         }
 
+        /// <summary>Isme bagli sabit sayi: ayni rakip her seferinde ayni huyda ve seviyededir.</summary>
+        static int NameHash(string s)
+        {
+            int h = 17;
+            if (s != null) foreach (char c in s) h = unchecked(h * 31 + c);
+            return h & 0x7fffffff;
+        }
+
         int IndexOf(long v)
         {
             for (int i = 0; i < _steps.Length; i++) if (_steps[i] >= v) return i;
@@ -168,7 +176,15 @@ namespace LR.Game
         }
 
         /// <summary>Bahsin son basamagi en yuksek tutara ulastiysa bir sonraki artirma ruhsattir.</summary>
-        bool PinkAvail { get { return _s != null && _s.Mode == RaceMode.Bet && SaveSystem.P.Cars.Count > 1; } }
+        bool PinkAvail
+        {
+            get
+            {
+                if (_s == null || _s.Mode != RaceMode.Bet) return false;
+                var me = _s.PlayerEntry; var rv = _s.MainRival;
+                return Rewards.PinkSlipAllowed(VehicleCatalog.Get(me.CarId), me.PR, VehicleCatalog.Get(rv.CarId), rv.PR, SaveSystem.P.Cars.Count, 2);
+            }
+        }
         bool PinkSel { get { return _selIdx >= _steps.Length; } }   // ray uzerinde en yuksek tutarin bir sonrasi: RUHSAT
         string RailLabel(int i) { return i >= _steps.Length ? Loc.T("bet.pink_short") : Loc.Money(_steps[i]); }
 
@@ -315,7 +331,11 @@ namespace LR.Game
             yield return new WaitForSecondsRealtime(1.4f);
             var me = _s.PlayerEntry; var rv = _s.MainRival;
             float adv = rv.PR - me.PR + rv.Skill * 20f - 10f;
-            float fleeP = Mathf.Clamp((_stake / (float)_limit) * 0.25f - adv / 60f, 0f, 0.15f);   // kacma olasiligi en cok %15 (para dongusu olmasin)
+            // rakibin huyu: 0 temkinli (kolay kacar, az artirir), 1 blofcu (zayifken de artirir), 2 sert (neredeyse hic kacmaz)
+            int temper = NameHash(rv.Name) / 7 % 3;
+            float fleeMax = temper == 0 ? 0.15f : (temper == 1 ? 0.10f : 0.03f);
+            float raiseP = temper == 0 ? (adv > 12f ? 0.35f : 0f) : (temper == 1 ? 0.40f : (adv > 0f ? 0.60f : 0.10f));
+            float fleeP = Mathf.Clamp((_stake / (float)_limit) * 0.25f - adv / 60f, 0f, fleeMax);   // kacma olasiligi en cok %15 (para dongusu olmasin)
             float roll = Random.value;
             if (roll < fleeP)
             {
@@ -325,7 +345,7 @@ namespace LR.Game
             }
             int idx = IndexOf(_stake);
             // rakip yalnizca oyuncunun karsilayabilecegi bir tutara artirir
-            if (adv > 8f && idx + 1 < _steps.Length && _steps[idx + 1] <= SaveSystem.P.Cash && Random.value < 0.5f)
+            if (idx + 1 < _steps.Length && _steps[idx + 1] <= SaveSystem.P.Cash && Random.value < raiseP)
             {
                 _stake = _steps[idx + 1];
                 _opening = false;

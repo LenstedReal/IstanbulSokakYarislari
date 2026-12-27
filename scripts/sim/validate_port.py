@@ -37,12 +37,12 @@ sim.reset(s, 1.0)
 # staging: stage_rpm'i 0.73*redline'a getirmek icin dogrudan ata (StepStaging davranisi ayrica test edilir)
 sim.stage_rpm = 0.73 * s.RedlineRpm
 sim.signal_go()
-sim.step(False, True)            # kalkis adimi (go_clock=0.02, BeginLaunch)
+sim.step(False, True)            # kalkis adimi (go_clock=dc.FIXED_DT, BeginLaunch)
 check(sim.launch_result == dc.LQ_PERFECT, "kalkis kusursuz olmali")
 check(abs(sim.nitro_charge - 0.75) < 1e-9, "nitro 0.5+0.25")
 # Ilk yaris adimi, elle:
-slip = 0.73 * s.RedlineRpm - s.StageRpmFallPerSec * 0.02   # kalkis adiminda gaz yok: StepStaging devri 60 rpm dusurur (L250)
-rpm0 = max(slip * (1 - 0.02 / 1.2), s.IdleRpm)     # tekerlek devri 0, debriyaj tutar (L295)
+slip = 0.73 * s.RedlineRpm - s.StageRpmFallPerSec * dc.FIXED_DT   # kalkis adiminda gaz yok: StepStaging devri 30 rpm dusurur (L250)
+rpm0 = max(slip * (1 - dc.FIXED_DT / 1.2), s.IdleRpm)     # tekerlek devri 0, debriyaj tutar (L295)
 ratio = s.GearRatios[0] * s.FinalDrive
 tq = None
 p, t = s.RpmPoints, s.TorqueNm
@@ -52,7 +52,7 @@ for i in range(1, 7):
         break
 # turbo: staging'de throttle yoktu -> boost 0; bu adimda hedef BoostTarget(rpm0), dolum hizi max/spool
 bt = s.TurboBoostMax * min(1, max(0, (rpm0 - s.TurboOnsetRpm) / 2200.0))
-boost = min(bt, s.TurboBoostMax / 0.55 * 0.02)
+boost = min(bt, s.TurboBoostMax / 0.55 * dc.FIXED_DT)
 drive = tq * s.TorqueScale * (1 + boost) * ratio * 0.90 / 0.355
 launch_f = 1 + (s.LaunchPerfectMult - 1) * 1.0
 drive *= launch_f
@@ -62,11 +62,11 @@ traction = s.TireFriction * 1.0 * load * launch_f
 spin = 0.0
 kinetic = traction * (s.TireKineticRatio + (1 - s.TireKineticRatio) * (1 - spin))
 if drive > traction:
-    spin = min(1.0, 0.02 * 3.5 * (drive / traction - 1 + 0.2))
+    spin = min(1.0, dc.FIXED_DT * 3.5 * (drive / traction - 1 + 0.2))
     drive = kinetic
 resist = s.RollingResistance * m * 9.81
 a1 = (drive - resist) / m
-v1 = a1 * 0.02
+v1 = a1 * dc.FIXED_DT
 sim.step(True)
 print("adim1 elle: rpm=%.2f tq=%.2f drive=%.1f trac=%.1f a=%.4f v=%.5f | sim: a=%.4f v=%.5f spin=%.4f" % (rpm0, tq, drive, traction, a1, v1, sim.accel, sim.v, sim.spin))
 check(abs(sim.accel - a1) < 1e-9 and abs(sim.v - v1) < 1e-12, "adim1 ivme/hiz")
@@ -74,14 +74,14 @@ check(abs(sim.spin - spin) < 1e-12, "adim1 patinaj")
 # Adim 2: yuk transferi prev_accel ile
 v = v1
 rpm_w = v / 0.355 * 60 / 6.2831855 * ratio
-rpm2 = max(rpm_w, slip * (1 - 0.04 / 1.2), s.IdleRpm)
+rpm2 = max(rpm_w, slip * (1 - 2 * dc.FIXED_DT / 1.2), s.IdleRpm)
 for i in range(1, 7):
     if rpm2 <= p[i]:
         tq2 = t[i - 1] + (t[i] - t[i - 1]) * (rpm2 - p[i - 1]) / (p[i] - p[i - 1])
         break
 bt2 = s.TurboBoostMax * min(1, max(0, (rpm2 - s.TurboOnsetRpm) / 2200.0))
-boost2 = min(bt2, boost + s.TurboBoostMax / 0.55 * 0.02)
-lt = s.LaunchBonusSec - 0.02
+boost2 = min(bt2, boost + s.TurboBoostMax / 0.55 * dc.FIXED_DT)
+lt = s.LaunchBonusSec - dc.FIXED_DT
 launch_f2 = 1 + (s.LaunchPerfectMult - 1) * min(1, lt / s.LaunchBonusSec)
 drive2 = tq2 * s.TorqueScale * (1 + boost2) * ratio * 0.90 / 0.355 * launch_f2
 down = 0.5 * 1.2 * s.ClA * v * v
@@ -89,10 +89,10 @@ load2 = m * 9.81 * s.RearWeightShare + m * max(a1, 0) * s.CgHeightM / s.Wheelbas
 trac2 = s.TireFriction * load2 * launch_f2
 kin2 = trac2 * (s.TireKineticRatio + (1 - s.TireKineticRatio) * (1 - spin))
 if drive2 > trac2:
-    spin = min(1.0, spin + 0.02 * 3.5 * (drive2 / trac2 - 1 + 0.2))
+    spin = min(1.0, spin + dc.FIXED_DT * 3.5 * (drive2 / trac2 - 1 + 0.2))
     drive2 = kin2
 else:
-    spin = max(0.0, spin - 0.02 * 2.2)
+    spin = max(0.0, spin - dc.FIXED_DT * 2.2)
     if drive2 > kin2 and spin > 0:
         drive2 = kin2
 a2 = (drive2 - (0.5 * 1.2 * s.CdA * v * v + s.RollingResistance * m * 9.81)) / m
@@ -138,7 +138,7 @@ for i in range(400):
     sim.step(True, lp, held)
 check(not sim.false_start, "frenle bekleyen")
 sim = dc.DragSimulation(); sim.reset(spec, 1.0); sim.signal_go()
-for i in range(40):
+for i in range(100):
     sim.step()
 check(sim.phase == dc.RACING and sim.launch_result == dc.LQ_BOG, "zorunlu kalkis")
 sim = dc.DragSimulation(); sim.reset(spec, 1.0)

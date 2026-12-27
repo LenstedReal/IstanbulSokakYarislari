@@ -70,7 +70,7 @@ namespace LR.Game
             Post.Threshold = 1.15f;
             Post.Iterations = GameSettings.QualityLevel >= 2 ? 5 : 4;
             if (WorldManager.I != null && WorldManager.I.Current != null)
-                Shader.SetGlobalFloat("_LRWet", WorldManager.I.Current.Wet);
+                Shader.SetGlobalFloat("_LRWet", Weather.Wet(WorldManager.I.Current, Weather.Now));
         }
 
         // ---------- garaj
@@ -105,7 +105,7 @@ namespace LR.Game
             Mode = CamMode.Garage;
             Time.timeScale = 1f;
             if (Post != null) Post.SpeedBlur = 0f;
-            if (WorldManager.I != null) { WorldManager.I.Follow = Cam.transform; WorldManager.I.GarageClear(true); }
+            if (WorldManager.I != null) { WorldManager.I.Follow = Cam.transform; WorldManager.I.CameraSideClear(false); WorldManager.I.GarageClear(true); }
             HideGarageCar(false);
         }
 
@@ -127,7 +127,7 @@ namespace LR.Game
             _follow = player; _rival = rival;
             _followX = 0f; _frameOff = 0f; _gapZoom = 0f;
             Mode = CamMode.RaceSide;
-            if (WorldManager.I != null) { WorldManager.I.Follow = Cam.transform; WorldManager.I.GarageClear(false); }
+            if (WorldManager.I != null) { WorldManager.I.Follow = Cam.transform; WorldManager.I.GarageClear(false); WorldManager.I.CameraSideClear(true); }
         }
 
         public void Cinematic(Transform target, Vector3 fromOff, Vector3 toOff, Vector3 lookFrom, Vector3 lookTo, float dur, float fovA, float fovB)

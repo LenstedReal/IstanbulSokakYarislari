@@ -280,11 +280,11 @@ namespace LR.Game
             return UI.Img(p, name, a, x, y, w, h, string.IsNullOrEmpty(fallback) ? sprite : First(sprite, fallback));
         }
 
-        // lig: 0 BRONZ .. 5 EFSANE -> lig_1..lig_5 (EFSANE once lig_6, yoksa lig_5)
+        // lig: 0 BRONZ 1 GUMUS 2 ALTIN 3 PLATIN 4 ELMAS 5 EFSANE
         public static string LeaguePath(int league)
         {
-            if (league >= 5) return First("Badges/lig_6", "Badges/lig_5");
-            return "Badges/lig_" + Mathf.Clamp(league + 1, 1, 5);
+            if (league == 3) return First("Badges/lig_platin", "Badges/lig_4");
+            return "Badges/lig_" + (league >= 4 ? league : Mathf.Clamp(league + 1, 1, 3));
         }
 
         // VIP 1..10 -> vip_1..vip_5 (iki seviyede bir rozet); 0 = rozet yok

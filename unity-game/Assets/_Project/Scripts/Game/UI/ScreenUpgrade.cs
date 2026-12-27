@@ -140,7 +140,7 @@ namespace LR.Game
             {
                 var prof = CarTuning.Profile(own.Id);
                 var spec = CarTuning.Build(own.Id, own.Levels, own.Pro);
-                Row(0, "detail.engine", prof.EngineLabel, "", "ecu");
+                Row(0, "detail.engine", Loc.Engine(prof.EngineLabel), "", "ecu");
                 Row(1, "detail.drive", Loc.T("drive." + prof.Drive.ToString().ToLowerInvariant()), "", "jant");
                 Row(2, "detail.gears", spec.GearRatios.Length.ToString(), "", "sanziman");
                 Row(3, "detail.mass", Loc.Money((long)spec.MassKg) + " kg", "", "agirlik");
@@ -219,30 +219,38 @@ namespace LR.Game
         RectTransform _grid;
         readonly List<Button> _tabs = new List<Button>();
         Text _hint;
+        Button _buy;
+        string _pend;   // onizlenen, henuz alinmamis secim
         static readonly string[] Paints = { "", "#C4121F", "#7A0A12", "#E8E9EC", "#1B1E24", "#0F3D91", "#1E88E5", "#00B8D4", "#2C5E3A", "#7CB342", "#C8A13A", "#FF8A1F", "#FFD600", "#4A2B6B", "#9E9E9E", "#5D4037" };
         static readonly string[] Rims = { "", "#C9CDD3", "#16181D", "#B8892E", "#C4121F", "#E8E9EC", "#1E88E5", "#3A3D44" };
         static readonly string[] Calipers = { "", "#E6192E", "#FFD600", "#1E88E5", "#22E56A", "#FF8A1F", "#E8E9EC", "#16181D" };
         static readonly string[] Aeros = { "", "#16181D", "#C4121F", "#E8E9EC", "#B8892E", "#1E88E5" };
-        public const long PaintCost = 15000, RimCost = 8000, CaliperCost = 5000, AeroCost = 10000, RideCost = 6000, StickerCost = 7000;
+        public const long PaintCost = 15000, RimCost = 8000, CaliperCost = 5000, AeroCost = 10000, RideCost = 6000, StickerCost = 7000, TintCost = 5000, SeatCost = 6000, NeonCost = 12000, LightCost = 7000, FinishCost = 9000;
+        static readonly string[] FinishKeys = { "custom.gloss", "custom.metallic", "custom.matte", "custom.pearl" };
+        static readonly string[] Seats = { "", "#16181D", "#8B2A1E", "#C4121F", "#D8C7A8", "#E8E9EC", "#0F3D91", "#5D4037" };
+        static readonly string[] Neons = { "", "#FF1744", "#FF8A1F", "#FFD600", "#22E56A", "#00E5FF", "#2979FF", "#B040FF", "#FF4FC3", "#FFFFFF" };
+        static readonly string[] Lights = { "", "#FFD600", "#FF8A1F", "#FF4FC3", "#B040FF", "#2979FF", "#00E5FF", "#22E56A" };
 
         protected override void Build()
         {
             // plaka sekmesi yok (plaka sabit: LENSTEDREAL); yerine surus yuksekligi ve cikartma
-            string[] t = { "custom.paint", "custom.rims", "custom.calipers", "custom.aero", "custom.ride", "custom.sticker" };
+            string[] t = { "custom.paint", "custom.rims", "custom.calipers", "custom.aero", "custom.ride", "custom.sticker", "custom.tint", "custom.seat", "custom.neon", "custom.light", "custom.finish" };
             for (int i = 0; i < t.Length; i++)
             {
                 int k = i;
-                _tabs.Add(UI.Button(Root, t[i], Anc.BL, 30 + i * 232, 200, 222, 66, UI.Btn.Tab, () => { _tab = k; Refresh(); }, 20));
+                _tabs.Add(UI.Button(Root, t[i], Anc.BL, 30 + i * 170, 200, 164, 66, UI.Btn.Tab, () => { CancelPreview(); _tab = k; Refresh(); }, 15));
                 if (i < 2) UIX.ButtonIcon(_tabs[i], i == 0 ? "boya" : "jant");   // sekme ikonu: yazinin solunda
             }
             var pn = UIX.GlassPanel(Root, "Swatches", Anc.BL, 30, 20, 1860, 170);
             _grid = UI.Rect(pn.transform, "Grid");
             UI.Place(_grid, Anc.TL, 24, 20, 1810, 130);
-            _hint = UI.Label(Root, "Hint", Anc.BR, 40, 210, 440, 50, UI.FXB, 22, Pal.Grey, TextAnchor.MiddleRight);
+            _hint = UI.Label(Root, "Hint", Anc.BR, 40, 280, 640, 50, UI.FXB, 22, Pal.Grey, TextAnchor.MiddleRight);
+            _buy = UI.Button(Root, "custom.apply", Anc.BR, 30, 276, 440, 66, UI.Btn.Gold, Buy, 24);
         }
 
         public override void OnShow(object arg)
         {
+            _pend = null;
             Stage.I.EnterGarage();
             Stage.I.GarageScreenShift = 0f;
             var p = SaveSystem.P;
@@ -250,7 +258,7 @@ namespace LR.Game
             Refresh();
         }
 
-        public override void OnHide() { Stage.I.GarageScreenShift = -0.9f; }
+        public override void OnHide() { CancelPreview(); Stage.I.GarageScreenShift = -0.9f; }
 
         void Refresh()
         {
@@ -259,12 +267,18 @@ namespace LR.Game
             var p = SaveSystem.P;
             var own = p.Find(p.SelectedCarId);
             if (own == null) return;
-            if (_tab >= 4)
+            _buy.gameObject.SetActive(_pend != null);
+            _hint.gameObject.SetActive(_pend == null);
+            if (_pend != null)
             {
-                bool ride = _tab == 4;
-                int cnt = ride ? CarRig.RideLevels : CarRig.StickerCount + 1;
-                int curV = ride ? own.RideLevel : own.Sticker;
-                long c2 = ride ? RideCost : StickerCost;
+                if (Owns(own, _tab, _pend)) UI.SetLabel(_buy, "custom.apply_free");
+                else UI.SetLabel(_buy, "custom.apply", Loc.Money(CostOf(_tab)));
+            }
+            if ((_tab >= 4 && _tab <= 6) || _tab == 10)
+            {
+                bool tint = _tab == 6, fin = _tab == 10, ride = _tab == 4 || tint || fin;   // ikisi de kademe kutusu
+                int cnt = fin ? CarRig.FinishCount : tint ? CarRig.TintLevels : (ride ? CarRig.RideLevels : CarRig.StickerCount + 1);
+                long c2 = CostOf(_tab);
                 UI.SetKey(_hint, "custom.cost", Loc.T("cur.cash.n", Loc.Money(c2)));
                 for (int i = 0; i < cnt; i++)
                 {
@@ -272,71 +286,142 @@ namespace LR.Game
                     float w = ride ? 220f : (i == 0 ? 120f : 260f);
                     float x = ride ? i * 232f : (i == 0 ? 0f : 132f + (i - 1) * 272f);
                     var sw = UI.Box(_grid, "V" + i, Anc.ML, x, 0, w, 100, Pal.Hex("2A2F3A"), 0f, 12f);
-                    sw.Border = v == curV ? 4f : 1.5f;
-                    sw.BorderColor = v == curV ? Pal.Gold : new Color(1, 1, 1, 0.25f);
+                    Frame(sw, own, v.ToString());
                     if (ride)
                     {
                         var lt = UI.Label(sw.transform, "T", Anc.C, 0, 0, w - 16, 90, UI.FXB, 24, Color.white, TextAnchor.MiddleCenter);
-                        lt.text = i == 0 ? Loc.T("custom.factory") : "-" + (i * 1.5f).ToString("0.#", Loc.Culture) + " cm";
+                        lt.text = fin ? Loc.T(FinishKeys[i]) : i == 0 ? Loc.T("custom.factory") : tint ? Loc.T("fmt.pct", i == 1 ? 35 : i == 2 ? 60 : 85) : "-" + (i * 1.5f).ToString("0.#", Loc.Culture) + " cm";
                     }
                     else if (i == 0) UI.L(sw.transform, "custom.none", Anc.C, 0, 0, w - 12, 90, UI.FXB, 20, Color.white, TextAnchor.MiddleCenter, true);
                     else UI.Img(sw.transform, "I", Anc.C, 0, 0, w - 16, (w - 16) / 4f, "Brand/cikartma_" + i);
-                    int tb = _tab;
-                    UI.Hit(sw.rectTransform, () => ApplyInt(tb, v, c2));
+                    UI.Hit(sw.rectTransform, () => Preview(v.ToString()));
                 }
                 return;
             }
-            string[] set = _tab == 0 ? Paints : (_tab == 1 ? Rims : (_tab == 2 ? Calipers : Aeros));
-            string cur = _tab == 0 ? own.PaintHex : (_tab == 1 ? own.RimHex : (_tab == 2 ? own.CaliperHex : own.AeroHex));
-            long cost = _tab == 0 ? PaintCost : (_tab == 1 ? RimCost : (_tab == 2 ? CaliperCost : AeroCost));
+            string[] set = _tab == 0 ? Paints : (_tab == 1 ? Rims : (_tab == 2 ? Calipers : (_tab == 3 ? Aeros : (_tab == 7 ? Seats : (_tab == 8 ? Neons : Lights)))));
+            long cost = CostOf(_tab);
             UI.SetKey(_hint, "custom.cost", Loc.T("cur.cash.n", Loc.Money(cost)));
             for (int i = 0; i < set.Length; i++)
             {
                 string hex = set[i];
                 var sw = UI.Box(_grid, "S" + i, Anc.ML, i * 112, 0, 100, 100, hex == "" ? Pal.Hex("2A2F3A") : Pal.Hex(hex), 0f, 12f);
-                sw.Border = hex == cur ? 4f : 1.5f;
-                sw.BorderColor = hex == cur ? Pal.Gold : new Color(1, 1, 1, 0.25f);
+                Frame(sw, own, hex);
                 if (hex == "")
                 {
                     var t = UI.L(sw.transform, "custom.factory", Anc.C, 0, 0, 96, 96, UI.FXB, 16, Color.white, TextAnchor.MiddleCenter, true);
                 }
-                int tab = _tab;
-                UI.Hit(sw.rectTransform, () => Apply(tab, hex, cost));
+                UI.Hit(sw.rectTransform, () => Preview(hex));
             }
         }
 
-        void ApplyInt(int tab, int v, long cost)
+        // ---------- once onizleme, sonra UYGULA ile satin alma
+        static bool Free(string v) { return v == "" || v == "0"; }
+
+        static string Get(OwnedCar o, int tab)
+        {
+            switch (tab)
+            {
+                case 0: return o.PaintHex;
+                case 1: return o.RimHex;
+                case 2: return o.CaliperHex;
+                case 3: return o.AeroHex;
+                case 4: return o.RideLevel.ToString();
+                case 6: return o.Tint.ToString();
+                case 7: return o.SeatHex;
+                case 8: return o.NeonHex;
+                case 9: return o.LightHex;
+                case 10: return o.Finish.ToString();
+                default: return o.Sticker.ToString();
+            }
+        }
+
+        static void Set(OwnedCar o, int tab, string v)
+        {
+            switch (tab)
+            {
+                case 0: o.PaintHex = v; break;
+                case 1: o.RimHex = v; break;
+                case 2: o.CaliperHex = v; break;
+                case 3: o.AeroHex = v; break;
+                case 4: o.RideLevel = int.Parse(v); break;
+                case 6: o.Tint = int.Parse(v); break;
+                case 7: o.SeatHex = v; break;
+                case 8: o.NeonHex = v; break;
+                case 9: o.LightHex = v; break;
+                case 10: o.Finish = int.Parse(v); break;
+                default: o.Sticker = int.Parse(v); break;
+            }
+        }
+
+        static long CostOf(int tab)
+        {
+            switch (tab)
+            {
+                case 0: return PaintCost;
+                case 1: return RimCost;
+                case 2: return CaliperCost;
+                case 3: return AeroCost;
+                case 4: return RideCost;
+                case 6: return TintCost;
+                case 7: return SeatCost;
+                case 8: return NeonCost;
+                case 9: return LightCost;
+                case 10: return FinishCost;
+                default: return StickerCost;
+            }
+        }
+
+        static bool Owns(OwnedCar o, int tab, string v) { return Free(v) || Get(o, tab) == v || o.Unlocked.Contains(tab + ":" + v); }
+
+        OwnedCar Own { get { var p = SaveSystem.P; return p.Find(p.SelectedCarId); } }
+
+        static void Show(OwnedCar look) { if (Stage.I.GarageCar != null) Stage.I.GarageCar.ApplyLook(look); }
+
+        void Preview(string v)
+        {
+            var own = Own;
+            if (own == null) return;
+            _pend = Get(own, _tab) == v ? null : v;
+            var look = new OwnedCar { Id = own.Id, PaintHex = own.PaintHex, RimHex = own.RimHex, CaliperHex = own.CaliperHex, AeroHex = own.AeroHex, RideLevel = own.RideLevel, Sticker = own.Sticker, Tint = own.Tint, SeatHex = own.SeatHex, NeonHex = own.NeonHex, LightHex = own.LightHex, Finish = own.Finish };
+            if (_pend != null) Set(look, _tab, _pend);
+            Show(look);
+            Refresh();
+        }
+
+        /// <summary>Alinmamis onizlemeyi birakir, araci gercek gorunumune dondurur.</summary>
+        void CancelPreview()
+        {
+            if (_pend == null) return;
+            _pend = null;
+            if (Own != null) Show(Own);
+        }
+
+        void Buy()
         {
             var p = SaveSystem.P;
-            var own = p.Find(p.SelectedCarId);
-            if (own == null) return;
-            int cur = tab == 4 ? own.RideLevel : own.Sticker;
-            if (cur == v) return;
-            long price = v == 0 ? 0 : cost;
+            var own = Own;
+            if (own == null || _pend == null) return;
+            long price = Owns(own, _tab, _pend) ? 0 : CostOf(_tab);
             if (p.Cash < price) { UIRoot.I.TxError(TxResult.NotEnoughCash); return; }
             p.Cash -= price;
-            if (tab == 4) own.RideLevel = v; else own.Sticker = v;
-            if (Stage.I.GarageCar != null) Stage.I.GarageCar.ApplyLook(own);
-            AudioSynth.I.Play(price > 0 ? Sfx.Cash : Sfx.Click);
+            // eskisi de elde kalir: geri donmek ucretsiz
+            string old = Get(own, _tab);
+            if (!Free(old) && !own.Unlocked.Contains(_tab + ":" + old)) own.Unlocked.Add(_tab + ":" + old);
+            if (!Free(_pend) && !own.Unlocked.Contains(_tab + ":" + _pend)) own.Unlocked.Add(_tab + ":" + _pend);
+            Set(own, _tab, _pend);
+            _pend = null;
+            Show(own);
+            if (price > 0) AudioSynth.I.Play(Sfx.Cash);
             Prog.Notify();
             Refresh();
         }
 
-        void Apply(int tab, string hex, long cost)
+        /// <summary>Kutucuk cercevesi: takili = altin, onizlenen = camgobegi, sahip olunan = yesil.</summary>
+        void Frame(Shape sw, OwnedCar own, string v)
         {
-            var p = SaveSystem.P;
-            var own = p.Find(p.SelectedCarId);
-            if (own == null) return;
-            string cur = tab == 0 ? own.PaintHex : (tab == 1 ? own.RimHex : (tab == 2 ? own.CaliperHex : own.AeroHex));
-            if (cur == hex) return;
-            long price = hex == "" ? 0 : cost;
-            if (p.Cash < price) { UIRoot.I.TxError(TxResult.NotEnoughCash); return; }
-            p.Cash -= price;
-            if (tab == 0) own.PaintHex = hex; else if (tab == 1) own.RimHex = hex; else if (tab == 2) own.CaliperHex = hex; else own.AeroHex = hex;
-            if (Stage.I.GarageCar != null) Stage.I.GarageCar.ApplyLook(own);
-            AudioSynth.I.Play(price > 0 ? Sfx.Cash : Sfx.Click);
-            Prog.Notify();
-            Refresh();
+            bool cur = Get(own, _tab) == v, pend = _pend == v;
+            sw.Border = cur || pend ? 4f : (!Free(v) && Owns(own, _tab, v) ? 2.5f : 1.5f);
+            sw.BorderColor = pend ? Pal.Cyan : (cur ? Pal.Gold : (!Free(v) && Owns(own, _tab, v) ? Pal.Green : new Color(1, 1, 1, 0.25f)));
         }
     }
 }

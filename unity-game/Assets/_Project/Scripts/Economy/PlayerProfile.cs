@@ -13,8 +13,14 @@ namespace LR.Economy
         public string RimHex = "";
         public string CaliperHex = "";
         public string AeroHex = "";
+        public int Finish;      // boya yuzeyi: 0 parlak, 1 metalik, 2 mat, 3 inci
         public int RideLevel;   // 0 fabrika .. 3 en alcak (govde 1,5 cm adimla iner)
         public int Sticker;     // 0 yok, 1..5 yan cikartma
+        public int Tint;        // cam filmi: 0 fabrika .. 3 en koyu
+        public string SeatHex = "";    // koltuk
+        public string NeonHex = "";    // arac alti neon
+        public string LightHex = "";   // gunduz fari rengi
+        public List<string> Unlocked = new List<string>();   // satin alinan gorunumler ("sekme:deger"): yeniden secmek ucretsiz
     }
 
     [Serializable]
@@ -35,7 +41,9 @@ namespace LR.Economy
     public sealed class PlayerProfile
     {
         public int SchemaVersion = 1;
-        public string PlayerName = "lenstedreal";
+        public string PlayerName = DefaultName;
+        public const string DefaultName = "Pilot";
+        public bool NameSet;                 // oyuncu adini kendisi secti
         public long Cash = 150000;
         public long Gold = 50;
         public int Level = 1;
@@ -51,11 +59,6 @@ namespace LR.Economy
         public int DailyStreak;
         public int Races, Wins, PerfectLaunches, PerfectShifts;
         public float BestTimeSec;
-        // Ayarlar
-        public bool SoundOn = true;
-        public float SfxVolume = 1f;
-        public bool Vibrate = true;
-        public int Quality = 1;              // 0 dusuk, 1 orta, 2 yuksek
         public bool TutorialDone;
         // Kutular, gorevler, basarilar, gecmis
         public int[] Crates = new int[3];            // bronz, gumus, altin
@@ -65,11 +68,15 @@ namespace LR.Economy
         public List<string> AchClaimed = new List<string>();
         public List<RaceRecord> History = new List<RaceRecord>();
         public int PassClaimed;                      // alinan son kademe
+        public int SeasonNo;                         // 0: henuz baslamadi
+        public long SeasonStartDay;                  // Unix gun numarasi
+        public long SeasonXpBase;                    // sezon basindaki toplam XP
         public long BonusLastUnixMs;                 // 4 saatlik bonus
         public List<string> InboxRead = new List<string>();
         public long TotalEarned;
         public int BetWins, PinkWins, Crates_Opened;
         public float BestTime800;
+        public float[] Best400 = new float[4];       // pist basina en iyi 400 m (Tracks.All sirasi)
         public long DailyTrialDay = -1;
 
         public static PlayerProfile NewPlayer()
@@ -83,6 +90,49 @@ namespace LR.Economy
         {
             for (int i = 0; i < Cars.Count; i++) if (Cars[i].Id == id) return Cars[i];
             return null;
+        }
+    }
+
+    /// <summary>Oyuncu adi kurallari: 3-16 karakter, harf/rakam/bosluk/_-. ve kaba soz yok.</summary>
+    public static class NameRules
+    {
+        public const int Min = 3, Max = 16;
+        static readonly string[] Bad = { "orospu", "siktir", "yarrak", "yarak", "amcik", "pezevenk", "gavat", "fuck", "nigger", "nigga", "hitler", "whore", "hurensohn", "puta" };
+
+        /// <summary>Temizlenmis ad; uygun degilse null.</summary>
+        public static string Clean(string raw)
+        {
+            if (raw == null) return null;
+            var sb = new System.Text.StringBuilder();
+            var flat = new System.Text.StringBuilder();
+            foreach (char ch in raw.Trim())
+            {
+                bool letter = char.IsLetter(ch) && ch < 0x250;   // yazi tipinde olan Latin harfleri
+                bool digit = ch >= '0' && ch <= '9';
+                if (!letter && !digit && ch != ' ' && ch != '_' && ch != '-' && ch != '.') continue;
+                if (ch == ' ' && sb.Length > 0 && sb[sb.Length - 1] == ' ') continue;
+                sb.Append(ch);
+                if (letter) flat.Append(Fold(ch));
+            }
+            string name = sb.ToString().Trim();
+            if (name.Length < Min || name.Length > Max || flat.Length == 0) return null;
+            string f = flat.ToString();
+            foreach (var b in Bad) if (f.IndexOf(b, StringComparison.Ordinal) >= 0) return null;
+            return name;
+        }
+
+        static char Fold(char c)
+        {
+            switch (c)
+            {
+                case 'ı': case 'İ': case 'I': return 'i';
+                case 'ç': case 'Ç': return 'c';
+                case 'ş': case 'Ş': return 's';
+                case 'ğ': case 'Ğ': return 'g';
+                case 'ö': case 'Ö': return 'o';
+                case 'ü': case 'Ü': return 'u';
+                default: return char.ToLowerInvariant(c);
+            }
         }
     }
 

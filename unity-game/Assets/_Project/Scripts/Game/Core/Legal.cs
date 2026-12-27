@@ -21,7 +21,7 @@ namespace LR.Game
         public const string LicensesUrl = BaseUrl + "/licenses.html";
         public const string Contact = "contact.derbyarena@proton.me";
         public const string Developer = "Lenstedreal";
-        public const string Updated = "2026-12-12";
+        public const string Updated = "2026-12-26";
 
         public enum Kind { Paragraph, Heading, SubHeading, Bullet, LicenceText }
 
@@ -152,7 +152,7 @@ namespace LR.Game
         // METINLER (scripts/sitepages_isy.py bu dizeleri okur; adlarini degistirme)
         // =====================================================================================================================
 
-        const string PrivacyTr = @"Bu metin, İstanbul Sokak Yarışları oyununun (Android paket adı com.lenstedreal.istanbulstreetracing, sürüm {VERSION}) hangi verileri, ne için ve ne kadar süre işlediğini anlatır. 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamındaki aydınlatma metni de budur. Son güncelleme: {DATE}.
+        const string PrivacyTr = @"Bu metin, Istanbul Street Racing oyununun (Android paket adı com.lenstedreal.istanbulstreetracing, sürüm {VERSION}) hangi verileri, ne için ve ne kadar süre işlediğini anlatır. 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamındaki aydınlatma metni de budur. Son güncelleme: {DATE}.
 
 Kısaca: Oyun tamamen çevrimdışıdır. Hesap, sunucu, reklam, uygulama içi ödeme, analiz ya da çökme raporu aracı yoktur. Oyun internete bağlanmaz ve hiçbir veri göndermez. İlerlemen ve ayarların yalnızca telefonunda kalır; biz onları göremeyiz.
 
@@ -216,7 +216,7 @@ Oyun Unity ile geliştirildi. Oyun internet bağlantısı kullanmadığı için 
 
 Bu metin değişirse güncel hâli oyunda (Ayarlar › Hakkında › Gizlilik Politikası) ve web sayfasında yayımlanır: https://lenstedreal.github.io/istanbulsokakyarislari/privacy-policy.html";
 
-        const string PrivacyEn = @"This policy explains which data the game İstanbul Sokak Yarışları (Android package com.lenstedreal.istanbulstreetracing, version {VERSION}) processes, what for and for how long. It also serves as the information notice under Turkish Law No. 6698 on the Protection of Personal Data (KVKK). Last updated: {DATE}.
+        const string PrivacyEn = @"This policy explains which data the game Istanbul Street Racing (Android package com.lenstedreal.istanbulstreetracing, version {VERSION}) processes, what for and for how long. It also serves as the information notice under Turkish Law No. 6698 on the Protection of Personal Data (KVKK). Last updated: {DATE}.
 
 In short: The game is fully offline. There is no account, no server, no ads, no in-app payment and no analytics or crash-reporting tool. The game never connects to the internet and sends no data. Your progress and settings stay on your phone; we cannot see them.
 
@@ -280,7 +280,7 @@ The game is made with Unity. As the game does not use an internet connection, it
 
 If this policy changes, the current version is published in the game (Settings › About › Privacy Policy) and on the website: https://lenstedreal.github.io/istanbulsokakyarislari/privacy-policy.html";
 
-        const string TermsTr = @"İstanbul Sokak Yarışları'nı (Android paket adı com.lenstedreal.istanbulstreetracing) indirerek veya oynayarak bu koşulları kabul etmiş olursun. Bu koşullar aynı zamanda oyunun son kullanıcı lisans sözleşmesidir. Son güncelleme: {DATE}.
+        const string TermsTr = @"Istanbul Street Racing'i (Android paket adı com.lenstedreal.istanbulstreetracing) indirerek veya oynayarak bu koşulları kabul etmiş olursun. Bu koşullar aynı zamanda oyunun son kullanıcı lisans sözleşmesidir. Son güncelleme: {DATE}.
 
 ## Oyunu kullanma
 
@@ -332,7 +332,7 @@ Oyun “olduğu gibi” sunulur. Yürürlükteki tüketici hakların saklı kalm
 
 Bu koşullara Türkiye Cumhuriyeti hukuku uygulanır; tüketici olarak yerleşim yerindeki tüketici hakem heyetine ve mahkemelere başvurma hakkın saklıdır. Koşullar değişirse güncel hâli oyunda (Ayarlar › Hakkında › Kullanım Koşulları) ve https://lenstedreal.github.io/istanbulsokakyarislari/terms.html adresinde yayımlanır. İletişim: contact.derbyarena@proton.me";
 
-        const string TermsEn = @"By downloading or playing İstanbul Sokak Yarışları (Android package com.lenstedreal.istanbulstreetracing) you accept these terms. These terms are also the game's end user licence agreement. Last updated: {DATE}.
+        const string TermsEn = @"By downloading or playing Istanbul Street Racing (Android package com.lenstedreal.istanbulstreetracing) you accept these terms. These terms are also the game's end user licence agreement. Last updated: {DATE}.
 
 ## Using the game
 
@@ -384,13 +384,13 @@ The game is provided “as is”. Without prejudice to your statutory consumer r
 
 These terms are governed by the laws of the Republic of Türkiye; as a consumer you keep the right to apply to the consumer arbitration committee and courts where you live. If the terms change, the current version is published in the game (Settings › About › Terms of Use) and at https://lenstedreal.github.io/istanbulsokakyarislari/terms.html. Contact: contact.derbyarena@proton.me";
 
-        const string LicensesTr = @"Bu sayfa, İstanbul Sokak Yarışları'nın {VERSION} sürümüyle ilgili lisansları, üçüncü taraf bildirimlerini ve katkıları listeler. Tarih: {DATE}.
+        const string LicensesTr = @"Bu sayfa, Istanbul Street Racing'in {VERSION} sürümüyle ilgili lisansları, üçüncü taraf bildirimlerini ve katkıları listeler. Tarih: {DATE}.
 
 ## Oyunun özgün içeriği
 
 Aşağıdakiler Lenstedreal'e aittir (© Lenstedreal) ve üçüncü taraf lisansına bağlı değildir:
 
-- 15 aracın 3D modelleri, adları ve tasarımları;
+- 21 aracın 3D modelleri, adları ve tasarımları;
 - Boğaz, Taksim, Beyoğlu ve Kadıköy pistleri, dokular ve ışıklandırma;
 - arayüz, simgeler, rozetler, logo, uygulama simgesi ve açılış görselleri;
 - bütün sesler: motor, vites, turbo, nitro, lastik ve arayüz sesleri ile müzik, projenin kendi betikleriyle sentezlenir (bir kısmı oyun çalışırken üretilir); hazır ses kaydı kullanılmaz;
@@ -420,13 +420,13 @@ Lisanslarla ilgili soruların için: contact.derbyarena@proton.me
 
 @license OFL";
 
-        const string LicensesEn = @"This page lists the licences, third-party notices and credits for version {VERSION} of İstanbul Sokak Yarışları. Date: {DATE}.
+        const string LicensesEn = @"This page lists the licences, third-party notices and credits for version {VERSION} of Istanbul Street Racing. Date: {DATE}.
 
 ## Original content of the game
 
 The following belongs to Lenstedreal (© Lenstedreal) and is not subject to a third-party licence:
 
-- the 3D models, names and designs of the 15 cars;
+- the 3D models, names and designs of the 21 cars;
 - the Bosphorus, Taksim, Beyoğlu and Kadıköy tracks, the textures and the lighting;
 - the interface, icons, badges, logo, app icon and title pictures;
 - every sound: engine, gear, turbo, nitro, tyre and interface sounds and the music are synthesised by the project's own scripts (some of them while the game is running); no prerecorded sound is used;

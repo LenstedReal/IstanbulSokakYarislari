@@ -331,6 +331,7 @@ namespace UnityEditor
 
     public sealed class PlayerSettings : UnityEngine.Object
     {
+        public static FullScreenMode fullScreenMode { get => throw null; set { } }
         public static string companyName { get => throw null; set { } }
         public static string productName { get => throw null; set { } }
         public static string bundleVersion { get => throw null; set { } }

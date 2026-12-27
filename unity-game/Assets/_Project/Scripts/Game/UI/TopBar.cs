@@ -122,7 +122,7 @@ namespace LR.Game
             _xpFill.rectTransform.sizeDelta = new Vector2(200f * k, 12f);
             _xp.text = Loc.Money(p.Xp) + " / " + Loc.Money(need);
             int vl = Prog.VipLevel(p);
-            _vip.text = "VIP " + vl;
+            _vip.text = Loc.T("rank.short", vl);
             string vpath = UIX.VipPath(vl);
             var vsp = vpath != null ? UI.Sprite(vpath) : null;
             _vipBadge.sprite = vsp;

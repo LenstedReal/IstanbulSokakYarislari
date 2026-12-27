@@ -92,7 +92,6 @@ namespace LR.SharedPhysics
         public float StageGapM = 2.5f;
         public float AutoLaunchAfterGoSec = 0.5f;
         public float BrakeDecelMs2 = 7.5f;
-        public float FalseStartRollM = 0.15f;    // CIK'tan once bu kadardan fazla yuvarlanma = hatali kalkis
         public float TrackGripInfluence = 0.5f;  // pist tutusunun etkisi (1 = tam)
 
         // Nitro
@@ -117,7 +116,8 @@ namespace LR.SharedPhysics
 
     public sealed class DragSimulation
     {
-        public const float FixedDt = 0.02f;
+        public const int TickRate = 100;
+        public const float FixedDt = 1f / TickRate;
         const float AirDensity = 1.2f;
         const float Gravity = 9.81f;
         const float TwoPi = 6.2831855f;
@@ -127,7 +127,7 @@ namespace LR.SharedPhysics
         bool _go;
         float _goClock;
         bool _crossed;
-        bool _armed;
+        bool _armed, _rolled;
         float _crossClock;
         float _stageRpm;
         float _slipRpm;
@@ -190,6 +190,8 @@ namespace LR.SharedPhysics
         public bool CrossedLine { get { return _crossed; } }
         /// <summary>Kalkis kilidi basili ve kurulu (CIK bekleniyor).</summary>
         public bool Armed { get { return _armed; } }
+        /// <summary>Kilidi arac yurumeden acar (uygulama odagi kaybetti).</summary>
+        public void Disarm() { if (Phase == RacePhase.Staging) _armed = false; }
         /// <summary>Kilit CIK'tan once birakildi (HUD uyarisi icin sayac).</summary>
         public int EarlyReleaseCount { get; private set; }
         public bool FalseStart { get; private set; }
@@ -223,7 +225,7 @@ namespace LR.SharedPhysics
             _s = spec;
             _grip = 1f - spec.TrackGripInfluence * (1f - gripMultiplier);
             Phase = RacePhase.Staging;
-            _go = false; _goClock = 0f; Braking = false; _armed = false; EarlyReleaseCount = 0;
+            _go = false; _goClock = 0f; Braking = false; _armed = false; _rolled = false; EarlyReleaseCount = 0;
             _crossed = false; _crossClock = 0f;
             _stageRpm = spec.IdleRpm; _slipRpm = 0f;
             _shiftLock = 0f; _shiftMult = 1f; _shiftTimer = 0f;
@@ -274,16 +276,17 @@ namespace LR.SharedPhysics
             float bt = input.Throttle ? BoostTarget(_stageRpm) * 0.6f : 0f;
             _boost = MoveToward(_boost, bt, (_s.TurboBoostMax / Math.Max(0.05f, _s.TurboSpoolSec)) * FixedDt);
 
-            // KALKIS KILIDI: geri sayimda basili tutulursa CIK aninda kendiliginden kalkar (milisaniyelik cikis).
-            // CIK'tan once birakmak yalnizca kilidi acar (hatali kalkis yok). CIK'tan sonra dokunmak da aninda kaldirir.
-            if (input.LeftPressed)
+            // Tap to launch or hold to stage. Releasing early starts a real roll.
+            if (input.LeftPressed) _armed = true;
+            if (_armed && (_go || !input.LeftHeld))
             {
-                if (_go && !_armed) { BeginLaunch(false); return; }
-                if (!_go) _armed = true;
+                _armed = false;
+                bool held = _go && _goClock <= FixedDt * 1.5f && !input.LeftPressed;   // yesilden once kurulu kilit: tepki 0
+                if (!_go) EarlyReleaseCount++;
+                BeginLaunch(false);
+                if (held) ReactionSec = 0f;
+                return;
             }
-            // kilit CIK aninda basiliysa araç o adimda (milisaniyede) kalkar: tepki ~0
-            if (_go && _armed) { _armed = false; BeginLaunch(false); return; }
-            if (_armed && !input.LeftHeld) { _armed = false; EarlyReleaseCount++; }   // CIK'tan once birakildi: ceza yok, kilit acilir
             if (_go && _goClock >= _s.AutoLaunchAfterGoSec) BeginLaunch(true);
         }
 
@@ -303,7 +306,8 @@ namespace LR.SharedPhysics
             _launchTimer = _s.LaunchBonusSec;
             // asiri devirli kalkista debriyaj devri yesil vites bolgesinin altinda tutulur
             _slipRpm = Math.Min(_stageRpm, _s.RedlineRpm * _s.LaunchPerfectMax);
-            ReactionSec = _go ? _goClock : 0f;
+            _rolled = !_go;
+            ReactionSec = _go ? Math.Max(0f, _goClock - FixedDt) : 0f;   // CIK ile dokunus arasi
             _sinceLaunch = 0f;
             Phase = RacePhase.Racing;
         }
@@ -463,10 +467,9 @@ namespace LR.SharedPhysics
             if (!_crossed && DistanceM >= _s.StageGapM)
             {
                 _crossed = true;
-                if (_go) ReactionSec = _goClock;
-                else FalseStart = true;
+                if (!_go) FalseStart = true;
+                else if (_rolled) ReactionSec = _goClock;   // yuvarlanarak gelen: cizgiyi yesilden ne kadar sonra gecti
             }
-            if (!_go && DistanceM > _s.FalseStartRollM) FalseStart = true;   // CIK'tan once yuvarlanma
             if (_crossed && !_go) _crossClock += dt;
             if (_go) TimeSec += dt;
             if (ZeroTo100Sec <= 0f && prevKmh < 100f && SpeedKmh >= 100f && TimeSec > 0f)

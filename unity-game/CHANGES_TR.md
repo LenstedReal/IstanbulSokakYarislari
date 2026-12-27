@@ -1,4 +1,23 @@
-# İSTANBUL SOKAK YARIŞLARI — Değişiklikler
+# ISTANBUL STREET RACING — Değişiklikler
+
+## 2.0.0 — şehir, hava, eğitim ve sezonlar (27.12.2026)
+
+- **Şehir:** dört bölgede 3B cepheler, Boğaz ve Kadıköy'de karşı kıyı, Beyoğlu ve Taksim'de bütün parkura dizilen sokak, start ve bitişte seyirciler ve telefon flaşları.
+- **Hava:** açık, ıslak, yağmur, kar, sis. Tutuşu ve görüntüyü değiştirir; kariyerde bölgenin kendi havası sabittir.
+- **Özelleştirme:** 11 bölüm; yeni boya yüzeyleri parlak, metalik, mat, inci.
+- **Eğitim yarışı** ve 30 günlük sezonlar. Alınmamış sezon ödülleri dönem bitince kendiliğinden verilir; son seviyede de sezon kartı ilerler.
+- **Ses:** yağmur ve kalabalık sesleri. **Metin:** dört dilde ortak terimler, İngilizce başlık kartı.
+- **Düzeltme:** dört araçlı yarışta park araçları şeridi kapatmaz; Boğaz'da garajdan 800 m'ye geçince eklenen sokakta nesneler kaybolmaz; haritalar aynı dokuları paylaşır.
+
+## 2.0 dalı — hata düzeltmeleri (26.12.2026)
+
+- **Yarış:** kilitle kalkanın tepki süresi artık çizgi geçişinden değil yeşilden ölçülür. Rakipler de kilide yakın kalkar (önceden beceri ne olursa olsun oyuncu yarışların %92-99'unu alıyordu). Arka plandan dönüşte 1 sn hazırlık, bildirim gelince kilit araç yürümeden açılır. 4'lü yarışta aynı rakip iki kez çıkmaz.
+- **Parçalar:** Lastik ıslak pistte, Süspansiyon kalkış penceresinde, Fren çizgi öncesi durmada ve kötü çıkışta ayrı etki yapar. Kuru pist süreleri aynı kaldı.
+- **Ekonomi:** kutular fiyatından fazla para vermez, Pro Kart dolu parçaya düşmez, kaçan rakip galibiyet sayılmaz, her 5 galibiyette gümüş kutu. Yedek kodu imzalı ve geri alınabilir. Saati geri almak yeni ödül vermez.
+- **Arayüz:** oyuncu adı seçilir ve değiştirilir. Kişiselleştirmede önce önizleme, sonra UYGULA; alınan görünüm ücretsiz geri takılır. İlk üç yarışta adım adım yönlendirme. Dükkânda bütün araçlar kaydırılarak görünür. Altı yeni aracın açıklaması dört dilde eklendi. Sıralama pist başına kendi derecenle.
+- **Araçlar:** 20 aracın gövdesi baştan üretildi (SUV, wagon, roadster, seksenler kaması, klasik sedan, prototip...). Burunlar start ve bitiş çizgisine doğru oturur.
+- **Sistem:** Android titreşimi çalışır, ekran yalnızca yarışta açık kalır, desteklenmeyen dillerde İngilizce açılır, her yarışta biriken malzemeler paylaşılır.
+
 
 ## 1.3.1 (2. yama) — bahis akışı, garaj, koleksiyon, boya ve çıkartma
 
@@ -10,7 +29,10 @@
 | 4 | **Koleksiyon / Dükkân** | Kart düzeni yenilendi: ad, PR, fiyat ve düğmeler ayrı satırlarda, üst üste binmez |
 | 5 | **Çıkartma** | Önizleme kutuları artık dolu (görsel yükleme hatası); çıkartma kapı yüzeyine 4 mm mesafede oturur (havada durmaz, gövdeye gömülmez) |
 | 6 | **Boya** | Açık renklerde (beyaz, gümüş, sarı) metaliklik düşük: kirli griye dönmez; koyu renkler parlak metalik kalır |
-| 7 | **LR ve plaka** | Plakalar büyüdü (60 × 12,7 cm, okunur), LR amblemi büyüdü (22–30 cm); ikisi de modeldeki yerin tam ortasına, yüzeyin kendi eğimiyle ve 3 mm mesafede oturur (eğri durma, havada kalma, gövdeye gömülme yok); amblem büyüyen plakayla çakışmaz |
+| 7 | **LR ve plaka** | Plaka ve LR, modeldeki yerlerinin konumundan (köşelerinden) ölçülür: tam boyut, tam eğim, 2 mm mesafe; kavisli tampona taşmaz, gövdeye gömülmez (ters normalli arka plakalar artık düz durmuyor) |
+| 8 | **Dil** | Dil seçiminde TR, EN, DE, ES düğmelerinde bayraklar |
+| 9 | **Kutular** | Kutu açılınca sayaç hemen güncellenir (pencere X/geri ile kapansa da "1" kalmıyor, ikinci kez açılmaya çalışılmıyor) |
+| 10 | **Kadraj** | Yarışta kamera ile şeritler arasındaki küçük nesneler (şemsiye, sandalye, direk, kiosk) gizlenir; başlangıç çevresindeki ağaçlar yüklemede ayıklanır (bahis kamerasının önünde ağaç yok); garajda süslemeler gerçekten gizlenir; yapraklar mat koyu yeşil |
 
 ## 1.3.1 — İngilizce paket adı ve sürüm
 
@@ -59,7 +81,7 @@ Cihaz kontrolleri `YAPILACAKLAR_TR.md`.
 
 | # | Konu | Değişiklik |
 |---|---|---|
-| 1 | **Açılış** | Sesli LR filmi (krom, ışık süzülmesi, daktilo yazı) → siyah zeminde "Made with Unity" → İstanbul Sokak Yarışları başlık kartı → yükleme ekranı. Hepsi her ekran oranında tam boy, kesiksiz (zemin doldurur, yazılar kırpılmaz) |
+| 1 | **Açılış** | Sesli LR filmi (krom, ışık süzülmesi, daktilo yazı) → siyah zeminde "Made with Unity" → Istanbul Street Racing başlık kartı → yükleme ekranı. Hepsi her ekran oranında tam boy, kesiksiz (zemin doldurur, yazılar kırpılmaz) |
 | 2 | **Marka** | Her araçta önde ızgarada ve arkada krom LR, önde ve arkada LENSTEDREAL plaka (2048 px, normal haritalı, gerçek yansıma); araç gövdesi ölçülerek otomatik oturur. Yeni uygulama simgesi ve logo |
 | 3 | **Arayüz kiti** | Koyu cam paneller, kızıl kenar, altın vurgular, eğik köşeler; butonlar, pencereler, 48 yeni simge; garaj, modlar, kariyer, bahis, yükseltme, sonuç, ödüller, ayarlar, üst bar yeni stilde |
 | 4 | **Modlar** | 5 mod: Kariyer, 1v1 Bahis, 4 Oyuncu, Hızlı Yarış, Günlük. Ruhsat ayrı mod değil: bahis rayında en yüksek tutardan sonraki son basamak, ayrı uyarı ve onayla |

@@ -1,4 +1,4 @@
-# İSTANBUL SOKAK YARIŞLARI — Ses kaynakları ve lisanslar
+# ISTANBUL STREET RACING — Ses kaynakları ve lisanslar
 
 Menü müziği **"Yol Tutuş"** (`Assets/_Project/Resources/Audio/Muzik/menu_muzik.ogg`) geliştirici **Lenstedreal**
 tarafından sağlanmıştır. Bunun dışındaki **tüm sesler bu proje için sayısal olarak üretilmiştir**: hiçbir üçüncü taraf

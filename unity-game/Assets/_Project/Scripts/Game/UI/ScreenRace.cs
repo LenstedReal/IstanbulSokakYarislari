@@ -11,10 +11,11 @@ namespace LR.Game
     public sealed class ScreenRace : UIScreen
     {
         public override bool ShowTopBar { get { return false; } }
-        public override bool ShowBack { get { return true; } }
+        public override bool ShowBack { get { return false; } }   // yarista geri tusu yok (sesi de calmaz)
 
         RaceController _rc;
-        Text _gapLbl;
+        Text _gapLbl, _coach;
+        string _cCoach;
         Text _city, _sub, _t1, _t2, _fb, _fb2, _count, _gear, _speed, _unit, _leftLbl, _leftSub, _rightLbl, _skip, _rpmLbl;
         Shape _progFill, _pMark, _rMark, _needle;
         RectTransform _banner, _countRing, _needlePivot;
@@ -50,7 +51,7 @@ namespace LR.Game
         {
             _cT1 = _cT2 = _cSpd = _cNitroPct = _cLeftState = _cRightState = _cArc = _cLimiter = -1;
             _cGear = _cCount = -99; _cGap = int.MinValue;
-            _cLeftLbl = null; _cLeftSub = null;
+            _cLeftLbl = null; _cLeftSub = null; _cCoach = null; _coach.text = "";
             if (_cLang != Loc.Lang) { _cLang = Loc.Lang; _secCache = new string[10000]; }
             _cMph = GameSettings.Mph;
         }
@@ -83,6 +84,9 @@ namespace LR.Game
             UI.Shadow(_fb, 3f, 0.9f);
             _fb2 = UI.Label(Root, "Fb2", Anc.TC, 0, 280, 900, 44, UI.FBlack, 30, Pal.Cyan, TextAnchor.MiddleCenter);
             UI.Shadow(_fb2, 2f, 0.9f);
+            // ilk yarislarda adim adim yonlendirme (nitro yazisiyla ayni satir; ayni anda gorunmezler)
+            _coach = UI.Label(Root, "Coach", Anc.TC, 0, 280, 1000, 44, UI.FBlack, 30, Pal.Gold2, TextAnchor.MiddleCenter);
+            UI.Shadow(_coach, 2f, 0.9f);
             // kalkis afisi + geri sayim halkasi
             _banner = UI.Rect(Root, "Banner"); UI.Place(_banner, Anc.TC, 0, 96, 900, 110);
             var bb = UI.Box(_banner, "Bg", Anc.TC, 0, 0, 640, 58, new Color(0, 0, 0, 0.62f));
@@ -200,7 +204,7 @@ namespace LR.Game
             var s = _rc.S;
             var t = Tracks.Get(s.TrackId);
             UI.SetKey(_city, t.NameKey);
-            _sub.text = Loc.T("race.sub", Mathf.RoundToInt(s.Distance), Loc.T(t.Rain ? "weather.rain" : (t.Wet > 0.4f ? "weather.wet" : "weather.dry")), Mathf.RoundToInt(t.Grip * 100f));
+            _sub.text = Loc.T("race.sub", Mathf.RoundToInt(s.Distance), Loc.T(Weather.Key(s.Weather)), Mathf.RoundToInt(Weather.Grip(t, s.Weather) * 100f));
             var dist = Root.Find("Prog/Dist");
             if (dist != null) dist.GetComponent<Text>().text = Mathf.RoundToInt(s.Distance) + " m";
             _fb.text = ""; _fb2.text = "";
@@ -349,7 +353,7 @@ namespace LR.Game
                 }
                 bool armed = sim.Armed;
                 SetLeftLbl(mode == LeftButtonMode.Launch ? (armed ? "race.locked" : "race.launch_lock") : "race.brake");
-                SetLeftSub(mode == LeftButtonMode.Launch && !armed ? "race.hold" : "race.release_go");
+                SetLeftSub(armed ? "race.release_go" : (sim.GoSignaled ? "race.tap_now" : "race.hold"));
             }
             int rightState = sim.Phase == RacePhase.Staging ? 0 : 1;
             if (rightState != _cRightState)
@@ -358,6 +362,8 @@ namespace LR.Game
                 UI.SetKey(_rightLbl, rightState == 0 ? "race.gas" : "race.shift");
                 _chev[1].gameObject.SetActive(rightState == 1);
             }
+
+            SetCoach(CoachKey(sim, st, _rc.S.Tutorial));
 
             // geri bildirim animasyonu
             if (_fbT > 0f)
@@ -379,6 +385,35 @@ namespace LR.Game
         static readonly Color LaunchA = Pal.Hex("FF4A5A", 0.95f), LaunchB = Pal.Hex("8A0010", 0.95f);
         static readonly Color NitroBorder = Pal.Hex("9EEAFF"), RedBorder = Pal.Hex("E3263A"), GoldBorder = Pal.Hex("F2B33D");
 
+        const int CoachRaces = 3;   // ilk uc yarista yonlendirme
+
+        /// <summary>Oyuncunun o an yapmasi gereken tek sey; deneyimli oyuncuda bos.</summary>
+        static string CoachKey(DragSimulation sim, RaceStage st, bool tutorial)
+        {
+            if (!tutorial && (SaveSystem.P == null || SaveSystem.P.Races >= CoachRaces)) return "";
+            if (st != RaceStage.Countdown && st != RaceStage.Racing) return "";
+            var spec = sim.Spec;
+            float n = sim.RpmNormalized;
+            if (sim.Phase == RacePhase.Staging)
+            {
+                if (sim.GoSignaled) return "coach.tap";
+                if (n > spec.LaunchPerfectMax) return "coach.ease";
+                if (n < spec.LaunchPerfectMin) return "coach.gas";
+                return sim.Armed ? "coach.wait" : "coach.lock";
+            }
+            if (sim.Phase != RacePhase.Racing || sim.NitroActive) return "";
+            if (!sim.GoSignaled) return sim.CrossedLine ? "" : "coach.brake";   // erken birakti: cizgiden once dur
+            if (sim.Gear < sim.GearCount && !sim.Shifting && n >= spec.ShiftPerfectMin - 0.02f) return "coach.shift";
+            return sim.NitroCharge >= 1f ? "coach.nitro" : "";
+        }
+
+        void SetCoach(string key)
+        {
+            if (key == _cCoach) return;
+            _cCoach = key;
+            _coach.text = Loc.T(key);
+        }
+
         void SetLeftLbl(string key)
         {
             if (key == _cLeftLbl) return;
@@ -398,6 +433,5 @@ namespace LR.Game
             a.From = Lerp(lo); a.To = Lerp(hi); a.Fill = 1f; a.SetVerticesDirty();
         }
 
-        public override void OnBack() { }   // yarista geri tusu yok sayilir (duraklatma/kacis yok)
     }
 }

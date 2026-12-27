@@ -1,5 +1,5 @@
 // LR / Istanbul Sokak Yarislari - Yaris akisi: yukleme -> (bahis) -> sinematik giris -> geri sayim ->
-// sabit adimli fizik (0,02 sn) -> bitis agir cekim -> sonuc ve oduller.
+// sabit adimli fizik (0,01 sn) -> bitis agir cekim -> sonuc ve oduller.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -24,7 +24,7 @@ namespace LR.Game
         // oyuncu girdisi (HUD baglar)
         public HoldButton LeftBtn, RightBtn;
         int _leftSeen, _rightSeen;
-        float _acc;
+        double _acc;
         float _finishWait;
         bool _slowmo;
         int _lastShiftCount;
@@ -34,19 +34,22 @@ namespace LR.Game
 
         void Awake() { I = this; }
 
+        /// <summary>Her aracin kendi burnu cizgide durur: fizik ve goruntu ayni noktayi olcer.</summary>
+        static float Nose(RaceEntry e) { return e.Rig != null ? e.Rig.NoseZ : 2.35f; }
+
         public static float CarZ(RaceEntry e)
         {
             if (e.Sim == null || e.Sim.Spec == null) return -2.4f;
-            return e.Sim.DistanceM - e.Sim.Spec.StageGapM - 2.35f;
+            return e.Sim.DistanceM - e.Sim.Spec.StageGapM - Nose(e);
         }
 
-        /// <summary>Gorsel konum: iki sabit fizik adimi arasinda ara degerleme (50 Hz fizik, ekran 60+ Hz: sarsinti/ziplama olmaz).</summary>
+        /// <summary>Gorsel konum: iki sabit fizik adimi arasinda ara degerleme (100 Hz fizik, ekran 60+ Hz: sarsinti/ziplama olmaz).</summary>
         public static float CarZ(RaceEntry e, float alpha)
         {
             if (e.Sim == null || e.Sim.Spec == null) return -2.4f;
             float d = Mathf.LerpUnclamped(e.PrevDist, e.Sim.DistanceM, Mathf.Clamp01(alpha));
             if (e.PrevDist > e.Sim.DistanceM || e.Sim.DistanceM - e.PrevDist > 5f) d = e.Sim.DistanceM;   // yeniden baslatma / ilk kare
-            return d - e.Sim.Spec.StageGapM - 2.35f;
+            return d - e.Sim.Spec.StageGapM - Nose(e);
         }
 
         // ---------- oturum kurulum yardimcilari
@@ -120,14 +123,17 @@ namespace LR.Game
             S = s;
             StageNow = RaceStage.Loading;
             Time.timeScale = 1f;
+            GameSettings.KeepAwake(true);
             AudioSynth.I.Music(false);
             var loading = UIRoot.I.Get<ScreenLoading>("loading");
             UIRoot.I.Go("loading", "load.track", false);
             Stage.I.HideGarageCar(true);
             float trackPart = 0.7f;
+            Weather.Now = s.Weather;
             yield return WorldManager.LoadTrack(s.TrackId, s.Distance, p => loading.SetProgress(p * trackPart));
             // araclar
             int n = s.Entries.Count;
+            WorldManager.I.ParkedCars(n <= 2);
             for (int i = 0; i < n; i++)
             {
                 var e = s.Entries[i];
@@ -142,7 +148,7 @@ namespace LR.Game
                 rig.IsPlayer = e.Player;
                 rig.Drive = e.Spec.Drive;
                 rig.EnableHeadlights(e.Player);
-                rig.AttachVoice(e.Player ? 1f : 0.35f);
+                if (e.Player || e == s.MainRival) rig.AttachVoice(e.Player ? 1f : 0.35f);   // 4'lu yarista uzak rakiplerin motoru calmaz (ses kanali)
             }
             // seritler
             if (n == 2) { s.Entries[0].LaneX = 1.75f; s.Entries[1].LaneX = -1.75f; }
@@ -157,11 +163,12 @@ namespace LR.Game
             {
                 e.Spec.TrackLengthM = s.Distance;
                 e.Sim = new DragSimulation();
-                e.Sim.Reset(e.Spec, track.Grip);
+                e.Sim.Reset(e.Spec, Weather.Grip(track, s.Weather));
                 if (!e.Player) e.Ai = new AIDriver(e.Skill, seed++);
                 if (e.Rig != null) { e.Rig.Sim = e.Sim; PlaceCar(e); }
             }
             loading.SetProgress(1f);
+            if (s.Weather == WeatherKind.Rain) AudioSynth.I.AmbienceRain(0.45f); else AudioSynth.I.AmbienceCrowd(0.38f);
             yield return new WaitForSecondsRealtime(0.15f);
 
             if (s.Mode == RaceMode.Bet || s.Mode == RaceMode.PinkSlip)
@@ -199,37 +206,21 @@ namespace LR.Game
             GameFlow.ReturnToGarage();
         }
 
-        /// <summary>Ruhsat yarisindan cikis = hukmen maglubiyet: arac rakibe gecer, sonra garaja donulur.</summary>
-        public void Forfeit()
+        float _resume;   // arka plandan donuste kisa hazirlik (fizik bekler)
+
+        void OnApplicationPause(bool paused)
         {
-            if (S != null && S.Mode == RaceMode.PinkSlip && StageNow != RaceStage.Done)
-            {
-                var me = S.PlayerEntry;
-                PinkGuard.Disarm();
-                if (me != null && Ledger.LoseCar(SaveSystem.P, me.CarId) == TxResult.Ok)
-                {
-                    SaveSystem.P.Races++;
-                    Prog.Notify();
-                    SaveSystem.SaveNow();
-                }
-            }
-            Abort();
+            if (paused) DropLock();
+            else if (StageNow == RaceStage.Countdown || StageNow == RaceStage.Racing) _resume = 1f;
         }
 
-        /// <summary>Yarisi bastan baslatir: fizik, yapay zeka ve sonuc bayraklari sifirlanir.</summary>
-        public void Restart()
+        void OnApplicationFocus(bool focus) { if (!focus) DropLock(); }
+
+        /// <summary>Bildirim/arama parmagi dusurdu: kilit acilir ama arac yurumez (oyuncunun hatasi degil, elenmesin).</summary>
+        void DropLock()
         {
-            if (S == null) return;
-            var track = Tracks.Get(S.TrackId);
-            int seed = Environment.TickCount;
-            foreach (var e in S.Entries)
-            {
-                e.Sim.Reset(e.Spec, track.Grip);
-                e.Dq = false; e.Place = 0;
-                if (!e.Player) e.Ai = new AIDriver(e.Skill, seed++);
-            }
-            Time.timeScale = 1f;
-            StartRace();
+            var me = S != null ? S.PlayerEntry : null;
+            if (me != null && me.Sim != null && StageNow == RaceStage.Countdown) me.Sim.Disarm();
         }
 
         IEnumerator RaceCo()
@@ -275,36 +266,52 @@ namespace LR.Game
             _leftSeen = LeftBtn != null ? LeftBtn.PressCount : 0;
             _rightSeen = RightBtn != null ? RightBtn.PressCount : 0;
             _lastShiftCount = 0; _lastLaunch = LaunchQuality.None; _lastEarly = 0;
-            bool goSent = false;
+            int ticks = 0;
+            int startTick = (int)Math.Round(GoAt * DragSimulation.TickRate);
+            _resume = 0f;
+            bool resuming = false;
             while (StageNow != RaceStage.Done)
             {
-                float dt = Time.deltaTime;
-                Clock += dt;
-                // geri sayim sesleri
-                int num = Clock < 1.2f ? 4 : (Clock < 2.2f ? 3 : (Clock < 3.2f ? 2 : (Clock < GoAt ? 1 : 0)));
-                if (num != CountNumber)
+                if (_resume > 0f)
                 {
-                    CountNumber = num;
-                    if (num > 0 && num < 4) AudioSynth.I.Play(Sfx.Beep);
-                    if (num == 0) AudioSynth.I.Play(Sfx.Go);
-                    if (CountTick != null) CountTick(num);
+                    // uygulamaya geri donuldu: parmaklar yerine gelene kadar yaris bir an bekler
+                    if (!resuming) { resuming = true; Fire("race.resume", Pal.Gold2); }
+                    _resume -= Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+                    yield return null;
+                    continue;
                 }
-                if (!goSent && Clock >= GoAt)
+                resuming = false;
+                if (S.Tutorial && !_slowmo)
                 {
-                    goSent = true;
-                    foreach (var e in S.Entries) e.Sim.SignalGo();
-                    if (StageNow == RaceStage.Countdown) StageNow = RaceStage.Racing;   // hatali kalkista Finishing korunur
+                    // egitim: vites ani gelince zaman yavaslar, oyuncu yesil bolgeyi gorur
+                    var ts = me.Sim;
+                    bool teach = StageNow == RaceStage.Racing && ts.Phase == RacePhase.Racing && ts.ShiftCount < 3 && !ts.Shifting && ts.Gear < ts.GearCount && ts.RpmNormalized >= ts.Spec.ShiftPerfectMin - 0.05f;
+                    Time.timeScale = teach ? 0.4f : 1f;
                 }
-                // sabit adim fizik
-                _acc += dt;
+                // Consume elapsed time in tick units. A slow frame may straddle green.
+                _acc += (double)Time.deltaTime * DragSimulation.TickRate;
                 int guard = 0;
-                while (_acc >= DragSimulation.FixedDt && guard++ < 10)
+                while (_acc >= 1.0 && guard++ < 40)
                 {
-                    _acc -= DragSimulation.FixedDt;
+                    _acc -= 1.0;
                     foreach (var e in S.Entries) if (e.Sim != null) e.PrevDist = e.Sim.DistanceM;
                     StepAll();
+                    ticks++;
+                    Clock = ticks / (float)DragSimulation.TickRate;
+                    if (ticks == startTick)
+                    {
+                        foreach (var e in S.Entries) e.Sim.SignalGo();
+                        if (StageNow == RaceStage.Countdown) StageNow = RaceStage.Racing;
+                    }
+                    int num = Math.Max(0, Math.Min(4, (startTick - ticks + DragSimulation.TickRate - 1) / DragSimulation.TickRate));
+                    if (num != CountNumber)
+                    {
+                        CountNumber = num;
+                        AudioSynth.I.Play(num == 0 ? Sfx.Go : Sfx.Beep);
+                        if (CountTick != null) CountTick(num);
+                    }
                 }
-                float alpha = _acc / DragSimulation.FixedDt;
+                float alpha = Mathf.Clamp01((float)_acc);
                 foreach (var e in S.Entries) if (e.Rig != null) e.Rig.transform.position = new Vector3(e.LaneX, 0f, CarZ(e, alpha));
                 WatchPlayer(me);
                 if (CheckFinish(me)) break;
@@ -406,8 +413,9 @@ namespace LR.Game
             // bitise yakin cekismede agir cekim
             if (!_slowmo && me.Sim.Progress01 > 0.975f && me.Sim.Phase != RacePhase.Finished)
             {
-                var rv = S.MainRival;
-                if (rv != null && Mathf.Abs(rv.Sim.DistanceM - me.Sim.DistanceM) < 9f)
+                bool close = false;   // herhangi bir rakiple basa bas
+                foreach (var e in S.Entries) if (!e.Player && e.Sim != null && Mathf.Abs(e.Sim.DistanceM - me.Sim.DistanceM) < 9f) close = true;
+                if (close)
                 {
                     _slowmo = true;
                     Time.timeScale = 0.35f;
@@ -488,7 +496,8 @@ namespace LR.Game
             var car = VehicleCatalog.Get(me.CarId);
             int rivalPr = rv != null ? rv.PR : me.PR;
             long baseReward = Rewards.BaseReward(car.Class, me.PR, rivalPr);
-            if (!S.Rewardless)
+            bool fled = S.BetFled;   // rakip kacti: yaris yapilmadi; galibiyet, gorev ve rekor sayilmaz
+            if (!S.Rewardless && !fled)
             {
                 p.Races++;
                 Prog.Report(Stat.Race);
@@ -496,15 +505,20 @@ namespace LR.Game
                 p.PerfectShifts += r.PerfectShifts;
                 Prog.Report(Stat.PerfectShift, r.PerfectShifts);
             }
-            if (r.Won && !S.Rewardless)
+            if (r.Won && !S.Rewardless && !fled)
             {
                 p.Wins++;
                 Prog.Report(Stat.Win);
                 if (S.Distance >= 800f) Prog.Report(Stat.Win800);
-                if (Tracks.Get(S.TrackId).Wet >= 0.5f) Prog.Report(Stat.WetWin);
+                if (S.Weather == WeatherKind.Rain || S.Weather == WeatherKind.Snow) Prog.Report(Stat.WetWin);
                 if (!r.Fled && r.Time > 1f && r.Time < 900f)
                 {
-                    if (S.Distance < 800f) { if (p.BestTimeSec <= 0f || r.Time < p.BestTimeSec) p.BestTimeSec = r.Time; }
+                    if (S.Distance < 800f)
+                    {
+                        if (p.BestTimeSec <= 0f || r.Time < p.BestTimeSec) p.BestTimeSec = r.Time;
+                        int ti = Tracks.IndexOf(S.TrackId);
+                        if (ti < p.Best400.Length && (p.Best400[ti] <= 0f || r.Time < p.Best400[ti])) p.Best400[ti] = r.Time;
+                    }
                     else if (p.BestTime800 <= 0f || r.Time < p.BestTime800) p.BestTime800 = r.Time;
                 }
             }
@@ -516,11 +530,12 @@ namespace LR.Game
                         var rival = Career.Rivals[Mathf.Clamp(S.CareerIndex, 0, Career.Count - 1)];
                         if (r.Won)
                         {
-                            r.Lines.Add(new KeyValuePair<string, long>("res.challenger", rival.CashReward));
-                            r.Gold += rival.GoldReward;
-                            if (rival.ProCardReward >= 0) p.ProCards[rival.ProCardReward]++;
-                            if (S.CareerIndex == p.CareerIndex)
+                            bool first = S.CareerIndex == p.CareerIndex;   // tam odul yalnizca ilk galibiyette
+                            r.Lines.Add(new KeyValuePair<string, long>("res.challenger", first ? rival.CashReward : rival.CashReward / 5));
+                            if (first)
                             {
+                                r.Gold += rival.GoldReward;
+                                if (rival.ProCardReward >= 0) p.ProCards[rival.ProCardReward]++;
                                 p.CareerIndex++;
                                 r.CareerAdvanced = true;
                                 if (p.CareerIndex >= Career.Count && !p.EventCarUnlocked)
@@ -553,7 +568,7 @@ namespace LR.Game
                         for (int i = 0; i < 8; i++) lv[i] = Mathf.Clamp(lvl, 1, 10);
                         var tx = Ledger.GrantCar(p, rv.CarId, lv);
                         if (tx == TxResult.Ok) r.WonCarId = rv.CarId;
-                        else r.Lines.Add(new KeyValuePair<string, long>("res.pink_cash", VehicleCatalog.Get(rv.CarId).PriceCurrency == Currency.Cash ? VehicleCatalog.Get(rv.CarId).Price / 2 : 500000));
+                        else r.Lines.Add(new KeyValuePair<string, long>("res.pink_cash", Rewards.PinkDuplicateCash(VehicleCatalog.Get(rv.CarId))));
                         p.PinkWins++;
                         Prog.Report(Stat.PinkWin);
                     }
@@ -591,9 +606,9 @@ namespace LR.Game
                 p.Cash += total;
                 p.TotalEarned += Math.Max(0, total);
                 p.Gold += r.Gold;
-                r.Xp = (r.Won ? 450 : 150) + r.PerfectShifts * 20 + (r.Launch == LaunchQuality.Perfect ? 50 : 0);
+                r.Xp = fled ? 60 : (r.Won ? 450 : 150) + r.PerfectShifts * 20 + (r.Launch == LaunchQuality.Perfect ? 50 : 0);
                 Prog.AddXp(r.Xp);
-                if (r.Won && p.Crates != null && p.Races % 5 == 0) { p.Crates[1]++; r.Lines.Add(new KeyValuePair<string, long>("res.crate_silver", 0)); }
+                if (r.Won && !fled && p.Wins % 5 == 0) { p.Crates[1]++; r.Lines.Add(new KeyValuePair<string, long>("res.crate_silver", 0)); }
                 Prog.AddHistory(new RaceRecord
                 {
                     Track = S.TrackId, Mode = S.Mode.ToString(), CarId = me.CarId, Rival = rv != null ? rv.Name : "",
@@ -620,6 +635,7 @@ namespace LR.Game
             if (S != null)
                 foreach (var e in S.Entries) if (e.Rig != null) Destroy(e.Rig.gameObject);
             StageNow = RaceStage.Idle;
+            AudioSynth.I.StopAmbience(0.6f);
         }
     }
 

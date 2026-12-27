@@ -16,7 +16,7 @@ namespace LR.Game
             Screen.fullScreen = true;
         }
 
-        void OnApplicationFocus(bool focus) { if (focus) ImmersiveOn(); }
+        void OnApplicationFocus(bool focus) { if (focus) { ImmersiveOn(); SaveSystem.FixClock(); } }
 
         void Awake()
         {

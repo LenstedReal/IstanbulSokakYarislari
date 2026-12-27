@@ -30,7 +30,7 @@ def _img(g, cache, info, alpha=False):
     key = (id(g), src, alpha)
     if key not in cache:
         im = g.J['images'][src]
-        pil = Image.open(io.BytesIO(g.view_bytes(im['bufferView'])))
+        pil = Image.open(io.BytesIO(g.image_bytes(im)))
         if max(pil.size) > 1024:
             pil = pil.resize((max(1, pil.size[0] // 2), max(1, pil.size[1] // 2)), Image.BOX)
         a = np.asarray(pil.convert('RGBA'), np.float32) / 255.0
@@ -41,10 +41,9 @@ def _img(g, cache, info, alpha=False):
 
 def env_from_track(sc, t):
     amb = np.array(t['amb'])
-    sky = (amb * 0.65 + np.array([0.09, 0.12, 0.22]) * 0.35) * 1.2
-    sc.env.update(amb_sky=tuple(sky), amb_eq=tuple(amb), amb_gnd=tuple(amb * 0.38), fog=t['fog'], fog_density=t['fogd'],
+    sc.env.update(amb_sky=(.34, .40, .56), amb_eq=(.22, .25, .34), amb_gnd=tuple(amb * 0.38), fog=t['fog'], fog_density=t['fogd'],
                   wet=t['wet'], rain=t['rain'], bg=tuple(s2l(np.array(t['fog']))),
-                  moon=tuple(s2l(np.array([0.64, 0.72, 0.95])) * 0.36 ** 2.2 * 1.0),
+                  moon=tuple(s2l(np.array([0.76, 0.86, 1.0])) * 0.72 ** 2.2),
                   moon_dir=(np.sin(np.radians(-35)) * np.cos(np.radians(48)), -np.sin(np.radians(48)),
                             np.cos(np.radians(-35)) * np.cos(np.radians(48))))
 
@@ -55,6 +54,13 @@ def gl_material_old(sc, g, name, cache, world=True):
     pbr = m.get('pbrMetallicRoughness', {})
     bc = np.array(pbr.get('baseColorFactor', [1, 1, 1, 1]), np.float32)
     tex = _img(g, cache, pbr.get('baseColorTexture'))
+    if world and name in ('asfalt','kaldirim','kaldirim2','parke','serit'):
+        path = os.path.join(RES, 'World', 'LR34_' + ('kaldirim' if name == 'kaldirim2' else name) + '.jpg')
+        if os.path.isfile(path):
+            if path not in cache:
+                with Image.open(path) as im:
+                    cache[path] = Tex(s2l(np.asarray(im.convert('RGB'), np.float32) / 255.0))
+            tex = cache[path]
     etex = _img(g, cache, m.get('emissiveTexture'))
     ef = np.array(m.get('emissiveFactor', [0, 0, 0]), np.float32)
     rough = pbr.get('roughnessFactor', 1.0); metal = pbr.get('metallicFactor', 1.0)
@@ -79,8 +85,8 @@ def gl_material_old(sc, g, name, cache, world=True):
         sm = 0.16; metal = 0
     if kind == 'unlit':
         # LR/Unlit draws _EmissionMap * _EmissionColor only
-        return sc.mat('old_' + str(id(g)) + name, kind='unlit', col=np.zeros(3), etex=etex or tex, ecol=ecol)
-    return sc.mat('old_' + str(id(g)) + name, kind=kind, col=bc[:3], tex=tex, etex=etex, ecol=ecol, smooth=sm,
+        return sc.mat('old_' + str(id(g)) + ('world_' if world else 'car_') + name, kind='unlit', col=np.zeros(3), etex=etex or tex, ecol=ecol)
+    return sc.mat('old_' + str(id(g)) + ('world_' if world else 'car_') + name, kind=kind, col=bc[:3], tex=tex, etex=etex, ecol=ecol, smooth=sm,
                   metal=metal, wetboost=1.6 if name == 'su' else 1.0)
 
 
@@ -123,8 +129,8 @@ def old_track_scene(tid, z0=-300, z1=600, cars=True):
     lj = json.load(open(os.path.join(RES, 'World', tid + '_lights.json')))
     for k in ks:
         for a in lj:
-            col = np.array(a[3:6]) * 0.55 + np.array([1, 0.87, 0.72]) * 0.45
-            inten = np.clip(a[6] * 0.42, 0.6, 5); rng = np.clip(np.sqrt(a[6]) * 5.2, 6, 22)
+            col = np.array(a[3:6]) * 0.3 + np.array([1, 0.90, 0.78]) * 0.7     # WorldManager.AddLights ile ayni
+            inten = np.clip(a[6] * 0.42, 0.6, 5) * 0.72; rng = np.clip(np.sqrt(a[6]) * 5.2, 6, 22)
             sc.lights.append(((-a[0], a[1], a[2] + k * L), s2l(np.clip(col * inten, 0, 50) / max(1, inten)) * inten ** 2.2, rng))
     # WorldManager.BuildLightPools: additive radial quads under every lamp (one mesh per tile)
     yy, xx = np.mgrid[0:64, 0:64]

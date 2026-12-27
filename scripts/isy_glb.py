@@ -5,7 +5,7 @@ Writes exactly what Assets/_Project/Scripts/Game/World/GlbLoader.cs parses: floa
 uint32 indices (componentType 5125), one buffer, tightly packed bufferViews (no byteStride), PNG images,
 pbrMetallicRoughness + emissiveFactor + KHR_materials_clearcoat, alphaMode BLEND for glass, node translation only.
 """
-import json, struct
+import json, os, struct
 import numpy as np
 
 CT = {5126: np.float32, 5125: np.uint32, 5123: np.uint16, 5121: np.uint8}
@@ -29,6 +29,13 @@ class GlbIn:
         bv = self.J['bufferViews'][bv_index]
         o = bv.get('byteOffset', 0)
         return self.bin[o:o + bv['byteLength']]
+
+    def image_bytes(self, im):
+        """Gomulu gorsel ya da haritalarin ortak dokusu (uri: Resources yolu, uzantisiz)."""
+        if 'uri' not in im:
+            return self.view_bytes(im['bufferView'])
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'unity-game', 'Assets', '_Project', 'Resources')
+        return open(os.path.join(root, im['uri'] + '.bytes'), 'rb').read()
 
     def acc(self, ai):
         a = self.J['accessors'][ai]
@@ -81,7 +88,7 @@ class GlbIn:
             return None
         src = self.J['textures'][t['index']]['source']
         im = self.J['images'][src]
-        return self.view_bytes(im['bufferView']), im.get('mimeType', 'image/png'), im.get('name', name)
+        return self.image_bytes(im), im.get('mimeType', 'image/png'), im.get('name', name)
 
     def walk(self):
         """Yield (node_index, node, world 4x4 matrix, depth) for every node (translation/rotation/scale)."""

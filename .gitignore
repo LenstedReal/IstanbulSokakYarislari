@@ -29,3 +29,11 @@ crashlytics-build.properties
 !ci/IsyCheck.csproj
 __pycache__/
 *.pyc
+
+!ci/DragChecks/DragChecks.csproj
+ci/**/bin/
+ci/**/obj/
+/review/
+!ci/FrameChecks/FrameChecks.csproj
+# Hesap önbelleği: scripts/sim/isr_game.py yeniden üretir
+scripts/sim/cache_calib_*.json

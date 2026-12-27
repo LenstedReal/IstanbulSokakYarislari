@@ -227,7 +227,11 @@ namespace LR.Game
             transform.localScale = Vector3.one;
             if (Up != null) Up();
         }
-        void OnDisable() { Held = false; transform.localScale = Vector3.one; }
+        void OnDisable() { Clear(); }
+        // uygulama odagi kaybederse (bildirim, arama) parmak kalkma olayi gelmeyebilir: basili takili kalmasin
+        void OnApplicationFocus(bool focus) { if (!focus) Clear(); }
+        void OnApplicationPause(bool paused) { if (paused) Clear(); }
+        void Clear() { Held = false; _pointer = int.MinValue; transform.localScale = Vector3.one; }
     }
 
     public static class UI

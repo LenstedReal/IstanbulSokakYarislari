@@ -35,6 +35,12 @@ namespace LR.Economy
         static CarTuning()
         {
             //  id            kutle  tork  devir  vmax  cekis           vites sil sekil turbo  mu    CdA   ClA   arka  motor
+            P("ada_rs", 1180, 350, 7450, 252, DriveType.FWD, 6, 4, 1, 0.17f, 1.71f, 0.65f, 0.16f, 0.41f, "1.6 I4 Turbo");
+            P("sarnic_16", 1120, 295, 7600, 248, DriveType.RWD, 5, 4, 1, 0.19f, 1.63f, 0.69f, 0.1f, 0.49f, "1.8 I4 Turbo");
+            P("kordon_6", 1690, 670, 7280, 293, DriveType.AWD, 7, 6, 1, 0.23f, 1.78f, 0.71f, 0.22f, 0.53f, "3.0 V6 Turbo");
+            P("volkan_8", 1560, 785, 6950, 320, DriveType.RWD, 6, 8, 2, 0.0f, 1.86f, 0.65f, 0.33f, 0.55f, "5.7 V8");
+            P("simsek_r", 1390, 782, 9100, 358, DriveType.AWD, 7, 10, 0, 0.0f, 1.94f, 0.6f, 0.66f, 0.59f, "5.0 V10");
+            P("yakamoz_gt", 1520, 810, 8050, 340, DriveType.AWD, 8, 8, 1, 0.19f, 1.89f, 0.61f, 0.42f, 0.54f, "4.0 V8 Turbo");
             P("alaz_x1",     1520, 820, 8200, 345, DriveType.AWD, 6, 8, 2, 0.20f, 1.95f, 0.66f, 0.55f, 0.58f, "4.0 V8 Çift Turbo");
             P("kuzgun_s9",   1480, 760, 8900, 350, DriveType.AWD, 7, 10, 0, 0.00f, 1.90f, 0.62f, 0.45f, 0.57f, "5.2 V10 Atmosferik");
             P("poyraz_zr",   1450, 800, 8500, 355, DriveType.AWD, 7, 8, 1, 0.25f, 1.95f, 0.58f, 0.70f, 0.58f, "4.0 V8 Hibrit Turbo");
@@ -114,7 +120,28 @@ namespace LR.Economy
             float prog = UpgradeMath.Progress(levels, pro);
             float tq, grip, nitro, drag;
             UpgradeMath.PhysicsMultipliers(levels, pro, out tq, out grip, out nitro, out drag);
-            return BuildForProgress(car, prog, nitro, drag).Clone();
+            var s = BuildForProgress(car, prog, nitro, drag).Clone();
+            PartEffects(s, levels, pro);
+            return s;
+        }
+
+        /// <summary>
+        /// Lastik, suspansiyon ve frenin kendine ozgu etkisi. Kuru pistte kusursuz surusun suresini degistirmez
+        /// (katalog kalibrasyonu korunur): lastik islak pist kaybini, suspansiyon kalkis penceresini, fren hatali devirle
+        /// kalkisin cezasini ve cizgi oncesi durma mesafesini iyilestirir.
+        /// </summary>
+        static void PartEffects(DragCarSpec s, int[] levels, int[] pro)
+        {
+            float tire = UpgradeMath.PartLevel01(levels, pro, Part.Lastik);
+            float susp = UpgradeMath.PartLevel01(levels, pro, Part.Suspansiyon);
+            float brake = UpgradeMath.PartLevel01(levels, pro, Part.Fren);
+            s.TrackGripInfluence *= 1f - 0.6f * tire;
+            float w = 0.03f * susp;
+            s.LaunchPerfectMin -= w; s.LaunchPerfectMax += w;
+            s.LaunchGoodMin -= w; s.LaunchGoodMax += w;
+            s.LaunchWheelSpinMult += 0.10f * brake;
+            s.LaunchBogMult += 0.07f * brake;
+            s.BrakeDecelMs2 += 4f * brake;          // yesilden once cizgiye yuruyen arac daha cabuk durur
         }
 
         public static DragCarSpec BuildForProgress(CarInfo car, float prog, float nitroMult = 1f, float dragMult = 1f)

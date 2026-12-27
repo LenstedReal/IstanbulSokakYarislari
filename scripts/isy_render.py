@@ -28,7 +28,7 @@ def mat_props(name, m, tex_img):
     alpha = bc[3] if (m and m.get('alphaMode') == 'BLEND') else 1.0
     n = (name or '').lower(); base = bc[:3].copy(); cc = 0.0
     if 'paint' in n or 'body' in n or 'boya' in n:
-        cc = 1.0; met = min(met, 0.75); rough = 0.10
+        cc = .91; met = min(met, 0.75); rough = .245
     elif 'tire' in n or 'tyre' in n or 'lastik' in n or 'rubber' in n:
         base = base * 0.45 + np.array([.028, .028, .03]) * 0.55; met = 0; rough = 0.84
     elif 'glass' in n or n == 'cam' or 'window' in n or 'visor' in n:

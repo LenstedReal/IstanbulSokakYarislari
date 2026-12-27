@@ -75,6 +75,14 @@ jobs:
           fi
           echo "C#: 5 yapilandirmada 0 hata"
 
+      - name: Fizik ve ekonomi testleri
+        shell: bash
+        run: |
+          set -e
+          for t in DragChecks FrameChecks; do
+            if [ -f "ci/$t/$t.csproj" ]; then dotnet run --project "ci/$t/$t.csproj" -p:NuGetAudit=false; fi
+          done
+
   static:
     name: Static validation (validate_isy.py)
     runs-on: ubuntu-latest

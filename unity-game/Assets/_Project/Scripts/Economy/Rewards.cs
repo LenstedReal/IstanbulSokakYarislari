@@ -2,7 +2,7 @@ using System;
 
 namespace LR.Economy
 {
-    public enum BetMode : byte { None, OneVsOne, FourWinnerShare, FourWinnerTakesAll }
+    public enum BetMode : byte { None, OneVsOne, FourWinnerShare }
 
     public static class Rewards
     {
@@ -20,8 +20,6 @@ namespace LR.Economy
         public static long PerfectLaunchBonus(long baseReward) { return (long)Math.Round(baseReward * 0.10); }
         public static long PerfectShiftBonus(long baseReward, int perfectShifts) { return (long)Math.Round(baseReward * 0.05 * perfectShifts); }
 
-        public static long ClampBet(long bet) { return bet < MinBet ? MinBet : (bet > MaxBet ? MaxBet : bet); }
-
         /// <summary>Bahis kazanci (stake geri donusu dahil): 1v1 kazanan potu (2x) alir.</summary>
         public static long BetPayout(BetMode mode, long stake, int finishPosition)
         {
@@ -32,9 +30,15 @@ namespace LR.Economy
                     if (finishPosition == 1) return (long)Math.Round(stake * 4 * 0.75);
                     if (finishPosition == 2) return (long)Math.Round(stake * 4 * 0.25);
                     return 0;
-                case BetMode.FourWinnerTakesAll: return finishPosition == 1 ? stake * 4 : 0;
                 default: return 0;
             }
+        }
+
+        /// <summary>Ruhsatla kazanilan arac oyuncuda zaten varsa verilen nakit (yaklasik yari deger).</summary>
+        public static long PinkDuplicateCash(CarInfo c)
+        {
+            if (c.PriceCurrency == Currency.Cash) return c.Price / 2;
+            return c.Class == CarClass.S ? 1600000 : 700000;   // Altinla satilan araclarin nakit karsiligi
         }
 
         /// <summary>Ruhsatina yaris uygunlugu: ayni sinif, ±25 PR, son arac bahse konamaz.</summary>

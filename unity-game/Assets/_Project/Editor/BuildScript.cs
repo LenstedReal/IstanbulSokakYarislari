@@ -59,7 +59,7 @@ namespace LR.EditorTools
             var a = Args();
             ProjectSetup.Run();
 
-            // oz testler (fizik kalibrasyonu, ekonomi): basarisizsa build durur
+            // oz testler (fizik kalibrasyonu, ekonomi)
             int passed;
             var fails = LR.Economy.SelfTests.Run(out passed);
             Debug.Log("[LR] Oz testler: " + passed + " gecti, " + fails.Count + " basarisiz");
@@ -68,8 +68,8 @@ namespace LR.EditorTools
 
             string version = Get(a, "buildVersion", "");
             if (version.StartsWith("v")) version = version.Substring(1);
-            ExplicitVersion = !string.IsNullOrEmpty(version) && version != "none" && version != "0.0.1";
-            if (!ExplicitVersion) version = "1.3.1";   // = ProjectSetup.Version
+            ExplicitVersion = !string.IsNullOrEmpty(version) && version != "none" && !version.StartsWith("0.0.");   // etiketsiz depoda game-ci 0.0.N uretir
+            if (!ExplicitVersion) version = "2.0.0";   // = ProjectSetup.Version
             PlayerSettings.bundleVersion = version;
             int code;
             if (int.TryParse(Get(a, "androidVersionCode", ""), out code) && code > 0) PlayerSettings.Android.bundleVersionCode = code;

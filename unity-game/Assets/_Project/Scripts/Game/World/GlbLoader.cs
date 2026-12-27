@@ -23,6 +23,10 @@ namespace LR.Game
     {
         static readonly HashSet<string> RoadMats = new HashSet<string> { "asfalt", "kaldirim", "kaldirim2", "parke", "serit", "su", "bordur" };
 
+        // Imported assets are shared between tracks and must outlive the GLB.
+        static readonly HashSet<Texture2D> sharedRoad = new HashSet<Texture2D>();
+        public static bool IsSharedRoad(Texture2D tex) => sharedRoad.Contains(tex);
+
         public static IEnumerator Load(byte[] data, GlbOptions opt, Action<GameObject> done, Action<float> progress)
         {
             if (opt == null) opt = new GlbOptions();
@@ -54,8 +58,8 @@ namespace LR.Game
             for (int i = 0; i < images.Count; i++)
             {
                 var im = MiniJson.D(images[i]);
-                int bv = MiniJson.I(im, "bufferView");
-                byte[] bytes = Slice(data, binStart, MiniJson.D(bufferViews[bv]));
+                byte[] bytes = ImageBytes(data, binStart, bufferViews, im);
+                if (bytes == null) { tick(); continue; }
                 var t = new Texture2D(2, 2, TextureFormat.RGBA32, true);
                 t.name = MiniJson.S(im, "name", "tex" + i);
                 t.LoadImage(bytes, false);
@@ -88,6 +92,7 @@ namespace LR.Game
             };
 
             // ---- malzemeler
+            var usedImages = new HashSet<Texture2D>();
             var mats = new Material[materials.Count];
             var matNames = new string[materials.Count];
             for (int i = 0; i < materials.Count; i++)
@@ -114,12 +119,27 @@ namespace LR.Game
                 if (blend) kind = MatKind.Fade;
                 else if (name == "arka") kind = MatKind.Unlit;
                 else if (opt.World && RoadMats.Contains(name)) kind = MatKind.Road;
+                if (kind == MatKind.Road && (name == "asfalt" || name == "kaldirim" || name == "kaldirim2" || name == "parke" || name == "serit"))
+                {
+                    var surface = Resources.Load<Texture2D>("World/LR34_" + (name == "kaldirim2" ? "kaldirim" : name));
+                    if (surface != null)
+                    {
+                        sharedRoad.Add(surface);
+                        baseTex = surface;
+                    }
+                }
+                if (baseTex != null) usedImages.Add(baseTex);
+                if (emisTex != null) usedImages.Add(emisTex);
                 var mat = LRMaterials.Create(kind, name, baseCol, baseTex, metal, 1f - rough, emis, emisTex, clear);
                 if (name == "su") mat.SetFloat("_WetBoost", 1.6f);
                 mats[i] = mat;
                 tick();
             }
             yield return null;
+
+            if (opt.World)
+                foreach (var image in texs)
+                    if (image != null && !usedImages.Contains(image)) UnityEngine.Object.Destroy(image);
 
             // ---- meshler (her primitive ayri alt-mesh)
             var meshPrims = new List<PrimData>[meshes.Count];
@@ -206,7 +226,8 @@ namespace LR.Game
 
         static void BuildRenderers(GameObject go, List<PrimData> prims, Material[] mats, GlbOptions opt)
         {
-            _keepReadable = !opt.World;
+            // dunyada yalniz suslemeler (Extras) okunur kalir: baslangic cevresindeki agaclar yuklemede ayiklanir
+            _keepReadable = !opt.World || go.name.StartsWith("Extras", System.StringComparison.Ordinal);
             if (prims.Count == 0) return;
             // Dunyada buyuk meshleri Z parcalarina bol (isik secimi ve gorunurluk ayiklamasi icin)
             bool chunk = false;
@@ -306,6 +327,18 @@ namespace LR.Game
         }
 
         // ---- ikili okuma
+        /// <summary>Gomulu gorsel ya da haritalarin ortak dokusu (uri = Resources yolu, scripts/worldforge/ortak.py).</summary>
+        static byte[] ImageBytes(byte[] data, int binStart, List<object> views, Dictionary<string, object> im)
+        {
+            string uri = MiniJson.S(im, "uri", "");
+            if (string.IsNullOrEmpty(uri)) return Slice(data, binStart, MiniJson.D(views[MiniJson.I(im, "bufferView")]));
+            var shared = Resources.Load<TextAsset>(uri);
+            if (shared == null) { Debug.LogError("[GLB] ortak doku yok: " + uri); return null; }
+            byte[] b = shared.bytes;
+            Resources.UnloadAsset(shared);
+            return b;
+        }
+
         static byte[] Slice(byte[] data, int binStart, Dictionary<string, object> bv)
         {
             int off = binStart + MiniJson.I(bv, "byteOffset", 0);

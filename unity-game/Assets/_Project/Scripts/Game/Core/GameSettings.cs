@@ -14,7 +14,6 @@ namespace LR.Game
         public static bool MotionBlur = true;
         public static bool Bloom = true;
         public static bool BatterySaver;
-        public static int UiScale = 1;             // 0 %90, 1 %100, 2 %110
         public static int CameraShake = 2;         // 0 kapali, 1 az, 2 normal
         public static float Master = 0.9f, Music = 0.6f, Sfx = 0.85f, Engine = 1f, UiVol = 0.7f;
         public static bool Vibrate = true;
@@ -37,7 +36,6 @@ namespace LR.Game
             MotionBlur = PlayerPrefs.GetInt("lr.blur", 1) == 1;
             Bloom = PlayerPrefs.GetInt("lr.bloom", 1) == 1;
             BatterySaver = PlayerPrefs.GetInt("lr.battery", 0) == 1;
-            UiScale = PlayerPrefs.GetInt("lr.uiscale", 1);
             CameraShake = PlayerPrefs.GetInt("lr.shake", 2);
             Master = PlayerPrefs.GetFloat("lr.vol.master", 0.9f);
             Music = PlayerPrefs.GetFloat("lr.vol.music", 0.6f);
@@ -50,7 +48,6 @@ namespace LR.Game
             if (Array.IndexOf(Loc.Languages, Language) < 0) Language = DetectLanguage();
             QualityLevel = Mathf.Clamp(QualityLevel, 0, 3);
             if (Fps != 30 && Fps != 60 && Fps != 120) Fps = 60;
-            UiScale = Mathf.Clamp(UiScale, 0, 2);
             CameraShake = Mathf.Clamp(CameraShake, 0, 2);
             Master = Clamp01(Master); Music = Clamp01(Music); Sfx = Clamp01(Sfx); Engine = Clamp01(Engine); UiVol = Clamp01(UiVol);
         }
@@ -68,7 +65,6 @@ namespace LR.Game
             PlayerPrefs.SetInt("lr.blur", MotionBlur ? 1 : 0);
             PlayerPrefs.SetInt("lr.bloom", Bloom ? 1 : 0);
             PlayerPrefs.SetInt("lr.battery", BatterySaver ? 1 : 0);
-            PlayerPrefs.SetInt("lr.uiscale", UiScale);
             PlayerPrefs.SetInt("lr.shake", CameraShake);
             PlayerPrefs.SetFloat("lr.vol.master", Master);
             PlayerPrefs.SetFloat("lr.vol.music", Music);
@@ -99,8 +95,16 @@ namespace LR.Game
             QualitySettings.realtimeReflectionProbes = QualityLevel >= 1;
             QualitySettings.softParticles = false;
             AudioListener.volume = Master;
-            Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            KeepAwake(_awake);
             if (Changed != null) Changed();
+        }
+
+        static bool _awake;
+        /// <summary>Ekran yalnizca yaris akisinda hep acik kalir; menulerde telefonun kendi kapanma suresi gecerlidir.</summary>
+        public static void KeepAwake(bool on)
+        {
+            _awake = on;
+            Screen.sleepTimeout = on ? SleepTimeout.NeverSleep : SleepTimeout.SystemSetting;
         }
 
         /// <summary>Ses duzeylerini uygular (ana ses + dinleyiciler: muzik, efekt, arayuz, motor katmanlari).</summary>
@@ -129,8 +133,7 @@ namespace LR.Game
                 case SystemLanguage.Turkish: return "tr";
                 case SystemLanguage.German: return "de";
                 case SystemLanguage.Spanish: return "es";
-                case SystemLanguage.English: return "en";
-                default: return "tr";
+                default: return "en";   // desteklenmeyen dillerde Ingilizce
             }
         }
     }

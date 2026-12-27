@@ -1,4 +1,4 @@
-# İSTANBUL SOKAK YARIŞLARI — Google Play mağaza metinleri (TR + EN)
+# ISTANBUL STREET RACING — Google Play mağaza metinleri (TR + EN)
 
 Play Console → Mağazada görünme → Ana mağaza girişi. Varsayılan dil Türkçe, çeviri olarak İngilizce eklenir.
 Paket: `com.lenstedreal.istanbulstreetracing` · Geliştirici: Lenstedreal
@@ -11,17 +11,17 @@ Istanbul Street Racing
 - EN: Drag racing on Istanbul's night streets. Place your bet, race for pink slips!
 
 ## Tam açıklama — Türkçe
-Gece yarısı, ıslak asfalt, ışıklar kırmızıda. İstanbul Sokak Yarışları, Boğaz'dan Kadıköy'e uzanan sokaklarda geçen bir drag yarışı oyunu.
+Gece yarısı, ıslak asfalt, ışıklar kırmızıda. Istanbul Street Racing, Boğaz'dan Kadıköy'e uzanan sokaklarda geçen bir drag yarışı oyunu.
 Geri sayımda devri yeşilde tut, ışık yeşile dönünce kalkış kilidini bırak, vitesi tam zamanında at ve nitroya bas. Kazanmak refleks ister, şans değil.
 
 ÖNE ÇIKANLAR
-- 15 özgün araç: kompakt hot hatch'lerden geniş gövdeli süperkarlara, B, A ve S sınıfı; hepsi oyun için sıfırdan tasarlandı
-- 4 İstanbul gecesi: İstanbul Boğazı, Taksim Merkezi, Beyoğlu Sokakları ve Kadıköy Sahili; 400 ve 800 metre, yağmurlu ve ıslak zeminde farklı tutuş
+- 21 özgün araç: kompakt hot hatch'lerden geniş gövdeli süperkarlara, B, A ve S sınıfı; hepsi oyun için sıfırdan tasarlandı
+- 4 İstanbul gecesi: İstanbul Boğazı, Taksim Merkezi, Beyoğlu Sokakları ve Kadıköy Sahili; 400 ve 800 metre. Açık, ıslak, yağmurlu, karlı ya da sisli gece; tutuş havaya göre değişir
 - Kariyer: İstanbul Sokak Ligi'nde 15 rakibi semt semt yen, sonunda büyük ödül LR ALAZ X1 seni bekliyor
 - 1v1 bahis: rakiple sırayla artır, 600.000'e kadar yükselt ya da korkup kaç; son adımda ortaya ruhsatını koy, kazanan aracı alır
 - 4 oyunculu yarış: dört şerit, tek kazanan
 - Günlük yarış: her gün başka bir araçla yeni bir meydan okuma, günlük görevler ve 7 günlük ödül serisi
-- Yükseltmeler: motor, şanzıman, turbo, nitro, lastik, süspansiyon, fren ve aerodinamik; boya, jant ve detay renkleriyle aracını kendine göre yap
+- Yükseltmeler: motor, şanzıman, turbo, nitro, lastik, süspansiyon, fren ve aerodinamik; boya, jant, cam filmi, neon, çıkartma ve daha fazlasıyla 11 özelleştirme bölümü
 - Kalkış ve vites kalitesi: mükemmel kalkış ve mükemmel vites nitro doldurur, erken bırakırsan hatalı kalkış
 - Ligler, başarımlar, kutular ve tamamen ücretsiz sezon kartı
 - Tamamen çevrimdışı: internet gerekmez, bütün rakipler yapay zekâ
@@ -33,17 +33,17 @@ Geri sayımda devri yeşilde tut, ışık yeşile dönünce kalkış kilidini b�
 Gerçek trafikte yarış yapma. Oyundaki araçlar ve rakipler kurgusaldır; gerçek bir otomobil markasıyla bağlantısı yoktur.
 
 ## Full description — English
-Midnight, wet asphalt, the lights on red. İstanbul Sokak Yarışları is a drag racing game set on the streets from the Bosphorus to Kadıköy.
+Midnight, wet asphalt, the lights on red. Istanbul Street Racing is a drag racing game set on the streets from the Bosphorus to Kadıköy.
 Hold the revs in the green during the countdown, release the launch lock the moment the light turns green, hit every shift on time and fire the nitro. Winning takes reflexes, not luck.
 
 HIGHLIGHTS
-- 15 original cars: from compact hot hatches to widebody supercars, in classes B, A and S; every one designed from scratch for the game
-- 4 Istanbul nights: the Bosphorus, Taksim, the streets of Beyoğlu and the Kadıköy waterfront; 400 and 800 metres, with less grip on wet, rainy roads
+- 21 original cars: from compact hot hatches to widebody supercars, in classes B, A and S; every one designed from scratch for the game
+- 4 Istanbul nights: the Bosphorus, Taksim, the streets of Beyoğlu and the Kadıköy waterfront; 400 and 800 metres. Clear, wet, rainy, snowy or foggy nights, with grip that changes with the weather
 - Career: beat 15 rivals district by district in the Istanbul Street League; the grand prize, the LR ALAZ X1, waits at the end
 - 1v1 bets: raise in turns up to 600,000, or chicken out; on the last step put your pink slip on the line and the winner takes the car
 - 4-player races: four lanes, one winner
 - Daily race: a new challenge in a different car every day, daily tasks and a 7-day reward streak
-- Upgrades: engine, gearbox, turbo, nitro, tyres, suspension, brakes and aero; make the car yours with paint, rims and detail colours
+- Upgrades: engine, gearbox, turbo, nitro, tyres, suspension, brakes and aero; 11 customisation sections with paint, rims, window tint, neon, stickers and more
 - Launch and shift quality: perfect launches and perfect shifts fill your nitro; release too early and it's a false start
 - Leagues, achievements, crates and a completely free season pass
 - Fully offline: no internet needed, every rival is AI

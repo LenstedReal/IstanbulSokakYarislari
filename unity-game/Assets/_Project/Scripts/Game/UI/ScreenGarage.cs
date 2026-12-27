@@ -1,5 +1,5 @@
 // LR / Istanbul Sokak Yarislari - Ana garaj: 3D arac (yorunge kamera), sol hizli erisim, sag bilgi paneli,
-// 15 araclik kaydirilabilir serit (TUMU/B/A/S), alt menu + YARIS. Paneller koyu cam (UIX.GlassPanel).
+// 21 araclik kaydirilabilir serit (TUMU/B/A/S), alt menu + YARIS. Paneller koyu cam (UIX.GlassPanel).
 using System.Collections;
 using System.Collections.Generic;
 using LR.Economy;
@@ -182,6 +182,7 @@ namespace LR.Game
             if (arg as string == "first")
             {
                 if (!SaveSystem.P.TutorialDone) Popups.HowTo();
+                else if (!SaveSystem.P.NameSet) Popups.AskName(true);
                 else if (Prog.DailyAvailable()) Popups.Daily();
             }
         }
@@ -295,7 +296,7 @@ namespace LR.Game
             int pr = own != null ? UpgradeMath.PR(c, own.Levels, own.Pro) : c.StockPR;
             _pr.text = Loc.T("pr.value", pr);
             _desc.text = Loc.T("car.desc." + c.Id);
-            _engine.text = prof.EngineLabel + " · " + Loc.T("drive." + prof.Drive.ToString().ToLowerInvariant()) + " · " + Loc.Money((long)prof.MassKg) + " kg";
+            _engine.text = Loc.Engine(prof.EngineLabel) + " · " + Loc.T("drive." + prof.Drive.ToString().ToLowerInvariant()) + " · " + Loc.Money((long)prof.MassKg) + " kg";
             var st = own != null ? CarStats.For(c.Id, own.Levels, own.Pro) : CarStats.Stock(c.Id);
             float[] v = { st.Speed01, st.Accel01, st.Grip01, st.Nitro01 };
             for (int i = 0; i < 4; i++) _bars[i].rectTransform.sizeDelta = new Vector2(324f * Mathf.Max(0.04f, v[i]), 12f);
