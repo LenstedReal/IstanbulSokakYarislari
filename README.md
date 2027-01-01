@@ -10,7 +10,7 @@
 
 ## Temel proje
 
-Unity 6 (6000.3.28f1, Built-in RP) gece drag yarışı · by Lenstedreal · sürüm 2.0.0 · tamamen çevrimdışı, rakipler yapay zekâ
+Unity 6 (6000.3.28f1, Built-in RP) gece drag yarışı · by Lenstedreal · sürüm 3.0.0 · tamamen çevrimdışı, rakipler yapay zekâ
 
 | Klasör | İçerik |
 |---|---|

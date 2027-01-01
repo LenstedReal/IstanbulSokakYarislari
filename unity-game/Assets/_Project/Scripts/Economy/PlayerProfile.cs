@@ -8,7 +8,9 @@ namespace LR.Economy
     {
         public string Id;
         public int[] Levels = { 1, 1, 1, 1, 1, 1, 1, 1 };
-        public int[] Pro = new int[8];
+        public int[] Pro = new int[8];        // acilan Pro ayar sayisi: 1 = A, 2 = A+B, 3 = A+B+C
+        public int[] ProSel = new int[8];     // takili ayar: 0 yok, 1 A kalkis, 2 B denge, 3 C son hiz
+        public int[] Subs = new int[24];      // her parcanin 3 alt parcasi: 0 standart .. 3 asama; Levels = 1 + toplam
         public string PaintHex = "";
         public string RimHex = "";
         public string CaliperHex = "";
@@ -49,12 +51,19 @@ namespace LR.Economy
         public int Level = 1;
         public long Xp;
         public string SelectedCarId = "kivilcim_88";
+        public string LastCarId = "";        // bir onceki secili arac (garajda liftte durur); eski kayitlarda bos
         public List<OwnedCar> Cars = new List<OwnedCar>();
         public int[] ProCards = new int[8];
         public long UpdatedUnixMs;
         // Kariyer ve istatistik (cevrimdisi)
         public int CareerIndex;              // siradaki rakip (0..Career.Count)
+        public int CareerStep;               // bolum icindeki yaris (0..3, 3 = patron)
         public bool EventCarUnlocked;
+        public long SeriesWeek = -1;         // odunc arac serisi
+        public int SeriesStep;
+        public long CupNo = -1;              // turnuva
+        public int CupWins, CupClaimed;
+        public List<OwnedCar> LostCars = new List<OwnedCar>();   // ruhsatla kaybedilen araclar, en yenisi basta (sure siniri olmadan geri alinabilir)
         public long LastDailyDay = -1;       // Unix gun numarasi
         public int DailyStreak;
         public int Races, Wins, PerfectLaunches, PerfectShifts;
@@ -84,6 +93,14 @@ namespace LR.Economy
             var p = new PlayerProfile();
             p.Cars.Add(new OwnedCar { Id = "kivilcim_88" });
             return p;
+        }
+
+        /// <summary>Araci kullanima alir; onceki arac "son arac" olarak hatirlanir.</summary>
+        public void Select(string id)
+        {
+            if (string.IsNullOrEmpty(id) || id == SelectedCarId) return;
+            LastCarId = SelectedCarId;
+            SelectedCarId = id;
         }
 
         public OwnedCar Find(string id)
@@ -162,6 +179,31 @@ namespace LR.Economy
             long cost = UpgradeMath.LevelCost(c.Class, lv);
             if (p.Cash < cost) return TxResult.NotEnoughCash;
             p.Cash -= cost; o.Levels[(int)part] = lv + 1;
+            int low = UpgradeMath.LowestSub(o.Subs, (int)part);
+            if (low >= 0) o.Subs[(int)part * UpgradeMath.SubCount + low]++;
+            return TxResult.Ok;
+        }
+
+        /// <summary>Secilen alt parcayi bir asama yukseltir (piston, enjeksiyon ...). Parcanin seviyesi de 1 artar.</summary>
+        public static TxResult UpgradeSub(PlayerProfile p, string carId, Part part, int sub)
+        {
+            var o = p.Find(carId); if (o == null) return TxResult.NotOwned;
+            int k = (int)part * UpgradeMath.SubCount + sub;
+            if (sub < 0 || sub >= UpgradeMath.SubCount || o.Subs[k] >= UpgradeMath.SubStages) return TxResult.MaxLevel;
+            int lv = o.Levels[(int)part];
+            if (lv >= UpgradeMath.MaxLevel) return TxResult.MaxLevel;
+            long cost = UpgradeMath.LevelCost(VehicleCatalog.Get(carId).Class, lv);
+            if (p.Cash < cost) return TxResult.NotEnoughCash;
+            p.Cash -= cost; o.Levels[(int)part] = lv + 1; o.Subs[k]++;
+            return TxResult.Ok;
+        }
+
+        /// <summary>Acik Pro ayarlardan birini takar (ucretsiz, istenildigi kadar degisir).</summary>
+        public static TxResult SelectPro(PlayerProfile p, string carId, Part part, int variant)
+        {
+            var o = p.Find(carId); if (o == null) return TxResult.NotOwned;
+            if (variant < 0 || variant > o.Pro[(int)part]) return TxResult.MaxLevel;
+            o.ProSel[(int)part] = variant;
             return TxResult.Ok;
         }
 
@@ -176,6 +218,7 @@ namespace LR.Economy
             long cost = (long)(UpgradeMath.LevelCost(c.Class, UpgradeMath.MaxLevel - 1) * 1.5);
             if (p.Cash < cost) return TxResult.NotEnoughCash;
             p.Cash -= cost; p.ProCards[i]--; o.Pro[i]++;
+            o.ProSel[i] = o.Pro[i];          // yeni acilan ayar hemen takilir
             return TxResult.Ok;
         }
 
@@ -186,6 +229,7 @@ namespace LR.Economy
             if (p.Find(id) != null) return TxResult.AlreadyOwned;
             var o = new OwnedCar { Id = id };
             if (levels != null) for (int i = 0; i < o.Levels.Length && i < levels.Length; i++) o.Levels[i] = levels[i];
+            UpgradeMath.FitSubs(o.Levels, o.Subs);
             p.Cars.Add(o);
             return TxResult.Ok;
         }
@@ -196,7 +240,46 @@ namespace LR.Economy
             var o = p.Find(id); if (o == null) return TxResult.NotOwned;
             if (p.Cars.Count <= 1) return TxResult.LastCar;
             p.Cars.Remove(o);
+            // en son kaybedilen basta durur; ayni aracin eski kaydi silinir
+            for (int i = p.LostCars.Count - 1; i >= 0; i--) if (p.LostCars[i] == null || p.LostCars[i].Id == id) p.LostCars.RemoveAt(i);
+            p.LostCars.Insert(0, o);
             if (p.SelectedCarId == id) p.SelectedCarId = p.Cars[0].Id;
+            if (p.LastCarId == id || p.LastCarId == p.SelectedCarId) p.LastCarId = "";
+            return TxResult.Ok;
+        }
+
+        /// <summary>Geri alinabilecek arac: ruhsatla en son kaybedilen ve su an garajda olmayan. Sure siniri yoktur; yoksa null.</summary>
+        public static OwnedCar LostCar(PlayerProfile p)
+        {
+            if (p.LostCars == null) return null;
+            for (int i = 0; i < p.LostCars.Count; i++)
+            {
+                var o = p.LostCars[i];
+                if (o != null && VehicleCatalog.Get(o.Id) != null && p.Find(o.Id) == null) return o;
+            }
+            return null;
+        }
+
+        /// <summary>Geri alma bedeli: aracin yaklasik yari degeri + yukseltmelerin dortte biri.</summary>
+        public static long BuyBackPrice(PlayerProfile p)
+        {
+            var o = LostCar(p);
+            if (o == null) return 0;
+            var c = VehicleCatalog.Get(o.Id);
+            long up = 0;
+            for (int i = 0; i < o.Levels.Length; i++) for (int l = 1; l < o.Levels[i] && l < UpgradeMath.MaxLevel; l++) up += UpgradeMath.LevelCost(c.Class, l);
+            return (Rewards.PinkDuplicateCash(c) + up / 4) / 1000 * 1000;
+        }
+
+        public static TxResult BuyBack(PlayerProfile p)
+        {
+            var o = LostCar(p);
+            if (o == null) return TxResult.NotForSale;
+            long price = BuyBackPrice(p);
+            if (p.Cash < price) return TxResult.NotEnoughCash;
+            p.Cash -= price;
+            p.Cars.Add(o);
+            p.LostCars.Remove(o);
             return TxResult.Ok;
         }
 

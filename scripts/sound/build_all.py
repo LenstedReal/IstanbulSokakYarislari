@@ -56,6 +56,47 @@ def loop_level(x, target_lufs, ceil_db, sr=SR):
     return x
 
 
+def govde(x, mode):
+    """Motor dongusu son islemi (dairesel): alt govde, ust-orta isirik, camur kesigi, hafif doyma. Dongu bozulmaz."""
+    k = {'on': 1.0, 'lim': 0.8, 'idle': 0.7, 'off': 0.6}[mode]
+    y = x + clpf(x, 120, 2) * 0.42 * k + cbpf(x, 1900, 4200, 1) * 0.34 * k - cpeak(x, 380, 1.1) * 0.20
+    y = y / (np.max(np.abs(y)) + 1e-9)
+    y = chpf(csat(y, 1.0 + 0.7 * k), 38, 2)
+    # tup / tunel yansimasi: cok kisa, dusuk seviyeli iki gecikme (genislik hissi, tek kanal uyumlu)
+    return y + 0.13 * k * clpf(cdelay(y, 0.0173), 3200, 1) + 0.09 * k * clpf(cdelay(y, 0.0311), 2400, 1)
+
+
+# efekt basina: (alt vurus seviyesi, vurus Hz, parlaklik, oda sn, oda karisimi, doyma)
+CILA = {
+    'click': (0.10, 150, 0.10, 0.10, 0.05, 1.1), 'back': (0.10, 120, 0.05, 0.10, 0.05, 1.1), 'confirm': (0.28, 82, 0.15, 0.45, 0.14, 1.2),
+    'cash': (0.18, 95, 0.18, 0.40, 0.12, 1.1), 'coin': (0.0, 0, 0.12, 0.35, 0.11, 1.0), 'error': (0.25, 70, 0.0, 0.25, 0.10, 1.3),
+    'beep': (0.20, 98, 0.08, 0.60, 0.16, 1.2), 'go': (0.42, 62, 0.15, 0.90, 0.20, 1.4), 'shift': (0.50, 68, 0.12, 0.22, 0.10, 1.6),
+    'shiftperfect': (0.45, 64, 0.20, 0.50, 0.16, 1.4), 'nitro': (0.55, 52, 0.12, 0.60, 0.14, 1.5), 'screech': (0.0, 0, 0.0, 0.45, 0.12, 1.2),
+    'win': (0.50, 58, 0.16, 1.30, 0.24, 1.2), 'lose': (0.45, 50, 0.0, 1.30, 0.26, 1.2), 'crate': (0.60, 54, 0.16, 0.90, 0.20, 1.4),
+    'upgrade': (0.45, 60, 0.15, 0.55, 0.16, 1.3), 'whoosh': (0.18, 46, 0.05, 0.40, 0.12, 1.1)}
+
+
+def cila(name, x, rng):
+    """Efekt son islemi: alt vurus katmani + parlaklik + ortak gece/sokak odasi + doyma. Ayni oda hepsini tek dunyada toplar."""
+    v, hz, par, rt, wet, dr = CILA[name]
+    x = np.asarray(x, dtype=np.float64)
+    x = x / (np.max(np.abs(x)) + 1e-9)
+    if v > 0:
+        n = min(len(x), int(0.34 * SR))
+        t = np.arange(n) / SR
+        vur = np.sin(2 * np.pi * (hz * t + hz * 0.035 * (1 - np.exp(-t * 38)))) * np.exp(-t * (9 if v >= 0.4 else 20)) * np.clip(t / 0.003, 0, 1) * np.clip((n / SR - t) / 0.03, 0, 1)
+        ilk = int(np.argmax(np.abs(x) > 0.25 * np.max(np.abs(x))))
+        ilk = min(ilk, max(0, len(x) - n))
+        x[ilk:ilk + n] += vur * v
+    if par > 0:
+        x = x + hpf(x, 5200, 1) * par
+    x = np.tanh(x * dr) / np.tanh(dr)
+    y = room(x, rng, rt, wet, 5200.0, ((0.013, 0.30), (0.027, 0.20), (0.041, 0.12)))
+    e = np.sqrt(np.convolve(y ** 2, np.ones(441) / 441, 'same'))                 # duyulmayan kuyrugu kes
+    son = int(np.max(np.nonzero(e > 0.0025 * np.max(e))[0])) + 1
+    return fade_edges(y[:son], 0.0005, min(0.05, son / SR * 0.2))
+
+
 def quiet_start(x, sr=SR):
     """Donguyu dairesel olarak dondur: dosya, 5 ms'lik zarfin en sessiz noktasinda (sifira yakin) baslasin. Dongu
     icerigi ve kesintisizlik degismez; yalnizca birlesim, atesleme darbelerinin arasindaki sessiz ana denk gelir."""
@@ -93,7 +134,7 @@ def build_engines(o):
         for name, rpm, mode in bands + [('limiter', spec['limiter_rpm'], 'lim')]:
             rng = rng_for('%s/%s' % (fam, name))
             x, _ = E.engine_loop(fam, rpm, mode, rng)
-            x = loop_level(x, ENGINE_LUFS[mode], ENGINE_CEIL)
+            x = loop_level(govde(x, mode), ENGINE_LUFS[mode], ENGINE_CEIL)
             x = quiet_start(x)
             o.w('Engine/%s/%s' % (fam, name), x)
         # tipe ozel turbo / blow-off / patlama
@@ -120,7 +161,7 @@ def build_sfx(o):
     for name, fn, nv, pk in table:
         for k in range(nv):
             nm = name if k == 0 else '%s_%d' % (name, k + 1)
-            o.w('Sfx/' + nm, shot_level(fn(rng_for('sfx/' + nm), k), pk))
+            o.w('Sfx/' + nm, shot_level(cila(name, fn(rng_for('sfx/' + nm), k), rng_for('cila/' + nm)), pk))
     # ortak arac sesleri (motor tipi klasorunde yoksa kullanilir; v8 / v10 turbo islik ve blow-off icin bunlari alir)
     o.w('Sfx/turbo_spool', shot_level(E.turbo_spool(rng_for('sfx/turbo_spool'), 2500.0, False), -6.0))
     for k, nm in enumerate(('blowoff', 'blowoff_2', 'blowoff_3')):

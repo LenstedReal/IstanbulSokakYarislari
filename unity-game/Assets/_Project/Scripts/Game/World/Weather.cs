@@ -50,6 +50,28 @@ namespace LR.Game
             }
         }
 
+        /// <summary>Lastige gore tutus. Sokak lastigi degismez; ozel lastik yanlis havada biraz kaybettirir.</summary>
+        public static float Grip(TrackInfo t, WeatherKind k, Tyre tyre)
+        {
+            float g = Grip(t, k);
+            if (tyre == Tyre.Street) return g;
+            bool wet = k == WeatherKind.Rain || k == WeatherKind.Wet || (k != WeatherKind.Snow && g < 0.9f);
+            if (tyre == Tyre.Rain) return wet ? g + (1f - g) * 0.55f : (k == WeatherKind.Snow ? g + (1f - g) * 0.15f : g * 0.97f);
+            return k == WeatherKind.Snow ? g + (1f - g) * 0.60f : (wet ? g + (1f - g) * 0.20f : g * 0.94f);
+        }
+
+        /// <summary>Bu hava icin en iyi lastik.</summary>
+        public static Tyre Best(TrackInfo t, WeatherKind k)
+        {
+            if (k == WeatherKind.Snow) return Tyre.Winter;
+            return Grip(t, k, Tyre.Rain) > Grip(t, k) ? Tyre.Rain : Tyre.Street;
+        }
+
+        public static WeatherKind ForRule(RaceRule rule, WeatherKind normal)
+        {
+            return rule == RaceRule.Rain ? WeatherKind.Rain : (rule == RaceRule.Snow ? WeatherKind.Snow : normal);
+        }
+
         public static float Wet(TrackInfo t, WeatherKind k)
         {
             if (k == Default(t)) return t.Wet;

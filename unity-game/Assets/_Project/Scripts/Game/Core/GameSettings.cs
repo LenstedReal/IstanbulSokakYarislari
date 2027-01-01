@@ -19,6 +19,7 @@ namespace LR.Game
         public static bool Vibrate = true;
         public static bool MuteInBackground = true;
         public static bool FirstRun = true;
+        public static bool LanguageChosen;      // ilk acilista dil ekrani bir kez sorulur
 
         public static event Action Changed;
         /// <summary>Yalniz ses duzeyleri degisti (kaydirici); grafik ayarlari yeniden kurulmaz.</summary>
@@ -28,6 +29,7 @@ namespace LR.Game
         {
             FirstRun = PlayerPrefs.GetInt("lr.firstRun", 1) == 1;
             Language = PlayerPrefs.GetString("lr.lang", "");
+            LanguageChosen = !string.IsNullOrEmpty(Language);
             if (string.IsNullOrEmpty(Language)) Language = DetectLanguage();
             QualityLevel = PlayerPrefs.GetInt("lr.quality", DefaultQuality());
             Fps = PlayerPrefs.GetInt("lr.fps", 60);
@@ -57,7 +59,7 @@ namespace LR.Game
         public static void Save()
         {
             PlayerPrefs.SetInt("lr.firstRun", FirstRun ? 1 : 0);
-            PlayerPrefs.SetString("lr.lang", Language);
+            if (LanguageChosen) PlayerPrefs.SetString("lr.lang", Language);
             PlayerPrefs.SetInt("lr.quality", QualityLevel);
             PlayerPrefs.SetInt("lr.fps", Fps);
             PlayerPrefs.SetInt("lr.mph", Mph ? 1 : 0);
@@ -94,6 +96,7 @@ namespace LR.Game
             QualitySettings.lodBias = QualityLevel == 0 ? 0.7f : (QualityLevel == 1 ? 1f : 1.5f);
             QualitySettings.realtimeReflectionProbes = QualityLevel >= 1;
             QualitySettings.softParticles = false;
+            ApplyResolution();
             AudioListener.volume = Master;
             KeepAwake(_awake);
             if (Changed != null) Changed();
@@ -117,8 +120,35 @@ namespace LR.Game
         public static float SpeedValue(float kmh) { return Mph ? kmh * 0.621371f : kmh; }
         public static string SpeedUnitKey { get { return Mph ? "unit.mph" : "unit.kmh"; } }
 
+        /// <summary>Bellegi az ya da ekran karti cok eski cihaz: hafif acilis filmi ve dusuk varsayilan grafik.</summary>
+        public static bool WeakDevice
+        {
+            get { return SystemInfo.systemMemorySize < 3500 || SystemInfo.graphicsShaderLevel < 35 || SystemInfo.maxTextureSize < 8192; }
+        }
+
+        static int _nativeW, _nativeH, _appliedH;
+        /// <summary>Cizim cozunurlugu: DUSUK 720, ORTA 1080 satirla sinirlanir; YUKSEK ve ULTRA ekranin kendi cozunurlugudur.
+        /// Ekran orani hic degismez, yalniz cizilen nokta sayisi azalir.</summary>
+        static void ApplyResolution()
+        {
+            if (!Application.isMobilePlatform) return;
+            if (_nativeH == 0)
+            {
+                if (Screen.width <= Screen.height) return;   // yatay konuma henuz gecilmedi: sonraki uygulamada olculur
+                _nativeW = Screen.width; _nativeH = Screen.height;
+                _appliedH = _nativeH;
+            }
+            int cap = QualityLevel == 0 ? 720 : (QualityLevel == 1 ? 1080 : _nativeH);
+            int h = Mathf.Min(cap, _nativeH);
+            if (h == _appliedH) return;
+            _appliedH = h;
+            int w = Mathf.RoundToInt(_nativeW * (h / (float)_nativeH) * 0.5f) * 2;
+            Screen.SetResolution(w, h, true);
+        }
+
         static int DefaultQuality()
         {
+            if (WeakDevice) return 0;
             int mem = SystemInfo.systemMemorySize;
             int gmem = SystemInfo.graphicsMemorySize;
             if (mem >= 7000 && gmem >= 2000) return 2;
@@ -128,13 +158,7 @@ namespace LR.Game
 
         static string DetectLanguage()
         {
-            switch (Application.systemLanguage)
-            {
-                case SystemLanguage.Turkish: return "tr";
-                case SystemLanguage.German: return "de";
-                case SystemLanguage.Spanish: return "es";
-                default: return "en";   // desteklenmeyen dillerde Ingilizce
-            }
+            return "tr";   // varsayilan Turkce; ilk acilistaki dil ekranindan English / Deutsch / Español secilir
         }
     }
 }

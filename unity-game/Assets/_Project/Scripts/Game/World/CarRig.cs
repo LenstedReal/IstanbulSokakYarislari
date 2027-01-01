@@ -115,6 +115,14 @@ namespace LR.Game
         public DriveType Drive = DriveType.RWD;
         public bool IsPlayer;
         public float IdleWheelSpin;      // garaj/sinematik icin sabit teker donusu (rad/s)
+        public float IdleSteer;          // garaj gecisi: on tekerlerin direksiyon acisi (derece)
+        public float IdleAccel;          // garaj gecisi: govdenin gazda cokmesi, frende dalmasi (m/s2)
+
+        public bool Shown;               // bahis sahnesi: fizik durur, arac Idle* degerleriyle oynatilir
+        float _revT = 9f;
+        /// <summary>Yerinde gaz verir: devir firlar, govde yana burulur (bahis koyunca / rakip yukseltince).</summary>
+        public void Rev() { _revT = 0f; }
+        public float IdleDroop;          // lift: suspansiyon bosta, govde tekerlere gore yukarida (m)
 
         Transform _pivot, _head;
         readonly Transform[] _wheels = new Transform[4];   // FL FR RL RR
@@ -126,6 +134,8 @@ namespace LR.Game
         readonly List<Transform> _tips = new List<Transform>();
         Quaternion _headBase;
         float _pitch, _pitchVel, _roll, _headT, _flameT, _nitroLerp;
+        float _bodyMin = 0.36f, _bodyEnd = 1.5f, _rideY = 0.36f, _heave, _heaveVel, _twist, _twistVel, _lastRpmN, _smokeAcc;   // suspansiyon ve motor sarsintisi
+        int _smokeSide;
         int _lastShift, _lastBackfire, _lastBlow;
         readonly List<Renderer> _flames = new List<Renderer>();
         readonly List<Renderer> _nitroFlames = new List<Renderer>();
@@ -181,6 +191,19 @@ namespace LR.Game
                 foreach (var c in cal) c.SetParent(t, true);
             }
             foreach (var c in move) c.SetParent(_pivot, true);
+            // govde altinin yerden yuksekligi ve uc uzakligi: yunuslarken tampon asfalta girmesin
+            foreach (var mf in _pivot.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null) continue;
+                Bounds mb = mf.sharedMesh.bounds;
+                for (int q = 0; q < 8; q++)
+                {
+                    Vector3 cp = t.InverseTransformPoint(mf.transform.TransformPoint(mb.center + Vector3.Scale(mb.extents, new Vector3((q & 1) == 0 ? -1f : 1f, (q & 2) == 0 ? -1f : 1f, (q & 4) == 0 ? -1f : 1f))));
+                    _bodyMin = Mathf.Min(_bodyMin, cp.y);
+                    _bodyEnd = Mathf.Max(_bodyEnd, Mathf.Abs(cp.z));
+                }
+            }
+            _bodyMin = Mathf.Max(_bodyMin, 0.02f);
             float hub = _wheels[0] != null ? t.InverseTransformPoint(_wheels[0].position).y : 0f;
             if (hub > 0.2f && hub < 0.6f) _spinK = 0.355f / hub;
             Vector3 size = MeasureBody(t);
@@ -310,16 +333,20 @@ namespace LR.Game
                 var main = _smoke.main;
                 main.startLifetime = 1.6f; main.startSpeed = 1.2f; main.startSize = new ParticleSystem.MinMaxCurve(0.8f, 1.6f);
                 main.maxParticles = 160; main.simulationSpace = ParticleSystemSimulationSpace.World;
-                main.startColor = new Color(0.75f, 0.76f, 0.8f, 0.22f);
+                main.startColor = new Color(0.62f, 0.63f, 0.66f, 0.30f);
                 var sz = _smoke.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 0.6f, 1, 2.4f));
                 var col = _smoke.colorOverLifetime; col.enabled = true;
                 var g = new Gradient();
                 g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0.0f, 0), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(0f, 1f) });
                 col.color = g;
-                var sh = _smoke.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(1.8f, 0.1f, 0.4f);
+                var sh = _smoke.shape; sh.enabled = false;       // parcaciklar tek tek, kayan tekerin dibinden atilir (LateUpdate)
                 var em = _smoke.emission; em.rateOverTime = 0f;
                 var r = go.GetComponent<ParticleSystemRenderer>();
-                if (_smokeMat == null) _smokeMat = LRMaterials.Additive(LRMaterials.Radial, new Color(0.5f, 0.5f, 0.55f, 0.35f));
+                if (_smokeMat == null)
+                {
+                    _smokeMat = new Material(LRMaterials.Find("LR/Smoke")) { name = "LastikDumani" };   // isimaz: gri, yari saydam
+                    _smokeMat.SetTexture("_MainTex", LRMaterials.Radial);
+                }
                 r.sharedMaterial = _smokeMat;
                 r.shadowCastingMode = ShadowCastingMode.Off;
                 _smoke.Play();
@@ -415,7 +442,7 @@ namespace LR.Game
             }
         }
 
-        public const int RideLevels = 4, StickerCount = 5, TintLevels = 4;
+        public const int RideLevels = 4, StickerCount = 6, TintLevels = 4;
         static readonly float[] TintAlpha = { 0f, 0.18f, 0.32f, 0.48f };   // en koyuda bile surucu secilir
 
         /// <summary>On ve yan cam filmi. 0 = fabrika.</summary>
@@ -439,6 +466,40 @@ namespace LR.Game
         GameObject _neon;
         Material _neonMat;
 
+        /// <summary>Neonun yerdeki izi aracin kendi olcusunde: kenar boyunca parlak, altta kisik, disari dogru soner.</summary>
+        Mesh NeonMesh()
+        {
+            float zf = _wheels[0] != null ? transform.InverseTransformPoint(_wheels[0].position).z : 1.3f;
+            float zr = _wheels[2] != null ? transform.InverseTransformPoint(_wheels[2].position).z : -1.3f;
+            float hw = _wheels[0] != null ? Mathf.Abs(transform.InverseTransformPoint(_wheels[0].position).x) + 0.02f : 0.85f;
+            float zc = (zf + zr) * 0.5f, hl = (zf - zr) * 0.5f + 0.45f;
+            // halkalar: {kenardan uzaklik, parlaklik}
+            float[,] ring = { { -0.55f, 0.10f }, { -0.12f, 0.62f }, { 0f, 1f }, { 0.14f, 0.60f }, { 0.34f, 0.26f }, { 0.62f, 0.07f }, { 0.95f, 0f } };
+            const int N = 48;
+            int R = ring.GetLength(0);
+            var v = new List<Vector3>(); var col = new List<Color>(); var uv = new List<Vector2>(); var t = new List<int>();
+            for (int k = 0; k < R; k++)
+                for (int i = 0; i < N; i++)
+                {
+                    float a = i * Mathf.PI * 2f / N, cx = Mathf.Cos(a), sz = Mathf.Sin(a);
+                    float d = ring[k, 0], rad = Mathf.Max(0.05f, 0.30f + d);           // koseleri yuvarlak dikdortgen
+                    float ix = Mathf.Max(0f, hw - 0.30f), iz = Mathf.Max(0f, hl - 0.30f);
+                    if (0.30f + d < 0.05f) { ix = Mathf.Max(0f, hw + d); iz = Mathf.Max(0f, hl + d); }
+                    v.Add(new Vector3(Mathf.Sign(cx) * ix * (Mathf.Abs(cx) < 0.001f ? 0f : 1f) + cx * rad, 0f, zc + Mathf.Sign(sz) * iz * (Mathf.Abs(sz) < 0.001f ? 0f : 1f) + sz * rad));
+                    col.Add(new Color(1f, 1f, 1f, ring[k, 1])); uv.Add(new Vector2(0.5f, 0.5f));
+                }
+            for (int k = 0; k + 1 < R; k++)
+                for (int i = 0; i < N; i++)
+                {
+                    int a = k * N + i, b = k * N + (i + 1) % N, c = a + N, d = b + N;
+                    t.Add(a); t.Add(b); t.Add(c); t.Add(b); t.Add(d); t.Add(c);
+                }
+            var m = new Mesh { name = "Neon" };
+            m.SetVertices(v); m.SetColors(col); m.SetUVs(0, uv); m.SetTriangles(t, 0); m.RecalculateBounds();
+            _neon.AddComponent<OwnMesh>().Mesh = m;
+            return m;
+        }
+
         /// <summary>Arac alti neon: yere vuran renkli isik. Bos = yok.</summary>
         public void SetNeon(string hex)
         {
@@ -449,11 +510,9 @@ namespace LR.Game
             {
                 _neon = new GameObject("Neon");
                 _neon.transform.SetParent(transform, false);
-                _neon.transform.localPosition = new Vector3(0f, 0.022f, NoseZ - 2.3f);
-                _neon.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                _neon.transform.localScale = new Vector3(3.3f, 5.9f, 1f);
-                _neon.AddComponent<MeshFilter>().sharedMesh = WorldManager.SharedQuad;
-                _neonMat = LRMaterials.Additive(LRMaterials.Radial, c);
+                _neon.transform.localPosition = new Vector3(0f, 0.022f, 0f);
+                _neon.AddComponent<MeshFilter>().sharedMesh = NeonMesh();
+                _neonMat = LRMaterials.Additive(null, c);
                 var mr = _neon.AddComponent<MeshRenderer>();
                 mr.sharedMaterial = _neonMat;
                 mr.shadowCastingMode = ShadowCastingMode.Off;
@@ -469,7 +528,8 @@ namespace LR.Game
         {
             if (_pivot == null) return;
             level = Mathf.Clamp(level, 0, RideLevels - 1);
-            _pivot.localPosition = new Vector3(0f, 0.36f - level * 0.015f, 0f);
+            _rideY = 0.36f - level * 0.015f;
+            _pivot.localPosition = new Vector3(0f, _rideY, 0f);
         }
 
         /// <summary>Yan cikartma: govdenin iki yanina (kapi hizasi) LR cikartma dokusu. 0 = yok.</summary>
@@ -478,63 +538,111 @@ namespace LR.Game
             foreach (var old in GetComponentsInChildren<Transform>(true))
                 if (old != null && old.name.StartsWith("Sticker_")) Destroy(old.gameObject);
             if (id <= 0 || id > StickerCount || _pivot == null) return;
-            // govde boyasi olan meshlerin arac koku uzayindaki sinirlari
-            var inv = transform.worldToLocalMatrix;
-            bool any = false; Bounds b = new Bounds();
-            foreach (var r in _pivot.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                bool paint = false;
-                foreach (var m in r.sharedMaterials) if (m != null && m.name == "paint") paint = true;
-                if (!paint) continue;
-                var mf = r.GetComponent<MeshFilter>(); if (mf == null || mf.sharedMesh == null) continue;
-                var mb = mf.sharedMesh.bounds; var mtx = inv * r.transform.localToWorldMatrix;
-                for (int k = 0; k < 8; k++)
-                {
-                    var c = mb.center + Vector3.Scale(mb.extents, new Vector3((k & 1) == 0 ? -1 : 1, (k & 2) == 0 ? -1 : 1, (k & 4) == 0 ? -1 : 1));
-                    var w = mtx.MultiplyPoint3x4(c);
-                    if (!any) { b = new Bounds(w, Vector3.zero); any = true; } else b.Encapsulate(w);
-                }
-            }
-            if (!any) return;
             var mat = CarBranding.StickerMat(id);
             if (mat == null) return;
-            float len = b.size.z, hgt = b.size.y;
-            float w2 = len * 0.52f, h2 = w2 * 0.25f;   // doku 4:1
-            float y = b.min.y + hgt * 0.40f;
-            // cikartmanin kaplayacagi kapi bolgesindeki gercek yan yuzey (camur lugu siskinligi degil): bant icindeki en dis noktalar
-            float zc = b.center.z - len * 0.02f;
-            float sideR = float.MinValue, sideL = float.MaxValue;
+            // boyali govde ucgenleri, govde (pivot) uzayinda
+            var pos = new List<Vector3>(); var nor = new List<Vector3>(); var tri = new List<int>();
+            var inv = _pivot.worldToLocalMatrix;
             foreach (var r in _pivot.GetComponentsInChildren<MeshRenderer>(true))
             {
-                bool paint = false;
-                foreach (var m in r.sharedMaterials) if (m != null && m.name == "paint") paint = true;
-                if (!paint) continue;
-                var mf = r.GetComponent<MeshFilter>(); if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) continue;
-                var mtx = inv * r.transform.localToWorldMatrix;
-                var vs = mf.sharedMesh.vertices;
-                for (int k = 0; k < vs.Length; k++)
+                var mf = r.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) continue;
+                var mats = r.sharedMaterials;
+                Vector3[] vs = null, ns = null;
+                for (int sm = 0; sm < mats.Length && sm < mf.sharedMesh.subMeshCount; sm++)
                 {
-                    var q = mtx.MultiplyPoint3x4(vs[k]);
-                    if (Mathf.Abs(q.y - y) > h2 * 0.5f || Mathf.Abs(q.z - zc) > w2 * 0.5f) continue;
-                    if (q.x > sideR) sideR = q.x;
-                    if (q.x < sideL) sideL = q.x;
+                    if (mats[sm] == null || mats[sm].name != "paint") continue;
+                    if (vs == null)
+                    {
+                        vs = mf.sharedMesh.vertices; ns = mf.sharedMesh.normals;
+                        if (ns == null || ns.Length != vs.Length) break;
+                    }
+                    var mtx = inv * r.transform.localToWorldMatrix;
+                    int b0 = pos.Count;
+                    for (int k = 0; k < vs.Length; k++) { pos.Add(mtx.MultiplyPoint3x4(vs[k])); nor.Add(mtx.MultiplyVector(ns[k]).normalized); }
+                    foreach (int t in mf.sharedMesh.GetTriangles(sm)) tri.Add(b0 + t);
                 }
             }
-            if (sideR == float.MinValue) { sideR = b.max.x; sideL = b.min.x; }
+            if (tri.Count == 0 || _wheels[0] == null || _wheels[2] == null) return;
+            // alan: iki camurluk arasi, camin alti (doku 4:1)
+            float zf = inv.MultiplyPoint3x4(_wheels[0].position).z, zr = inv.MultiplyPoint3x4(_wheels[2].position).z;
+            const float Arch = 0.40f;
+            float z0 = zr + Arch, z1 = zf - Arch, zc = (z0 + z1) * 0.5f, w = Mathf.Min(z1 - z0, 2.30f), h = w * 0.25f;
+            if (w < 0.6f) return;
+            z0 = zc - w * 0.5f; z1 = zc + w * 0.5f;
+            float yLo = float.MaxValue, yHi = float.MinValue;
+            for (int k = 0; k < pos.Count; k++)
+                if (pos[k].z > z0 && pos[k].z < z1) { yLo = Mathf.Min(yLo, pos[k].y); yHi = Mathf.Max(yHi, pos[k].y); }
+            float yc = yLo + (yHi - yLo) * 0.41f, y0 = yc - h * 0.5f, y1 = yc + h * 0.5f;
+            var poly = new List<Vector3>(12); var pn = new List<Vector3>(12);
+            var poly2 = new List<Vector3>(12); var pn2 = new List<Vector3>(12);
             for (int s = -1; s <= 1; s += 2)
             {
-                var go = new GameObject(s < 0 ? "Sticker_L" : "Sticker_R");
-                go.transform.SetParent(transform, false);
-                // kapi yuzeyinin 4 mm disinda: govdeye gomulmez, havada da durmaz
-                go.transform.localPosition = new Vector3(s > 0 ? sideR + 0.004f : sideL - 0.004f, y, zc);
-                go.transform.localRotation = Quaternion.Euler(0f, s > 0 ? -90f : 90f, 0f);
-                go.transform.localScale = new Vector3(w2, h2, 1f);
-                go.transform.SetParent(_pivot, true);
-                go.AddComponent<MeshFilter>().sharedMesh = CarBranding.SharedQuad;
-                var mr = go.AddComponent<MeshRenderer>();
-                mr.sharedMaterial = mat;
-                mr.shadowCastingMode = ShadowCastingMode.Off;
+                // bu yana bakan ve alana giren ucgenler; en disa yakin olanlar (ic yuzeyler degil)
+                float outer = 0f;
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    List<Vector3> ov = null, on = null; List<Vector2> ou = null; List<int> ot = null;
+                    if (pass == 1) { ov = new List<Vector3>(); on = new List<Vector3>(); ou = new List<Vector2>(); ot = new List<int>(); }
+                    for (int k = 0; k + 2 < tri.Count; k += 3)
+                    {
+                        Vector3 a = pos[tri[k]], b = pos[tri[k + 1]], c = pos[tri[k + 2]];
+                        if (a.z < z0 && b.z < z0 && c.z < z0 || a.z > z1 && b.z > z1 && c.z > z1) continue;
+                        if (a.y < y0 && b.y < y0 && c.y < y0 || a.y > y1 && b.y > y1 && c.y > y1) continue;
+                        Vector3 na = nor[tri[k]], nb = nor[tri[k + 1]], nc = nor[tri[k + 2]];
+                        if ((na.x + nb.x + nc.x) * s < 0.9f) continue;
+                        float xm = Mathf.Max(a.x * s, Mathf.Max(b.x * s, c.x * s));
+                        if (pass == 0) { outer = Mathf.Max(outer, xm); continue; }
+                        if (xm < outer * 0.72f) continue;
+                        poly.Clear(); pn.Clear();
+                        poly.Add(a); poly.Add(b); poly.Add(c); pn.Add(na); pn.Add(nb); pn.Add(nc);
+                        ClipPoly(poly, pn, poly2, pn2, 2, z0, 1f); ClipPoly(poly2, pn2, poly, pn, 2, z1, -1f);
+                        ClipPoly(poly, pn, poly2, pn2, 1, y0, 1f); ClipPoly(poly2, pn2, poly, pn, 1, y1, -1f);
+                        if (poly.Count < 3) continue;
+                        int o = ov.Count;
+                        for (int q = 0; q < poly.Count; q++)
+                        {
+                            var n = pn[q].normalized;
+                            ov.Add(poly[q] + n * 0.003f);          // boyanin 3 mm ustu
+                            on.Add(n);
+                            ou.Add(new Vector2(0.5f + s * (poly[q].z - zc) / w, (poly[q].y - y0) / h));
+                        }
+                        for (int q = 1; q + 1 < poly.Count; q++) { ot.Add(o); ot.Add(o + q); ot.Add(o + q + 1); }
+                    }
+                    if (pass == 0 || ot.Count == 0) continue;
+                    var mesh = new Mesh { name = "Sticker" };
+                    if (ov.Count > 65000) mesh.indexFormat = IndexFormat.UInt32;
+                    mesh.SetVertices(ov); mesh.SetNormals(on); mesh.SetUVs(0, ou); mesh.SetTriangles(ot, 0);
+                    mesh.RecalculateTangents(); mesh.RecalculateBounds();
+                    var go = new GameObject(s < 0 ? "Sticker_L" : "Sticker_R");
+                    go.transform.SetParent(_pivot, false);
+                    go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    go.AddComponent<OwnMesh>().Mesh = mesh;
+                    var mr = go.AddComponent<MeshRenderer>();
+                    mr.sharedMaterial = mat;
+                    mr.shadowCastingMode = ShadowCastingMode.Off;
+                }
             }
+        }
+
+        /// <summary>Cokgeni bir eksen sinirinda keser (dir 1: buyuk taraf kalir, -1: kucuk taraf).</summary>
+        static void ClipPoly(List<Vector3> p, List<Vector3> n, List<Vector3> op, List<Vector3> on, int axis, float lim, float dir)
+        {
+            op.Clear(); on.Clear();
+            for (int i = 0; i < p.Count; i++)
+            {
+                int j = (i + 1) % p.Count;
+                float da = (p[i][axis] - lim) * dir, db = (p[j][axis] - lim) * dir;
+                if (da >= 0f) { op.Add(p[i]); on.Add(n[i]); }
+                if ((da >= 0f) != (db >= 0f)) { float t = da / (da - db); op.Add(Vector3.Lerp(p[i], p[j], t)); on.Add(Vector3.Lerp(n[i], n[j], t)); }
+            }
+        }
+
+        /// <summary>Nesneyle birlikte silinen mesh (cikartma degistikce bellekte birikmez).</summary>
+        sealed class OwnMesh : MonoBehaviour
+        {
+            public Mesh Mesh;
+            void OnDestroy() { if (Mesh != null) Destroy(Mesh); }
         }
 
         public void SetMatColor(string matName, string hex)
@@ -564,6 +672,24 @@ namespace LR.Game
             }
         }
 
+        /// <summary>Garajdaki lift: far ve stop isigini kapatir / geri acar.</summary>
+        public void SetLamps(bool on, OwnedCar look)
+        {
+            if (_mpb == null) _mpb = new MaterialPropertyBlock();
+            foreach (var r in GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == null || (mats[i].name != "drl" && mats[i].name != "tl")) continue;
+                    _mpb.Clear();
+                    if (!on) { _mpb.SetColor("_EmissionColor", Color.black); _mpb.SetColor("_Color", new Color(0.30f, 0.31f, 0.33f)); }   // sonuk cam
+                    r.SetPropertyBlock(_mpb, i);
+                }
+            }
+            if (on && look != null) SetMatColor("drl", look.LightHex);
+        }
+
         // ---------- canli guncelleme
         void LateUpdate()
         {
@@ -572,7 +698,7 @@ namespace LR.Game
             float speed = 0f, accel = 0f, omFree, omDrive;
             bool shifting = false, nitro = false;
             float spin = 0f, rpmN = 0f;
-            if (Sim != null)
+            if (Sim != null && !Shown)
             {
                 speed = Sim.SpeedMs; accel = Sim.AccelMs2;
                 omFree = Sim.WheelOmegaFree; omDrive = Sim.WheelOmegaDrive;
@@ -594,7 +720,14 @@ namespace LR.Game
             }
             else
             {
-                omFree = IdleWheelSpin; omDrive = IdleWheelSpin;
+                omFree = IdleWheelSpin; omDrive = IdleWheelSpin; accel = IdleAccel;
+                if (Shown)
+                {
+                    _revT += dt;
+                    float two = Mathf.Clamp01(1f - Mathf.Abs(_revT - 0.16f) / 0.16f) + 0.8f * Mathf.Clamp01(1f - Mathf.Abs(_revT - 0.52f) / 0.20f);   // iki kisa gaz
+                    rpmN = 0.13f + 0.55f * two + Mathf.Clamp01(Mathf.Abs(IdleWheelSpin) / 60f) * 0.25f;
+                    if (_voice != null) { _voice.Rpm = Mathf.Lerp(700f, 7200f, rpmN); _voice.Load = two > 0.05f ? 1f : 0.2f; _voice.Boost = 0f; }
+                }
             }
 
             // tekerler: on/arka cekis tipine gore
@@ -606,18 +739,40 @@ namespace LR.Game
                 bool front = i < 2;
                 float w = (front ? frontDriven : rearDriven) ? omDrive : omFree;
                 _wheelAng[i] = Mathf.Repeat(_wheelAng[i] + w * _spinK * dt * Mathf.Rad2Deg, 360f);
-                _wheels[i].localRotation = _wheelBase[i] * Quaternion.Euler(_wheelAng[i], 0f, 0f);
+                var turn = _wheelBase[i] * Quaternion.Euler(_wheelAng[i], 0f, 0f);
+                _wheels[i].localRotation = front && (Sim == null || Shown) && IdleSteer != 0f ? Quaternion.Euler(0f, IdleSteer, 0f) * turn : turn;
             }
 
             // govde: ivmeyle arka cokme / burun kalkmasi (yay-amortisor)
-            float targetPitch = -Mathf.Clamp(accel, -12f, 14f) * 0.22f;   // derece
-            if (shifting) targetPitch *= 0.3f;
-            float k = 70f, c = 11f;
-            _pitchVel += (k * (targetPitch - _pitch) - c * _pitchVel) * dt;
-            _pitch += _pitchVel * dt;
+            // Yumusak yay + az sonum: kalkista arka coker, viteste govde one salinir, durunca bir kez geri yaylanir.
+            float targetPitch = accel > 0f ? -Mathf.Min(accel, 13f) * 0.19f : Mathf.Min(-accel, 12f) * 0.14f;   // derece
+            if (shifting) targetPitch *= 0.25f;
+            float rpmRate = Mathf.Clamp((rpmN - _lastRpmN) / dt, -6f, 6f);
+            _lastRpmN = rpmN;
+            bool staging = Shown || (Sim != null && Sim.Phase == RacePhase.Staging);
+            float twistTo = Mathf.Clamp(rpmRate * (staging ? 0.34f : 0.10f), -1.2f, 1.2f);          // gaza basinca motor torku govdeyi yana burar
+            float heaveTo = -Mathf.Min(0.022f, Mathf.Abs(accel) * 0.0018f);
+            float bump = Mathf.Clamp01(speed / 55f) * 0.007f * (Mathf.PerlinNoise(Time.time * 9f, 0.7f) - 0.5f) * 2f;   // yol dalgasi
+            float left = Mathf.Min(dt, 0.05f);
+            while (left > 0f)                                    // kucuk adim: dusuk FPS'te yay patlamaz
+            {
+                float h = Mathf.Min(left, 0.0084f); left -= h;
+                _pitchVel += (46f * (targetPitch - _pitch) - 6.4f * _pitchVel) * h; _pitch += _pitchVel * h;
+                _heaveVel += (95f * (heaveTo - _heave) - 9f * _heaveVel) * h; _heave += _heaveVel * h;
+                _twistVel += (120f * (twistTo - _twist) - 10f * _twistVel) * h; _twist += _twistVel * h;
+            }
+            _pitch = Mathf.Clamp(_pitch, -2.9f, 1.9f);
             float vib = Sim != null && Sim.Phase != RacePhase.Finished ? (0.04f + 0.08f * rpmN) : 0.02f;
-            _roll = Mathf.Sin(Time.time * 37f) * vib * 0.5f + Mathf.Sin(Time.time * 23f) * vib * 0.3f;
-            if (_pivot != null) _pivot.localRotation = Quaternion.Euler(_pitch, 0f, _roll);
+            _roll = Mathf.Sin(Time.time * 37f) * vib * 0.5f + Mathf.Sin(Time.time * 23f) * vib * 0.3f + _twist;
+            if (_pivot != null)
+            {
+                _pivot.localRotation = Quaternion.Euler(_pitch, 0f, _roll);
+                float tilt = Mathf.Abs(Mathf.Sin(_pitch * Mathf.Deg2Rad));
+                float y = _rideY + Mathf.Clamp(_heave + bump, -0.03f, 0.02f) + 0.95f * tilt;   // donme merkezi: yuk binen dingil
+                float low = _bodyMin + (y - 0.36f) - _bodyEnd * tilt;
+                if (low < 0.012f) y += 0.012f - low;
+                _pivot.localPosition = new Vector3(0f, y + IdleDroop, 0f);
+            }
 
             // pilot kafasi: ivme gecikmesi, titresim ve hizla artan ruzgar salinimi
             if (_head != null)
@@ -651,12 +806,27 @@ namespace LR.Game
                 }
             }
 
+            // guclu kalkista ilk metrelerde lastik kavrarken kisa duman ve ciglik (yalniz gorsel; sureyi degistirmez)
+            if (Sim != null && Sim.Phase == RacePhase.Racing && speed > 0.2f && speed < 11f && !Sim.Braking)
+                spin = Mathf.Max(spin, 0.6f * Mathf.Clamp01((accel - 5f) / 7f) * (1f - speed / 11f));
             // lastik dumani: patinaj
             if (_smoke != null)
             {
-                var em = _smoke.emission;
-                float rate = spin > 0.12f && speed < 35f ? 90f * spin : 0f;
-                em.rateOverTime = rate;
+                float rate = spin > 0.12f && speed < 35f ? 70f * spin : 0f;
+                _smokeAcc = rate > 0f ? Mathf.Min(_smokeAcc + rate * dt, 6f) : 0f;
+                while (_smokeAcc >= 1f)                          // duman kayan tekerin dibinden cikar, geriye ve yana acilir
+                {
+                    _smokeAcc -= 1f;
+                    _smokeSide ^= 1;
+                    int wi = (Drive == DriveType.FWD ? 0 : 2) + _smokeSide;
+                    if (_wheels[wi] == null) break;
+                    Vector3 wp = _wheels[wi].position; wp.y = transform.position.y + 0.12f;
+                    float sx = _smokeSide == 0 ? -1f : 1f;
+                    var ep = new ParticleSystem.EmitParams();
+                    ep.position = wp - transform.forward * 0.28f;
+                    ep.velocity = transform.forward * (speed * 0.35f - UnityEngine.Random.Range(1.2f, 3f)) + transform.right * sx * UnityEngine.Random.Range(-0.2f, 0.9f) + Vector3.up * UnityEngine.Random.Range(0.25f, 0.9f);
+                    _smoke.Emit(ep, 1);
+                }
             }
             // lastik cigligi: patinaj miktari ses katmanina (kayit varsa)
             if (_voice != null) _voice.TireSlip = spin > 0.12f && speed < 35f ? Mathf.Clamp01(spin) : 0f;

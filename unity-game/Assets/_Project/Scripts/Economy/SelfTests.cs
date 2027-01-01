@@ -108,6 +108,13 @@ namespace LR.Economy
             check(UpgradeMath.LevelCost(CarClass.B, 2) == 6000, "B sinifi Lv2 maliyeti 6000 olmali");
             // Kariyer araclari katalogda
             foreach (var r in Career.Rivals) check(VehicleCatalog.Get(r.CarId) != null, "Kariyer araci yok: " + r.CarId);
+            for (int b = 0; b < Career.Count; b++)
+                for (int st = 0; st < Career.Steps; st++)
+                {
+                    var cr = Career.Race(b, st);
+                    check(VehicleCatalog.Get(cr.CarId) != null && cr.Cash > 0 && cr.Progress >= 0f && cr.Progress <= 1f, "Kariyer yarisi bozuk " + b + "/" + st);
+                    check(st == Career.Steps - 1 || cr.PR <= Career.Race(b, Career.Steps - 1).PR + 12, "Ekip patrondan guclu " + b + "/" + st);
+                }
             passed = okCount;
             return fails;
         }

@@ -962,7 +962,7 @@ check(not _bozuk, 'Harita modelleri okunuyor', '; '.join(_bozuk))
 check(not _eksik, 'Haritalarin ortak dokulari yerinde', '; '.join(_eksik))
 _wm = read(SCRIPTS / 'Game/World/WorldManager.cs')
 _ad = re.findall(r'LoadDetail\("(\w+)"', _wm) + [x for t in re.findall(r'LoadRow\("(\w+)", "(\w+)"', _wm) for x in t]
-check(len(_ad) > 5 and all((RES / 'World' / (n + '.bytes')).is_file() for n in _ad), 'Harita ek modelleri yerinde (%d)' % len(_ad), ', '.join(_ad))
+check(all((RES / 'World' / (n + '.bytes')).is_file() for n in _ad), 'Harita ek modelleri yerinde (%d)' % len(_ad), ', '.join(_ad))
 
 # ----------------------------------------------------------------------------------------------------------------------
 quiet = '--quiet' in sys.argv

@@ -21,6 +21,11 @@ namespace LR.Game
         readonly Dictionary<string, int> _lastNamed = new Dictionary<string, int>();
         AudioSource _ui, _sfx, _music, _amb;
         float _ambCur, _ambTarget, _ambFade = 1f;
+        AudioClip _menuClip, _raceClip;
+        static readonly string[] RaceTracks = { "yaris_muzik", "yaris_muzik_2", "yaris_muzik_3" };
+        int _raceIdx = -1;
+        float _duck = 1f;   // sonuc ve kutu melodisi calarken muzik kisa sure geri cekilir
+        float _musGain = 0.55f, _musCur = 1f, _musTarget = 1f, _musFade = 1f;   // yarista muzik motorun altinda kalir
         System.Random _rng = new System.Random(7);
 
         void Awake()
@@ -43,13 +48,24 @@ namespace LR.Game
         {
             _ui.volume = GameSettings.UiVol;
             _sfx.volume = GameSettings.Sfx;
-            _music.volume = GameSettings.Music * 0.55f;
+            _music.volume = GameSettings.Music * _musGain * _musCur * _duck;
             _amb.volume = _ambCur * GameSettings.Sfx;
             AudioListener.volume = GameSettings.Master;
         }
 
         void Update()
         {
+            if (_duck < 1f)
+            {
+                _duck = Mathf.MoveTowards(_duck, 1f, Time.unscaledDeltaTime * 0.45f);
+                _music.volume = GameSettings.Music * _musGain * _musCur * _duck;
+            }
+            if (_musCur != _musTarget)
+            {
+                _musCur = Mathf.MoveTowards(_musCur, _musTarget, Time.unscaledDeltaTime / _musFade);
+                _music.volume = GameSettings.Music * _musGain * _musCur * _duck;
+                if (_musCur <= 0f) _music.Stop();
+            }
             // ambiyans dongusu yumusak giris/cikis
             if (!_amb.isPlaying) return;
             _ambCur = Mathf.MoveTowards(_ambCur, _ambTarget, Time.unscaledDeltaTime / _ambFade);
@@ -59,6 +75,7 @@ namespace LR.Game
 
         public void Play(Sfx s, float vol = 1f, float pitch = 1f)
         {
+            if (s == Sfx.Win || s == Sfx.Lose || s == Sfx.Crate) _duck = 0.35f;
             AudioClip c = null;
             AudioClip[] arr;
             if (_samples.TryGetValue(s, out arr) && arr.Length > 0)
@@ -131,8 +148,41 @@ namespace LR.Game
 
         public void Music(bool on)
         {
-            if (on && !_music.isPlaying) _music.Play();
-            if (!on && _music.isPlaying) _music.Stop();
+            if (!on) { if (_music.isPlaying) _music.Stop(); return; }
+            StartMusic(_menuClip, 0.55f, 0f);
+        }
+
+        /// <summary>Yaris muzigi: gosterim sahnesinde yumusak girer, bitiste sonerek kapanir. Dosya yoksa sessiz kalir.</summary>
+        public void RaceMusic(bool on)
+        {
+            if (on)
+            {
+                NextRaceTrack();
+                if (_raceClip != null) StartMusic(_raceClip, 0.33f, 1.2f);
+                return;
+            }
+            if (_music.clip != _raceClip || !_music.isPlaying) return;
+            _musTarget = 0f; _musFade = 0.9f;
+        }
+
+        /// <summary>Her yarista siradaki parca. Dosyasi yoksa eldeki parca calar.</summary>
+        void NextRaceTrack()
+        {
+            if (_raceIdx < 0) _raceIdx = UnityEngine.Random.Range(0, RaceTracks.Length);
+            else _raceIdx = (_raceIdx + 1) % RaceTracks.Length;
+            var next = SampleLib.Load(SampleLib.Root + "Muzik/" + RaceTracks[_raceIdx]);
+            if (next == null) return;
+            _raceClip = next;
+        }
+
+        void StartMusic(AudioClip clip, float gain, float fadeIn)
+        {
+            if (_music.clip != clip) { _music.Stop(); _music.clip = clip; }
+            _musGain = gain;
+            _musTarget = 1f;
+            _musFade = Mathf.Max(0.05f, fadeIn);
+            if (!_music.isPlaying) { _musCur = fadeIn > 0f ? 0f : 1f; _music.Play(); }
+            _music.volume = GameSettings.Music * _musGain * _musCur * _duck;
         }
 
         void OnApplicationPause(bool paused)
@@ -183,7 +233,9 @@ namespace LR.Game
             LoadSamples();
             // menu muzigi: kayitli dosya varsa onu kullan, yoksa sentez dongusu
             var mus = SampleLib.Load(SampleLib.Root + "Muzik/menu_muzik");
-            _music.clip = mus != null ? mus : BuildMusic();
+            _menuClip = mus != null ? mus : BuildMusic();
+            _raceClip = SampleLib.Load(SampleLib.Root + "Muzik/" + RaceTracks[0]);
+            _music.clip = _menuClip;
         }
 
         /// <summary>Her Sfx icin Resources/Audio/Sfx/&lt;kucuk harf isim&gt;.wav (+ _2, _3 ... varyantlari).</summary>

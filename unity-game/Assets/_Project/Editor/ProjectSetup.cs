@@ -19,9 +19,9 @@ namespace LR.EditorTools
         public const string IconFgPath = "Assets/_Project/Art/Icon/app_icon_fg.png";
         public const string IconBgPath = "Assets/_Project/Art/Icon/app_icon_bg.png";
         public const string BundleId = "com.lenstedreal.istanbulstreetracing";   // Ingilizce paket adi (Play Store)
-        public const string Version = "2.0.0";
-        public const int VersionCode = 200;
-        static readonly string[] Shaders = { "LR/Lit", "LR/LitFade", "LR/Unlit", "LR/WetRoad", "LR/BlobShadow", "LR/Additive", "LR/Badge", "Hidden/LR/PostFX" };
+        public const string Version = "3.0.0";
+        public const int VersionCode = 300;
+        static readonly string[] Shaders = { "LR/Lit", "LR/LitFade", "LR/Unlit", "LR/WetRoad", "LR/BlobShadow", "LR/Additive", "LR/Badge", "LR/Crowd", "LR/Smoke", "LR/Garage", "Hidden/LR/PostFX" };
 
         static ProjectSetup()
         {
@@ -281,7 +281,7 @@ namespace LR.EditorTools
             imp.wrapMode = TextureWrapMode.Clamp;
             imp.filterMode = FilterMode.Bilinear;
             imp.maxTextureSize = (assetPath.Contains("title_card") || assetPath.Contains("loading_bg")) ? 4096 : 2048;   // baslik karti tam cozunurlukte (2560)
-            imp.textureCompression = TextureImporterCompression.CompressedHQ;
+            imp.textureCompression = assetPath.EndsWith("unity_made.png") ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;   // ince ® isareti bozulmasin
         }
     }
 }

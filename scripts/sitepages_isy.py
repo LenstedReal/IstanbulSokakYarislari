@@ -289,9 +289,9 @@ def store_art():
 
 
 INDEX_BODY = ('<img class="icon" src="store/play-icon-512.png" alt="%s" width="160" height="160"><h1>%s</h1>'
-              '<p>İstanbul\'un gece sokaklarında drag yarışı: 15 özgün araç, Boğaz, Taksim, Beyoğlu ve Kadıköy, 15 rakipli kariyer, '
+              '<p>İstanbul\'un gece sokaklarında drag yarışı: 21 özgün araç, Boğaz, Taksim, Beyoğlu ve Kadıköy, 15 rakipli kariyer, '
               'ruhsatına kadar giden 1v1 bahisler ve 4 oyunculu yarışlar. Tamamen çevrimdışı; reklam ve satın alma yok. · '
-              'Drag racing through Istanbul\'s night streets: 15 original cars, the Bosphorus, Taksim, Beyoğlu and Kadıköy, '
+              'Drag racing through Istanbul\'s night streets: 21 original cars, the Bosphorus, Taksim, Beyoğlu and Kadıköy, '
               'a career against 15 rivals, 1v1 bets up to pink slips and 4-player races. Fully offline; no ads, no purchases.</p>'
               % (NAME, NAME))
 

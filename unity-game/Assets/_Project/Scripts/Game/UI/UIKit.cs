@@ -40,7 +40,7 @@ namespace LR.Game
         public static Color A(Color c, float a) { c.a = a; return c; }
         public static Color ClassColor(LR.Economy.CarClass c)
         {
-            switch (c) { case LR.Economy.CarClass.S: return Red2; case LR.Economy.CarClass.A: return Gold; default: return Cyan; }
+            switch (c) { case LR.Economy.CarClass.S: return UIX.Neon; case LR.Economy.CarClass.A: return Gold; default: return Cyan; }
         }
     }
 
@@ -388,7 +388,7 @@ namespace LR.Game
             var s = Box(p, name, a, x, y, w, h, Color.white, 0f, 18f);
             s.SetGradient(Pal.Panel2, Pal.Panel);
             s.Border = 1.5f; s.BorderColor = new Color(1, 1, 1, 0.09f);
-            if (redStripe) { s.LeftStripe = true; s.StripeColor = Pal.Red2; s.StripeWidth = 5f; }
+            if (redStripe) { s.LeftStripe = true; s.StripeColor = UIX.Neon; s.StripeWidth = 5f; }
             s.raycastTarget = true;   // arkadaki dokunmalari engelle
             return s;
         }
@@ -501,11 +501,11 @@ namespace LR.Game
             switch (style)
             {
                 case Btn.Gold: s.SetGradient(Pal.Gold2, Pal.Gold); s.Border = 2f; s.BorderColor = Pal.Hex("FFF1B8"); break;
-                case Btn.Red: s.SetGradient(Pal.Red2, Pal.Hex("B0101F")); s.Border = 2f; s.BorderColor = Pal.Hex("FF7A87"); break;
+                case Btn.Red: s.SetGradient(Pal.Hex("FF8A3A"), Pal.Hex("D94E08")); s.Border = 2f; s.BorderColor = Pal.Hex("FFB88A"); break;
                 case Btn.Cyan: s.SetGradient(Pal.Hex("38D8FF"), Pal.Hex("0A6FB0")); s.Border = 2f; s.BorderColor = Pal.Hex("9EEAFF"); break;
                 case Btn.Green: s.SetGradient(Pal.Hex("3DF27F"), Pal.Hex("12A04A")); s.Border = 2f; s.BorderColor = Pal.Hex("B6FFD0"); break;
                 case Btn.Tab: s.SetGradient(Pal.Hex("1A1F2B", 0.92f), Pal.Hex("10131B", 0.92f)); s.Border = 1.5f; s.BorderColor = new Color(1, 1, 1, 0.12f); break;
-                case Btn.TabOn: s.SetGradient(Pal.Red2, Pal.Hex("B0101F")); s.Border = 2f; s.BorderColor = Pal.Hex("FF8A95"); break;
+                case Btn.TabOn: s.SetGradient(Pal.Hex("FF8A3A"), Pal.Hex("D94E08")); s.Border = 2f; s.BorderColor = Pal.Hex("FFB88A"); break;
                 case Btn.Ghost: s.SetFill(new Color(1, 1, 1, 0.06f)); s.Border = 1.5f; s.BorderColor = new Color(1, 1, 1, 0.35f); break;
                 default: s.SetFill(Pal.Navy); s.Border = 2f; s.BorderColor = new Color(1, 1, 1, 0.35f); break;
             }
@@ -519,6 +519,8 @@ namespace LR.Game
             if (s != null) StyleShape(s, style);
             var t = b.transform.Find("Label");
             if (t != null) { var tx = t.GetComponent<Text>(); if (tx != null) tx.color = Color.white; }   // kit kaplamasinda tum yazilar beyaz
+            var ic = b.transform.Find("Ico");
+            if (ic != null) { var im = ic.GetComponent<Image>(); if (im != null) im.color = style == Btn.TabOn ? new Color(0.13f, 0.11f, 0.11f) : Color.white; }   // turuncu zeminde koyu siluet
             var sk = b.transform.Find("Skin");
             if (sk != null && sk.gameObject.activeSelf) b.targetGraphic = sk.GetComponent<Image>(); else if (s != null) b.targetGraphic = s;
         }

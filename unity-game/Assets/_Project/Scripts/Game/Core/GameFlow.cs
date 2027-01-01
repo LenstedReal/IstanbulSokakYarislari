@@ -9,6 +9,10 @@ namespace LR.Game
     {
         public RaceMode Mode;
         public int CareerIndex = -1;
+        public int CareerStep = -1;
+        public RaceRule Rule;
+        public Tyre Tyre;
+        public int WeatherPick = -1;     // test surusunde oyuncunun sectigi hava
         public string TestCarId;
         public bool Tutorial;
         public MapRequest(RaceMode m) { Mode = m; }
@@ -39,10 +43,14 @@ namespace LR.Game
             var p0 = SaveSystem.P;
             yield return Stage.I.ShowGarageCar(p0.SelectedCarId, p0.Find(p0.SelectedCarId));
             loading.SetProgress(1f);
+            // cubuk dolsun ve farlar parlasin (en cok 1,6 sn), sonra garaj turuncu panjurla acilir
+            if (needTrack) for (float w = 0f; w < 1.6f && !loading.Done; w += Time.unscaledDeltaTime) yield return null;
+            if (needTrack) yield return UIRoot.I.Shutter(true);
             Stage.I.EnterGarage();
             AudioSynth.I.Music(true);
             bool newSeason = Prog.RollSeason();
             UIRoot.I.Go(screen, arg, false);
+            if (needTrack) yield return UIRoot.I.Shutter(false);
             if (newSeason) UIRoot.I.ToastAchievement(Loc.T("pass.new_season", SaveSystem.P.SeasonNo));
         }
 
@@ -50,8 +58,9 @@ namespace LR.Game
         public static void Launch(MapRequest req, string trackId, float distance)
         {
             var p = SaveSystem.P;
-            var s = new RaceSession { Mode = req.Mode, TrackId = trackId, Distance = distance, CareerIndex = req.CareerIndex, Tutorial = req.Tutorial, Weather = req.Tutorial ? WeatherKind.Clear : Weather.For(req.Mode, Tracks.Get(trackId)) };
-            var me = RaceController.PlayerEntry(req.TestCarId);
+            var s = new RaceSession { Mode = req.Mode, TrackId = trackId, Distance = distance, CareerIndex = req.CareerIndex, CareerStep = req.CareerStep, Rule = req.Rule, Tyre = req.Tyre, Tutorial = req.Tutorial,
+                Weather = req.Tutorial ? WeatherKind.Clear : (req.WeatherPick >= 0 ? (WeatherKind)req.WeatherPick : Weather.ForRule(req.Rule, Weather.For(req.Mode, Tracks.Get(trackId)))) };
+            var me = RaceController.PlayerEntry(req.TestCarId, req.Mode == RaceMode.Series);
             s.Entries.Add(me);
             var car = VehicleCatalog.Get(me.CarId);
             int seed = (int)(SaveSystem.Now % 100000);
@@ -59,7 +68,7 @@ namespace LR.Game
             {
                 case RaceMode.Career:
                     {
-                        var rv = Career.Rivals[Mathf.Clamp(req.CareerIndex, 0, Career.Count - 1)];
+                        var rv = Career.Race(req.CareerIndex, req.CareerStep);
                         var e = RaceController.AiEntry(rv.Name, rv.CarId, rv.Progress, rv.Skill, "");
                         s.Entries.Add(e);
                         break;
@@ -84,6 +93,9 @@ namespace LR.Game
                     p.Cash -= s.Bet;
                     Prog.Notify();
                     break;
+                case RaceMode.Series:
+                    s.Entries.Add(RaceController.MatchRival(me.PR + 6, car.Class, (int)(p.SeriesWeek % 100000) * 101 + p.SeriesStep * 7, 0.18f + 0.025f * p.SeriesStep));
+                    break;
                 case RaceMode.Test:
                     if (req.Tutorial) { s.Entries.Add(RaceController.AiEntry(Career.Rivals[0].Name, Career.Rivals[0].CarId, 0f, 0.05f, "#0F3D91")); break; }
                     s.Entries.Add(RaceController.MatchRival(me.PR, car.Class, seed, 0.55f));
@@ -94,6 +106,55 @@ namespace LR.Game
             }
             Stage.I.HideGarageCar(true);
             RaceController.I.Begin(s);
+        }
+
+        /// <summary>Kariyer: verilen ya da siradaki yarisi dogrudan baslatir (pist ve kural yarisa bagli).</summary>
+        public static void LaunchCareer(int boss = -1, int step = -1)
+        {
+            var p = SaveSystem.P;
+            if (boss < 0) { boss = p.CareerIndex; step = p.CareerStep; }
+            if (boss >= Career.Count) { ReturnToGarage("career"); return; }
+            var r = Career.Race(boss, step);
+            Launch(new MapRequest(RaceMode.Career) { CareerIndex = boss, CareerStep = step, Rule = r.Rule }, CareerTrack(boss, step), r.Rule == RaceRule.Long ? 800f : 400f);
+        }
+
+        public static string CareerTrack(int boss, int step) { return Tracks.All[(boss + step + 1) % Tracks.All.Length].Id; }
+
+        static long Week { get { return SaveSystem.Today / 7; } }
+
+        /// <summary>Haftanin odunc arac serisi; yeni haftada basa doner.</summary>
+        public static void RollSeries()
+        {
+            var p = SaveSystem.P;
+            if (p.SeriesWeek == Week) return;
+            p.SeriesWeek = Week; p.SeriesStep = 0;
+            SaveSystem.MarkDirty();
+        }
+        public static string SeriesCar() { return Career.SeriesCar(Week); }
+
+        public static void LaunchSeries()
+        {
+            RollSeries();
+            var p = SaveSystem.P;
+            if (p.SeriesStep >= Career.SeriesRaces) { ReturnToGarage("modes"); return; }
+            Launch(new MapRequest(RaceMode.Series) { TestCarId = SeriesCar() }, Tracks.All[p.SeriesStep % Tracks.All.Length].Id, p.SeriesStep % 4 == 3 ? 800f : 400f);
+        }
+
+        /// <summary>Uc gunluk turnuva; sure bitince galibiyetler sifirlanir.</summary>
+        public static void RollCup()
+        {
+            var p = SaveSystem.P;
+            long id = Career.CupId(SaveSystem.Today);
+            if (p.CupNo == id) return;
+            p.CupNo = id; p.CupWins = 0; p.CupClaimed = 0;
+            SaveSystem.MarkDirty();
+        }
+
+        public static void LaunchCup()
+        {
+            RollCup();
+            var rule = Career.CupRule(SaveSystem.Today);
+            Launch(new MapRequest(RaceMode.Cup) { Rule = rule }, Tracks.All[SaveSystem.P.CupWins % Tracks.All.Length].Id, rule == RaceRule.Long ? 800f : 400f);
         }
 
         /// <summary>Egitim yarisi: oyuncunun kendi araci, acik hava, kolay rakip. Odul ve kayip yok.</summary>

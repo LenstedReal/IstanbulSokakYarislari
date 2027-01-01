@@ -7,7 +7,10 @@ using UnityEngine;
 
 namespace LR.Game
 {
-    public enum RaceMode { Career, Bet, FourP, PinkSlip, Quick, Daily, Test }
+    public enum RaceMode { Career, Bet, FourP, PinkSlip, Quick, Daily, Test, Series, Cup }
+
+    /// <summary>Lastik secimi: sokak her havada orta, yagmur ve kis lastigi kendi havasinda daha iyi tutar.</summary>
+    public enum Tyre : byte { Street, Rain, Winter }
 
     public sealed class RaceEntry
     {
@@ -37,6 +40,9 @@ namespace LR.Game
         public WeatherKind Weather;
         public bool Tutorial;           // egitim: kolay rakip, adim adim yonlendirme, vites aninda yavaslama
         public int CareerIndex = -1;
+        public int CareerStep = -1;     // 0..3 (3 = patron)
+        public RaceRule Rule;
+        public Tyre Tyre;               // oyuncunun lastigi
         public string PlayerCarId;      // test/gunluk denemede odunc arac
         public readonly List<RaceEntry> Entries = new List<RaceEntry>();
         public RaceEntry PlayerEntry { get { foreach (var e in Entries) if (e.Player) return e; return null; } }

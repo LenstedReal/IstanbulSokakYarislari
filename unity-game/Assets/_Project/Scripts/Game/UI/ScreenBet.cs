@@ -24,7 +24,16 @@ namespace LR.Game
         Text _turn, _total, _sub, _countdown, _rail0, _rail1, _railSel, _rail3, _rail4, _win;
         RectTransform _rail, _leftCard, _rightCard;
         Button _flee, _raise, _race;
-        GameObject _pinkInfo;
+        GameObject _pinkInfo, _callBar;
+        Text _callAmt;
+        readonly List<Shape> _ticks = new List<Shape>();   // SURE seridi: 13 parca, sira ilerledikce soner
+        float _shown;                                      // ekranda sayan bahis tutari
+        bool _arriving;                                    // araclar henuz yanasiyor
+        bool _choosing, _swapping;                         // bahisten once rakip secimi / yeni arac yukleniyor
+        RivalStrip _strip;
+        Button _challenge, _leave;
+        Text _totalCap, _note;
+        GameObject _divider;
 
         protected override void Build()
         {
@@ -38,36 +47,50 @@ namespace LR.Game
             _leftCard = UI.Rect(Root, "Left"); UI.Place(_leftCard, Anc.TL, 28, 26, 600, 230);
             _rightCard = UI.Rect(Root, "Right"); UI.Place(_rightCard, Anc.TR, 28, 26, 600, 230);
 
-            _countdown = UI.Label(Root, "Count", Anc.TC, 0, 264, 620, 46,   // alt yazinin altinda: SIRA yazisiyla cakismaz
-                UI.FBlack, 30, Pal.Orange, TextAnchor.MiddleCenter);
-            _turn = UI.Label(Root, "Turn", Anc.TC, 0, 58, 640, 50, UI.FBlack, 36, Pal.Gold, TextAnchor.MiddleCenter);
-            UI.L(Root, "bet.total", Anc.TC, 0, 108, 500, 30, UI.FBold, 19, Pal.Hex("E8EBF0"), TextAnchor.MiddleCenter, true);
-            _total = UI.Label(Root, "Total", Anc.TC, 0, 136, 640, 76, UI.FBlack, 64, Pal.Gold, TextAnchor.MiddleCenter);
-            var dv = UI.Rect(Root, "Divider"); UI.Place(dv, Anc.TC, 0, 214, 420, 5);
-            for (int i = 0; i < 13; i++) UI.Box(dv, "d", Anc.ML, i * 32.5f, 0, 26, 5, Pal.Gold);
-            _sub = UI.Label(Root, "Sub", Anc.TC, 0, 226, 620, 34,   // yan kartlarla (28..628) cakismaz
-                UI.FBold, 18, Pal.Grey, TextAnchor.MiddleCenter);
+            // orta plaka: arkadaki tavan lambasi parlakken de yazilar okunur
+            var mid = UI.Box(Root, "Mid", Anc.TC, 0, 40, 600, 230, Color.white, 20f);
+            mid.SetGradient(Pal.A(UIX.Coal, 0.9f), Pal.A(UIX.Coal, 0.72f));
 
-            // bahis seridi
-            _rail = UI.Rect(Root, "Rail"); UI.Place(_rail, Anc.TC, 0, 770, 1500, 86);
-            var rb = UI.Box(_rail, "Bg", Anc.C, 0, 0, 1500, 86, Color.white);
-            rb.SetGradient(new Color(0, 0, 0, 0.55f), new Color(0, 0, 0, 0.55f));
+            _countdown = UI.Label(Root, "Count", Anc.TC, 0, 276, 620, 46,   // alt yazinin altinda: SIRA yazisiyla cakismaz
+                UI.FBlack, 30, UIX.Neon, TextAnchor.MiddleCenter);
+            _turn = UI.Label(Root, "Turn", Anc.TC, 0, 54, 640, 50, UI.FBlack, 36, UIX.Neon, TextAnchor.MiddleCenter);
+            _totalCap = UI.L(Root, "bet.total", Anc.TC, 0, 108, 500, 30, UI.FBold, 19, UIX.Dim, TextAnchor.MiddleCenter, true);
+            _total = UI.Label(Root, "Total", Anc.TC, 0, 136, 600, 76, UI.FBlack, 64, UIX.Snow, TextAnchor.MiddleCenter);
+            var dv = UI.Rect(Root, "Divider"); UI.Place(dv, Anc.TC, 0, 214, 420, 5); _divider = dv.gameObject;
+            for (int i = 0; i < 13; i++) _ticks.Add(UI.Box(dv, "d", Anc.ML, i * 32.5f, 0, 22, 5, UIX.Neon, 6f));
+            _sub = UI.Label(Root, "Sub", Anc.TC, 0, 226, 620, 34,   // yan kartlarla (28..628) cakismaz
+                UI.FBold, 18, UIX.Dim, TextAnchor.MiddleCenter);
+
+            // bahis seridi (alt kenara bagli: 4:3 ekranda da dugmelerin hemen ustunde)
+            _rail = UI.Rect(Root, "Rail"); UI.Place(_rail, Anc.BC, 0, 224, 1500, 86);
+            var rb = UI.Box(_rail, "Bg", Anc.C, 0, 0, 1460, 76, Pal.A(UIX.Coal, 0.78f), 20f);
+            UI.Box(rb.transform, "Line", Anc.BC, -10f, 0, 1460, 3, Pal.A(UIX.Neon, 0.7f));
             _rail0 = RailText(-520, 0.45f); _rail1 = RailText(-300, 0.75f); _rail3 = RailText(300, 0.75f); _rail4 = RailText(520, 0.45f);
-            var sel = UI.Box(_rail, "Sel", Anc.C, 0, 0, 360, 80, new Color(0, 0, 0, 0.55f));
-            sel.Border = 3f; sel.BorderColor = UIX.Gold;
-            sel.SetGradient(Pal.A(UIX.Carbon, 0.7f), Pal.A(UIX.Carbon, 0.85f));
-            _railSel = UI.Label(sel.transform, "T", Anc.C, 0, 0, 232, 76, UI.FBlack, 42, Pal.Gold, TextAnchor.MiddleCenter);
-            var l = UI.Button(sel.transform, "", Anc.ML, 4, 0, 56, 76, UI.Btn.Ghost, () => Step(-1), 0, 0f);
-            var lt = UI.Label(l.transform, "A", Anc.C, 0, -2, 56, 76, UI.FBlack, 48, Pal.Gold, TextAnchor.MiddleCenter); lt.text = "‹";
-            var r = UI.Button(sel.transform, "", Anc.MR, 4, 0, 56, 76, UI.Btn.Ghost, () => Step(1), 0, 0f);
-            var rt = UI.Label(r.transform, "A", Anc.C, 0, -2, 56, 76, UI.FBlack, 48, Pal.Gold, TextAnchor.MiddleCenter); rt.text = "›";
-            _win = UI.Label(Root, "Win", Anc.TC, 0, 862, 1000, 34, UI.FBold, 19, Pal.Hex("DFE4EC"), TextAnchor.MiddleCenter);
-            _pinkInfo = UI.L(Root, "bet.pink_info", Anc.TC, 0, 780, 1300, 80, UI.FBlack, 30, Pal.Red2, TextAnchor.MiddleCenter, true).gameObject;
+            var sel = UI.Box(_rail, "Sel", Anc.C, 0, 0, 380, 86, UIX.Coal, 22f);
+            sel.Border = 4f; sel.BorderColor = UIX.Neon;
+            sel.SetGradient(Pal.Hex("1D2029", 0.98f), Pal.A(UIX.Coal, 0.98f));
+            _railSel = UI.Label(sel.transform, "T", Anc.C, 0, 0, 232, 76, UI.FBlack, 42, UIX.Snow, TextAnchor.MiddleCenter);
+            var l = UI.Button(sel.transform, "", Anc.ML, 14, 0, 56, 70, UI.Btn.Ghost, () => Step(-1), 0, 0f);
+            var lt = UI.Label(l.transform, "A", Anc.C, 0, -2, 56, 76, UI.FBlack, 48, UIX.Neon, TextAnchor.MiddleCenter); lt.text = "‹";
+            var r = UI.Button(sel.transform, "", Anc.MR, 14, 0, 56, 70, UI.Btn.Ghost, () => Step(1), 0, 0f);
+            var rt = UI.Label(r.transform, "A", Anc.C, 0, -2, 56, 76, UI.FBlack, 48, UIX.Neon, TextAnchor.MiddleCenter); rt.text = "›";
+            _win = UI.Label(Root, "Win", Anc.BC, 0, 178, 1000, 34, UI.FBold, 20, UIX.Snow, TextAnchor.MiddleCenter);
+            _pinkInfo = UI.L(Root, "bet.pink_info", Anc.BC, 0, 220, 1300, 80, UI.FBlack, 30, Pal.Red2, TextAnchor.MiddleCenter, true).gameObject;
 
             // butonlar
             _flee = UI.Button(Root, "bet.flee", Anc.BL, 40, 44, 330, 84, UI.Btn.Dark, Flee, 30);
             _raise = UI.Button(Root, "bet.raise", Anc.BC, 0, 44, 380, 84, UI.Btn.Gold, Raise, 34);
             _race = UI.Button(Root, "bet.race", Anc.BR, 40, 44, 420, 84, UI.Btn.Gold, Race, 44);
+            // rakip yukseltince: YARIS dugmesinin ustunde GOR VE YARIS + tutar
+            var cb = UI.Box(Root, "Call", Anc.BR, 40, 134, 420, 44, Pal.A(UIX.Coal, 0.92f), 14f);
+            UI.L(cb.transform, "bet.call", Anc.ML, 22, 0, 240, 40, UI.FXB, 19, UIX.Neon, TextAnchor.MiddleLeft, true);
+            _callAmt = UI.Label(cb.transform, "A", Anc.MR, 22, 0, 160, 40, UI.FBlack, 24, UIX.Snow, TextAnchor.MiddleRight);
+            _callBar = cb.gameObject;
+            _note = UI.L(Root, "bet.note", Anc.BC, 0, 8, 1300, 28, UI.FBold, 16, UIX.Dim, TextAnchor.MiddleCenter);
+            // rakip secimi: orta plakada MEYDAN OKU, altta rakip seridi
+            _challenge = UI.Button(Root, "bet.challenge", Anc.TC, 0, 192, 460, 96, UI.Btn.Gold, Challenge, 38);
+            _leave = UI.Button(Root, "bet.leave", Anc.BL, 40, 194, 260, 64, UI.Btn.Dark, Leave, 24);
+            _strip = RivalStrip.Create(Root, PickRival);
         }
 
         Text RailText(float x, float alpha)
@@ -80,29 +103,31 @@ namespace LR.Game
         {
             UI.Clear(card);
             var car = VehicleCatalog.Get(e.CarId);
-            var ban = UI.Box(card, "Ban", Anc.TL, 0, 0, 600, 56, Pal.Hex("F4F5F7"), right ? -14f : 14f);
-            var nm = UI.Label(ban.transform, "N", right ? Anc.MR : Anc.ML, 112, 0, 380, 50, UI.FBlack, 28, Pal.Ink, right ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
+            Color tone = right ? UIX.Dim : UIX.Neon;
+            var ban = UI.Box(card, "Ban", Anc.TL, 0, 0, 600, 56, Pal.A(UIX.Coal, 0.92f), right ? -14f : 14f);
+            UI.Box(ban.transform, "Line", Anc.BC, right ? 7f : -7f, 0, 600, 4, tone);
+            var nm = UI.Label(ban.transform, "N", right ? Anc.MR : Anc.ML, 112, 0, 380, 50, UI.FBlack, 30, UIX.Snow, right ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
             nm.text = e.Name;
-            var lv = UI.Label(ban.transform, "Lv", right ? Anc.ML : Anc.MR, 24, 0, 90, 50, UI.FBold, 17, Pal.Grey2, right ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight);
+            var lv = UI.Label(ban.transform, "Lv", right ? Anc.ML : Anc.MR, 24, 0, 90, 50, UI.FBold, 17, UIX.Dim, right ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight);
             lv.text = Loc.T("lv.short", level);
-            var inf = UI.Box(card, "Inf", Anc.TL, 0, 58, 600, 120, Color.white);
-            inf.SetGradient(Pal.A(Pal.Hex("17171E"), 0.88f), Pal.A(UIX.Carbon, 0.9f));
-            inf.Border = 1f; inf.BorderColor = Pal.A(right ? Pal.Grey : UIX.Crimson, 0.35f);
-            UI.Box(inf.transform, "Edge", right ? Anc.TR : Anc.TL, 0, 0, 3, 120, right ? Pal.Grey : UIX.Crimson);
+            var inf = UI.Box(card, "Inf", Anc.TL, 0, 60, 600, 118, Color.white);
+            inf.SetGradient(Pal.Hex("1D2029", 0.88f), Pal.A(UIX.Coal, 0.9f));
+            UI.Box(inf.transform, "Edge", right ? Anc.TR : Anc.TL, 0, 0, 4, 118, tone);
             Anc a = right ? Anc.TR : Anc.TL;
             TextAnchor al = right ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
-            var br = UI.Label(inf.transform, "Br", a, 112, 8, 270, 28, UI.FXB, 20, UIX.Gold, al); br.text = "LENSTEDREAL";
+            var br = UI.Label(inf.transform, "Br", a, 112, 8, 270, 28, UI.FXB, 18, UIX.Dim, al); br.text = "LENSTEDREAL";
             var md = UI.Label(inf.transform, "Md", a, 112, 34, 270, 36, UI.FXB, 26, Color.white, al); md.text = car.Name;
             var st = UI.Label(inf.transform, "St", a, 112, 76, 270, 30,   // PR kutusuyla (ic kenar 390..530) cakismaz
                 UI.FBold, 17, Color.white, al);
-            st.text = "<color=#FFB800><b>" + Loc.T("bet.weight") + "</b></color> " + Loc.Money((long)e.Spec.MassKg) + " kg   <color=#FFB800><b>" + Loc.T("bet.torque") + "</b></color> " + Mathf.RoundToInt(CarTuning.Profile(e.CarId).PeakTorqueNm * e.Spec.TorqueScale) + " Nm";
+            float bhp, bnm; CarTuning.Peak(e.Spec, out bhp, out bnm);
+            st.text = "<color=#FF6A1A><b>" + Loc.T("stat.hp") + "</b></color> " + Mathf.RoundToInt(bhp) + " " + Loc.T("unit.hp") + "   <color=#FF6A1A><b>" + Loc.T("bet.torque") + "</b></color> " + Mathf.RoundToInt(bnm) + " Nm";
             var pr = UI.Label(inf.transform, "PR", right ? Anc.TL : Anc.TR, 70, 30, 140, 60, UI.FBlack, 36, Color.white, right ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight);
             pr.text = e.PR.ToString();
             UIX.ClassBadge(inf.transform, right ? Anc.TL : Anc.TR, 18, 36, 44, car.Class);
             // avatar: rakip portresi (Rivals/rakip_XX) varsa o, yoksa kask
             Shape av;
             UIX.Avatar(card, "Av", a, 0, -6, 96, portrait, avA, avB, right, out av);
-            av.Border = 3f; av.BorderColor = right ? Pal.Hex("E9EBEF") : UIX.Crimson;
+            av.Border = 3f; av.BorderColor = tone;
         }
 
         public override void OnShow(object arg)
@@ -111,9 +136,10 @@ namespace LR.Game
             if (_s == null) return;
             var p = SaveSystem.P;
             var me = _s.PlayerEntry; var rv = _s.MainRival;
-            Plate(_leftCard, me, false, Pal.Hex("FF4F60"), Pal.RedDark, p.Level, null);
-            int rvIdx = _s.Mode == RaceMode.Career && _s.CareerIndex >= 0 ? Mathf.Clamp(_s.CareerIndex, 0, Career.Count - 1) : UIX.RivalIndex(rv.Name);
-            Plate(_rightCard, rv, true, Pal.Hex("D8DDE6"), Pal.Hex("5B6270"), Mathf.Max(1, p.Level + NameHash(rv.Name) % 6 - 2), UIX.RivalPortrait(rvIdx));
+            Plate(_leftCard, me, false, Pal.Hex("FF9A52"), Pal.Hex("A63A06"), p.Level, null);
+            RivalPlate(rv);
+            _choosing = false; _swapping = false;
+            _strip.Hide();
             var cls = VehicleCatalog.Get(me.CarId).Class;
             _limit = GameFlow.BetLimit(cls);
             var list = new List<long>();
@@ -141,7 +167,86 @@ namespace LR.Game
             _pinkInfo.SetActive(pink);
             _raise.gameObject.SetActive(!pink);
             if (pink) _stake = 0;
+            _shown = 0f;
             Refresh();
+            SlideIn.Play(_leftCard, -640f, 0f, 0.35f);
+            SlideIn.Play(_rightCard, 640f, 0f, 0.65f);
+            if (_s.Mode == RaceMode.Bet && rv != null) BeginChoosing();
+            else StartCoroutine(Arrive(pink));
+        }
+
+        void RivalPlate(RaceEntry rv)
+        {
+            // kariyerde yalniz bolum patronu (4. yaris) kendi portresiyle gelir
+            int rvIdx = _s.Mode == RaceMode.Career && _s.CareerIndex >= 0 && _s.CareerStep >= 3 ? Mathf.Clamp(_s.CareerIndex, 0, Career.Count - 1) : UIX.RivalIndex(rv.Name);
+            Plate(_rightCard, rv, true, Pal.Hex("D8DDE6"), Pal.Hex("5B6270"), Mathf.Max(1, SaveSystem.P.Level + NameHash(rv.Name) % 6 - 2), UIX.RivalPortrait(rvIdx));
+        }
+
+        // ---------- rakip secimi: sure islemez, ortada jeton yoktur
+        void BeginChoosing()
+        {
+            _choosing = true; _swapping = false;
+            _arriving = true; _busy = true;
+            _strip.Show(_s);
+            Refresh();
+        }
+
+        void PickRival(RaceEntry e)
+        {
+            if (!_choosing || _swapping || _over) return;
+            var s = _s; var old = _s.MainRival;
+            _swapping = true;
+            _strip.Locked = true;
+            _strip.Select(e);
+            RivalPlate(e);
+            SlideIn.Play(_rightCard, 640f, 0f, 0f);
+            AudioSynth.I.Play(Sfx.Whoosh, 0.6f);
+            Refresh();
+            RaceController.I.SwapRival(e, ok =>
+            {
+                if (_s != s || !Visible || !_choosing) return;
+                _swapping = false;
+                _strip.Locked = false;
+                if (!ok)
+                {
+                    _strip.Select(old);
+                    RivalPlate(old);
+                    UIRoot.I.Toast("err.generic");
+                }
+                Refresh();
+            });
+        }
+
+        void Challenge()
+        {
+            if (!_choosing || _swapping || _over) return;
+            _choosing = false;
+            _strip.Hide();
+            StartCoroutine(Arrive(false));
+        }
+
+        /// <summary>Bahisten once cikis: kayip yok, onay sorulmaz.</summary>
+        void Leave()
+        {
+            if (!_choosing || _over) return;
+            _over = true;
+            _strip.Locked = true;
+            RaceController.I.Abort();
+        }
+
+        /// <summary>Iki arac yan yana yanasana kadar dugmeler kapali; durunca bahis seridi gelir ve sure baslar.</summary>
+        IEnumerator Arrive(bool pink)
+        {
+            _arriving = true; _busy = true;
+            Refresh();
+            AudioSynth.I.Play(Sfx.Whoosh, 0.6f);
+            float t = 0f;
+            while (!Stage.I.BetReady && t < 5f) { t += Time.unscaledDeltaTime; yield return null; }
+            _arriving = false; _busy = false;
+            _turnTimer = 15f;
+            Stage.I.BetRev(false);                     // rakip meydan okur
+            Refresh();
+            if (!pink) SlideIn.Play(_rail, 0f, -140f, 0f);
             if (pink) PinkWarning(false);
         }
 
@@ -224,10 +329,10 @@ namespace LR.Game
         void Refresh()
         {
             bool pink = _s.Mode == RaceMode.PinkSlip;
-            UI.SetKey(_turn, _myTurn ? "bet.your_turn" : "bet.rival_turn");
-            _turn.color = _myTurn ? Pal.Gold : Pal.Hex("E8EBF0");
+            UI.SetKey(_turn, _choosing ? "bet.pick_rival" : _arriving ? "bet.face_off" : (_myTurn ? "bet.your_turn" : "bet.rival_turn"));
+            _turn.color = _myTurn ? UIX.Neon : UIX.Dim;
             if (pink) _total.text = Loc.T("bet.pink_total");
-            else _total.text = Loc.Money(_stake);
+            else _total.text = Loc.Money((long)_shown);
             var p = SaveSystem.P;
             _sub.text = pink ? Loc.T("bet.pink_sub", VehicleCatalog.Get(_s.MainRival.CarId).Name) :
                 Loc.T("bet.sub", Mathf.CeilToInt(Mathf.Max(0f, _turnTimer)), Loc.Money(_limit));
@@ -235,62 +340,74 @@ namespace LR.Game
             {
                 int last = _steps.Length - 1 + (PinkAvail ? 1 : 0);
                 _railSel.text = RailLabel(_selIdx);
-                _railSel.color = PinkSel ? Pal.Red2 : Pal.Gold;
+                _railSel.color = PinkSel ? Pal.Red2 : UIX.Snow;
                 _rail0.text = _selIdx - 2 >= 0 ? RailLabel(_selIdx - 2) : "";
                 _rail1.text = _selIdx - 1 >= 0 ? RailLabel(_selIdx - 1) : "";
                 _rail3.text = _selIdx + 1 <= last ? RailLabel(_selIdx + 1) : "";
                 _rail4.text = _selIdx + 2 <= last ? RailLabel(_selIdx + 2) : "";
                 _win.text = Loc.T("bet.win_line", Loc.Money(_stake * 2), Loc.Money(p.Cash));
-                var rt = _raise.GetComponentInChildren<Text>();
+                var rt = _raise.GetComponentInChildren<Text>(true);
                 if (rt != null) UI.SetKey(rt, PinkSel ? "bet.raise_pink" : (_opening ? "bet.place" : "bet.raise"));
                 _raise.interactable = _myTurn && !_busy && (PinkSel || _opening || _steps[_selIdx] > _stake);
             }
             // bahis koymadan yarisa gecilmez: acilista once ARTIR ile bahis konur; YARIS yalnizca rakibin artirmasini gormek (ya da ruhsat) icindir
             _race.interactable = _myTurn && !_busy && !_over && (pink || !_opening);
             _flee.interactable = !_busy && !_over;
+            // secim seridi yalniz sira oyuncudayken gorunur (rakip dusunurken araclar acikta kalir)
+            bool turn = _myTurn && !_busy && !_over;
+            _rail.gameObject.SetActive(!pink && turn);
+            _win.gameObject.SetActive(!pink && !_arriving);
+            _raise.gameObject.SetActive(!pink && turn);
+            _callBar.SetActive(!pink && turn && !_opening);
+            _callAmt.text = Loc.Money(_stake);
+            // rakip secilirken bahis ogeleri gizli
+            _totalCap.gameObject.SetActive(!_choosing);
+            _total.gameObject.SetActive(!_choosing);
+            _divider.SetActive(!_choosing);
+            _sub.gameObject.SetActive(!_choosing);
+            _note.gameObject.SetActive(!_choosing);
+            _flee.gameObject.SetActive(!_choosing);
+            _race.gameObject.SetActive(!_choosing);
+            _challenge.gameObject.SetActive(_choosing);
+            _leave.gameObject.SetActive(_choosing);
+            _challenge.interactable = _choosing && !_swapping;
+            UI.SetLabel(_challenge, _swapping ? "common.loading" : "bet.challenge");
+            Ticks();
+        }
+
+        void Ticks()
+        {
+            int on = _arriving || !_myTurn ? 0 : Mathf.CeilToInt(Mathf.Clamp01(_turnTimer / 15f) * _ticks.Count);
+            for (int i = 0; i < _ticks.Count; i++) _ticks[i].SetFill(i < on ? (_turnTimer <= 5f ? Pal.Red2 : UIX.Neon) : new Color(1f, 1f, 1f, 0.14f));
         }
 
         void Update()
         {
-            if (!Visible || _s == null || _busy || !_myTurn) return;
+            if (!Visible || _s == null) return;
+            if (_s.Mode != RaceMode.PinkSlip && _shown != _stake)
+            {
+                // tutar sayarak yukselir
+                float to = _arriving ? 0f : _stake;
+                _shown = Mathf.MoveTowards(_shown, to, Mathf.Max(20000f, Mathf.Abs(to - _shown) * 9f) * Time.unscaledDeltaTime);
+                _total.text = Loc.Money((long)_shown);
+            }
+            if (_busy || !_myTurn) return;
             float prev = _turnTimer;
             _turnTimer -= Time.unscaledDeltaTime;
             if (Mathf.CeilToInt(prev) != Mathf.CeilToInt(_turnTimer)) Refresh();
             if (_turnTimer <= 0f) TimeUp();
         }
 
-        /// <summary>Sure doldu: secili bahisle yarisa gidilir (nakit yetmezse bahis nakde indirilir). Her karede tekrar calismaz.</summary>
+        /// <summary>Sure doldu: oyuncu onaylamadigi bir bahisle yarisa sokulmaz. Bahis iptal olur, jeton ve arac eksilmez.</summary>
         void TimeUp()
         {
             _turnTimer = 0f;
             if (_busy || _over) return;
+            _over = true;
             UIRoot.I.CloseAllPopups();
-            if (_s.Mode == RaceMode.Bet && SaveSystem.P.Cash < _stake)
-            {
-                long best = 0;
-                for (int i = 0; i < _steps.Length; i++) if (_steps[i] <= SaveSystem.P.Cash) best = _steps[i];
-                _stake = best;
-                if (best <= 0)
-                {   // en dusuk basamaga bile nakit yok: 0 bahisle yarisilmaz, garaja donulur
-                    _over = true;
-                    UIRoot.I.TxError(TxResult.NotEnoughCash);
-                    GameFlow.ReturnToGarage();
-                    return;
-                }
-            }
-            if (_s.Mode == RaceMode.Bet && _opening)
-            {
-                // sure doldu ve henuz bahis konmadi: secili tutar bahis olarak konur, rakip cevap verir
-                _opening = false;
-                if (PinkSel) _selIdx = _steps.Length - 1;
-                _stake = _steps[Mathf.Clamp(_selIdx, 0, _steps.Length - 1)];
-                _myTurn = false;
-                AudioSynth.I.Play(Sfx.Coin);
-                Refresh();
-                StartCoroutine(RivalThinks());
-                return;
-            }
-            StartCoroutine(StartRaceCountdown());
+            UIRoot.I.Toast("bet.time_up");
+            _s.PlayerFled = true;
+            RaceController.I.Abort();
         }
 
         void Flee()
@@ -320,6 +437,7 @@ namespace LR.Game
             _stake = v;
             _myTurn = false;
             AudioSynth.I.Play(Sfx.Coin);
+            Stage.I.BetRev(true);
             Refresh();
             StartCoroutine(RivalThinks());
         }
@@ -339,7 +457,10 @@ namespace LR.Game
             float roll = Random.value;
             if (roll < fleeP)
             {
-                _busy = false;
+                // once geri geri uzaklasir, sonra kazandin penceresi gelir
+                Stage.I.BetRivalLeaves();
+                AudioSynth.I.Play(Sfx.Screech, 0.5f);
+                yield return new WaitForSecondsRealtime(1.5f);
                 RivalFled();
                 yield break;
             }
@@ -351,6 +472,7 @@ namespace LR.Game
                 _opening = false;
                 AudioSynth.I.Play(Sfx.Coin);
                 UIRoot.I.Toast("bet.rival_raised", Loc.Money(_stake));
+                Stage.I.BetRev(false);
                 _myTurn = true; _busy = false; _turnTimer = 15f;
                 _selIdx = Mathf.Min(IndexOf(_stake) + 1, _steps.Length - 1);
                 Refresh();
@@ -358,6 +480,7 @@ namespace LR.Game
             }
             // esitledi: geri sayim ve yaris
             UIRoot.I.Toast("bet.rival_called");
+            Stage.I.BetRev(false);
             yield return StartRaceCountdown();
         }
 
@@ -371,9 +494,9 @@ namespace LR.Game
             GameObject h;
             var p = UIRoot.I.Popup(800, 470, null, out h, false);
             UI.Img(p, "Cup", Anc.TC, 0, 30, 100, 100, UIX.Icon("kupa", "Icons/icon_kupa"));
-            UI.L(p, "res.won", Anc.TC, 0, 134, 760, 76, UI.FBlack, 64, Pal.Gold, TextAnchor.MiddleCenter, true);
+            UI.L(p, "res.won", Anc.TC, 0, 134, 760, 76, UI.FBlack, 64, UIX.Neon, TextAnchor.MiddleCenter, true);
             UI.L(p, "bet.rival_fled", Anc.TC, 0, 214, 760, 40, UI.FBold, 26, Color.white, TextAnchor.MiddleCenter);
-            var amt = UI.Label(p, "A", Anc.TC, 0, 262, 760, 40, UI.FXB, 26, Pal.Green, TextAnchor.MiddleCenter);
+            var amt = UI.Label(p, "A", Anc.TC, 0, 262, 760, 40, UI.FBlack, 30, UIX.Snow, TextAnchor.MiddleCenter);
             amt.text = "+" + Loc.T("cur.cash.n", Loc.Money(half));
             UI.Button(p, "common.ok", Anc.BC, 0, 30, 240, 66, UI.Btn.Gold, () => { UIRoot.I.ClosePopup(h); GameFlow.ReturnToGarage(); }, 30);
         }
@@ -416,6 +539,7 @@ namespace LR.Game
 
         public override void OnBack()
         {
+            if (_choosing) { Leave(); return; }
             if (_over) { GameFlow.ReturnToGarage(); return; }   // rakip kacti, pencere kapatildi
             Flee();
         }

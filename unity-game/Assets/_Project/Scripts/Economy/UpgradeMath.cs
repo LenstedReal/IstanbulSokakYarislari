@@ -14,6 +14,7 @@ namespace LR.Economy
         public const int PartCount = 8;
         public const int MaxLevel = 10;
         public const int ProTiers = 3;           // Pro Ayar A/B/C
+        public const int SubCount = 3, SubStages = 3;   // parca basina 3 alt parca x 3 asama = 9 yukseltme (Lv 1..10)
         public const float ProShare = 0.15f;     // ilerlemenin %15'i Pro ayarlardan
         public const double CostGrowth = 1.20;   // denge: 1.38 -> 1.20 (B araci tam yukseltme 4.3 M -> ~0.8 M)
 
@@ -41,6 +42,31 @@ namespace LR.Economy
         {
             if (currentLevel < 1 || currentLevel >= MaxLevel) throw new ArgumentOutOfRangeException(nameof(currentLevel));
             return (long)Math.Round(BasePartCost(c) * Math.Pow(CostGrowth, currentLevel - 1) / 100.0) * 100;
+        }
+
+        /// <summary>En geride kalan alt parca (esitlikte ilki); hepsi son asamadaysa -1.</summary>
+        public static int LowestSub(int[] subs, int part)
+        {
+            int best = -1, v = SubStages;
+            for (int s = 0; s < SubCount; s++)
+            {
+                int x = subs[part * SubCount + s];
+                if (x < v) { v = x; best = s; }
+            }
+            return best;
+        }
+
+        /// <summary>Alt parca asamalarini parca seviyesiyle esitler (eski kayit, odul araci). Tutarliysa dokunmaz.</summary>
+        public static void FitSubs(int[] levels, int[] subs)
+        {
+            for (int p = 0; p < PartCount; p++)
+            {
+                int sum = 0; bool ok = true;
+                for (int s = 0; s < SubCount; s++) { int v = subs[p * SubCount + s]; sum += v; if (v < 0 || v > SubStages) ok = false; }
+                int need = Clamp(levels[p], 1, MaxLevel) - 1;
+                if (ok && sum == need) continue;
+                for (int s = 0; s < SubCount; s++) subs[p * SubCount + s] = need / SubCount + (s < need % SubCount ? 1 : 0);
+            }
         }
 
         static float PartWeight(int part)

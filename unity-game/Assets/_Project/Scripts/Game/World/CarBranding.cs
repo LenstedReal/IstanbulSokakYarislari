@@ -9,11 +9,11 @@ namespace LR.Game
         static Mesh _quad;
 
         public static Mesh SharedQuad { get { return Quad; } }
-        static readonly Material[] _stickers = new Material[6];
+        static readonly Material[] _stickers = new Material[CarRig.StickerCount + 1];
         /// <summary>Yan cikartma malzemesi (Brand/cikartma_N), paylasilir.</summary>
         public static Material StickerMat(int id)
         {
-            if (id < 1 || id > 5) return null;
+            if (id < 1 || id > CarRig.StickerCount) return null;
             if (_stickers[id] == null) _stickers[id] = Mat("cikartma_" + id, 0f, 0.82f, 1.1f);
             return _stickers[id];
         }

@@ -74,6 +74,14 @@ namespace LR.Game
                     c.Levels[k] = Mathf.Clamp(c.Levels[k], 1, UpgradeMath.MaxLevel);
                     c.Pro[k] = Mathf.Clamp(c.Pro[k], 0, UpgradeMath.ProTiers);
                 }
+                if (c.ProSel == null || c.ProSel.Length != 8) c.ProSel = new int[8];
+                if (c.Subs == null || c.Subs.Length != 24) c.Subs = new int[24];
+                UpgradeMath.FitSubs(c.Levels, c.Subs);
+                bool anySel = false;
+                for (int k = 0; k < 8; k++) if (c.ProSel[k] > 0) anySel = true;
+                // 2.0 kaydi: acilmis pro ayarlar takili gelsin, guc kaybi olmasin
+                if (!anySel) for (int k = 0; k < 8; k++) c.ProSel[k] = c.Pro[k];
+                for (int k = 0; k < 8; k++) c.ProSel[k] = Mathf.Clamp(c.ProSel[k], 0, c.Pro[k]);
                 if (c.PaintHex == null) c.PaintHex = "";
                 if (c.RimHex == null) c.RimHex = "";
                 if (c.CaliperHex == null) c.CaliperHex = "";
@@ -89,6 +97,7 @@ namespace LR.Game
             }
             if (p.Cars.Count == 0) p.Cars.Add(new OwnedCar { Id = "kivilcim_88" });
             if (p.Find(p.SelectedCarId) == null) p.SelectedCarId = p.Cars[0].Id;
+            if (string.IsNullOrEmpty(p.LastCarId) || p.LastCarId == p.SelectedCarId || p.Find(p.LastCarId) == null) p.LastCarId = "";
             if (p.Cash < 0) p.Cash = 0;
             if (p.Gold < 0) p.Gold = 0;
             p.Level = Mathf.Clamp(p.Level, 1, Prog.MaxLevel);
@@ -100,6 +109,10 @@ namespace LR.Game
             if (p.Wins < 0) p.Wins = 0;
             if (p.Races < p.Wins) p.Races = p.Wins;
             p.CareerIndex = Mathf.Clamp(p.CareerIndex, 0, Career.Count);
+            p.CareerStep = p.CareerIndex >= Career.Count ? 0 : Mathf.Clamp(p.CareerStep, 0, Career.Steps - 1);
+            p.SeriesStep = Mathf.Clamp(p.SeriesStep, 0, Career.SeriesRaces);
+            p.CupClaimed = Mathf.Clamp(p.CupClaimed, 0, Career.CupGoals.Length);
+            if (p.LostCars == null) p.LostCars = new System.Collections.Generic.List<OwnedCar>();
             if (string.IsNullOrEmpty(p.PlayerName)) p.PlayerName = PlayerProfile.DefaultName;
         }
 

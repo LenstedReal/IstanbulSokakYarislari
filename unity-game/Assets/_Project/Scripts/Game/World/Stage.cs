@@ -1,4 +1,4 @@
-// LR / Istanbul Sokak Yarislari - 3D sahne ve kamera: garaj (yorunge kamera), bahis (baslangic cizgisi,
+// LR / Istanbul Sokak Yarislari - 3D sahne ve kamera: garaj (sabit kamera, doner tabla), bahis (baslangic cizgisi,
 // arabalar kameraya bakar), sinematik planlar, 2.5D yan yaris kamerasi, bitis agir cekim.
 using System;
 using System.Collections;
@@ -19,14 +19,17 @@ namespace LR.Game
 
         public CarRig GarageCar { get; private set; }
         public string GarageCarId { get { return GarageCar != null ? GarageCar.CarId : null; } }
-        public static readonly Vector3 GaragePos = new Vector3(1.75f, 0f, -36f);
+        public static readonly Vector3 GaragePos = new Vector3(0f, 0f, -36f);   // pist garajdayken kapali: ayni yerde durur
 
-        // garaj yorunge
-        float _yaw = 215f, _pitch = 7f, _dist = 6.4f, _yawVel, _idleT;
+        // garaj: sabit menu kamerasi, araba doner tablada (surukleyince tabla doner)
+        const float RestYaw = -26f;             // menudeki 3/4 on durus: on cam diregi surucunun yuzunu kapatmaz
+        static float Rest(CarRig c) { return c != null && c.CarId == "simsek_r" ? -33f : RestYaw; }   // diregi en yatik arac
+        float _tableYaw = RestYaw, _tableVel, _idleT, _camLift, _shift, _lookY = MenuLookY;
         Vector2 _lastPointer;
         bool _dragging;
-        public Vector3 GarageLookOffset = new Vector3(0f, 0.65f, 0f);
-        public float GarageScreenShift = -0.9f;   // arac ekranda biraz sola (sag panel icin)
+        public const float MenuLookY = 1.18f;
+        public float GarageLookY = MenuLookY;     // alt paneli buyuk ekranlar kadraji asagi indirir (araba yukselir)
+        public float GarageScreenShift = 0f;      // eksi deger araci ekranda sola alir
 
         // yaris
         Transform _follow, _rival;
@@ -35,6 +38,17 @@ namespace LR.Game
         float _cinT, _cinDur, _cinFovA, _cinFovB;
         Transform _cinTarget;
         bool _loadingGarage;
+
+        // garajda arac degisimi: tabla doner, eski arac sagdan cikar, yenisi sagdan yavasca girer, direksiyon kirip
+        // tablanin ortasinda frenle durur, tabla onu vitrine cevirir. Olculer model uzayinda, x aynalanir.
+        const float SwapOutTime = 1.75f, SwapOverlap = 0.35f, SwapInTime = 3f, SwapSettle = 0.25f, SwapTurnTime = 1.9f, SwapInDist = 9.4f, SwapAcc = 7.2f;
+        const float WheelR = 0.355f;
+        string _wantId;
+        LR.Economy.OwnedCar _wantLook;
+        bool _garageHidden;
+        CarRig _leaving;
+        float _swapT = -1f;            // < 0: gecis yok
+        float _swapYaw0, _swapTurn0;   // tablanin baslangic acisi, ilk donusun suresi
 
         void Awake()
         {
@@ -76,27 +90,164 @@ namespace LR.Game
         // ---------- garaj
         public IEnumerator ShowGarageCar(string id, LR.Economy.OwnedCar look)
         {
+            // Kartlar arasinda hizli gecilirse yalnizca en son secilen arac yuklenir (aradakiler sirada beklemez).
+            // Yukleme Stage uzerinde yurur: cagiran ekran kapansa da yarim kalmaz.
+            _wantId = id; _wantLook = look;
+            if (!_loadingGarage) { _loadingGarage = true; StartCoroutine(LoadGarageCar()); }
             while (_loadingGarage) yield return null;
-            if (GarageCar != null && GarageCar.CarId == id) { GarageCar.ApplyLook(look); yield break; }
-            _loadingGarage = true;
-            CarRig rig = null;
-            yield return CarRig.Spawn(id, look, false, r => rig = r);
-            if (GarageCar != null) Destroy(GarageCar.gameObject);
-            GarageCar = rig;
-            if (rig != null)
+        }
+
+        public string GarageWantId { get { return _wantId; } }
+        /// <summary>Vitrine arac yukleniyor ya da degisim suruyor.</summary>
+        public bool GarageBusy { get { return _loadingGarage || _swapT >= 0f; } }
+
+        IEnumerator LoadGarageCar()
+        {
+            yield return GarageRoom.Ensure();
+            while (true)
             {
-                rig.transform.SetParent(transform, false);
-                rig.transform.position = GaragePos;
-                rig.transform.rotation = Quaternion.identity;
-                rig.EnableHeadlights(true);
+                string id = _wantId;
+                if (GarageCar != null && GarageCar.CarId == id) { GarageCar.ApplyLook(_wantLook); break; }
+                CarRig rig = null;
+                var room = GarageRoom.I;
+                if (room != null && room.LiftCarId == id)     // istenen arac liftte: once iner ve kadrajdan cikar
+                {
+                    if (Mode == CamMode.Garage && !_garageHidden && GarageRoom.Visible) room.StartLeave();   // oda kapaliyken lift islemez: beklemeden alinir
+                    while (room.LiftLeaving && _wantId == id && Mode == CamMode.Garage && !_garageHidden && GarageRoom.Visible) yield return null;
+                    if (_wantId != id) continue;              // bu arada baska kart secildi
+                    rig = room.TakeLiftCar();
+                }
+                if (rig == null) yield return CarRig.Spawn(id, _wantLook, false, r => rig = r);
+                if (_wantId != id) { if (rig != null) Destroy(rig.gameObject); continue; }
+                if (rig == null) break;                      // model yuklenemedi: eldeki arac yerinde kalir
+                rig.ApplyLook(_wantLook);
+                PlaceGarageCar(rig);
+                CarLibrary.Trim(4);
+                break;
             }
-            CarLibrary.Trim(4);
             _loadingGarage = false;
-            if (WorldManager.I != null) WorldManager.I.RenderProbeNow();
+        }
+
+        void PlaceGarageCar(CarRig rig)
+        {
+            rig.transform.SetParent(transform, false);
+            rig.EnableHeadlights(true);
+            // yeni arac daha gorunmeden baska kart secildi: cikan arac yoluna devam eder, yalniz giren degisir
+            if (_swapT >= 0f && _leaving != null && _swapT < SwapInStart)
+            {
+                if (GarageCar != null) Destroy(GarageCar.gameObject);
+                GarageCar = rig;
+                rig.gameObject.SetActive(false);
+                return;
+            }
+            EndSwap();                                       // onceki gecis surerken yeni secim geldiyse onu bitir
+            var old = GarageCar;
+            GarageCar = rig;
+            SeatOnTable();
+            rig.gameObject.SetActive(!_garageHidden);
+            if (old == null) return;
+            if (Mode != CamMode.Garage || _garageHidden) { Destroy(old.gameObject); return; }
+            _leaving = old;
+            _swapT = 0f; _tableVel = 0f; _dragging = false;
+            _swapYaw0 = _tableYaw;
+            _swapTurn0 = Mathf.Clamp(Mathf.Abs(Mathf.DeltaAngle(_tableYaw, -90f)) / 74f * 1.15f, 0.5f, 2f);
+            rig.gameObject.SetActive(false);                 // sirasi gelince girer
+        }
+
+        float SwapInStart { get { return _swapTurn0 + SwapOutTime - SwapOverlap; } }
+
+        /// <summary>Araci tablanin ortasina, tablanin acisiyla oturtur.</summary>
+        void SeatOnTable()
+        {
+            if (GarageRoom.I != null) GarageRoom.I.SetTable(_tableYaw);
+            var c = _leaving != null ? _leaving : GarageCar;
+            if (c == null) return;
+            c.transform.position = GaragePos;
+            c.transform.rotation = Quaternion.Euler(0f, _tableYaw, 0f);
+        }
+
+        static void Still(CarRig c) { c.IdleWheelSpin = 0f; c.IdleAccel = 0f; c.IdleSteer = 0f; }
+
+        /// <summary>Gecisi hemen bitirir: cikan arac silinir, yeni arac tablanin ortasinda durur.</summary>
+        void EndSwap()
+        {
+            if (_leaving != null) { Destroy(_leaving.gameObject); _leaving = null; }
+            if (_swapT < 0f) return;
+            _swapT = -1f;
+            _tableYaw = Rest(GarageCar);
+            _idleT = 0f;
+            if (GarageCar == null) return;
+            Still(GarageCar);
+            GarageCar.gameObject.SetActive(!_garageHidden);
+            SeatOnTable();
+        }
+
+        static float Smoother(float u) { u = Mathf.Clamp01(u); return u * u * u * (u * (6f * u - 15f) + 10f); }
+        static float OutPath(float x) { return 1.4f * Smoother((x - 1.2f) / 7f); }
+        static float InPath(float x) { return 1.55f * Smoother((x - 1.1f) / 6.2f); }
+
+        void UpdateSwap(float dt)
+        {
+            if (_swapT < 0f) return;
+            float before = _swapT;
+            _swapT += dt;
+            float t1 = _swapTurn0, t2 = t1 + SwapOutTime, t3 = SwapInStart, t4 = t3 + SwapInTime, t5 = t4 + SwapSettle, t6 = t5 + SwapTurnTime;
+
+            // 1) tabla eski araci cikisa cevirir, arac sagdan cikar
+            if (_leaving != null)
+            {
+                if (_swapT < t1)
+                {
+                    _tableYaw = _swapYaw0 + Mathf.DeltaAngle(_swapYaw0, -90f) * Smoother(_swapT / t1);
+                    SeatOnTable();
+                }
+                else
+                {
+                    if (before < t1 && AudioSynth.I != null) AudioSynth.I.Play(Sfx.Whoosh, 0.45f);
+                    _tableYaw = -90f;
+                    float d = Mathf.Max(0f, _swapT - t1 - 0.12f);
+                    float x = 0.5f * SwapAcc * d * d, v = SwapAcc * d;
+                    float slope = (OutPath(x + 0.02f) - OutPath(x)) / 0.02f;
+                    _leaving.transform.position = GaragePos + new Vector3(-x, 0f, OutPath(x));
+                    _leaving.transform.rotation = Quaternion.Euler(0f, -90f + Mathf.Atan(slope) * Mathf.Rad2Deg, 0f);
+                    _leaving.IdleWheelSpin = v / WheelR;
+                    _leaving.IdleSteer = 0.6f * slope * Mathf.Rad2Deg;
+                    _leaving.IdleAccel = SwapAcc;
+                    if (_swapT >= t2) { Destroy(_leaving.gameObject); _leaving = null; }
+                }
+            }
+            if (GarageCar == null) { if (_leaving == null) _swapT = -1f; return; }
+
+            // 2) yenisi yavaslayarak girer, direksiyonu toplar, ortada durur
+            if (_swapT >= t3 && _swapT < t5)
+            {
+                if (!GarageCar.gameObject.activeSelf) GarageCar.gameObject.SetActive(!_garageHidden);
+                float u = Mathf.Clamp01((_swapT - t3) / SwapInTime), rest = 1f - u;
+                float x = SwapInDist * Mathf.Pow(rest, 1.75f), v = SwapInDist * 1.75f / SwapInTime * Mathf.Pow(rest, 0.75f);
+                const float h = 0.05f;
+                float z = InPath(x), za = InPath(x + h), zb = InPath(x - h);
+                float slope = (za - zb) / (2f * h), bend = (za - 2f * z + zb) / (h * h);
+                GarageCar.transform.position = GaragePos + new Vector3(-x, 0f, z);
+                GarageCar.transform.rotation = Quaternion.Euler(0f, 90f + Mathf.Atan(slope) * Mathf.Rad2Deg, 0f);
+                GarageCar.IdleWheelSpin = v / WheelR;        // konumun turevi: teker kaymaz
+                GarageCar.IdleSteer = -Mathf.Clamp(2.7f * bend * 3f, -0.5f, 0.5f) * Mathf.Rad2Deg;
+                GarageCar.IdleAccel = u < 1f ? -5f * (0.35f + 0.65f * u) : 0f;   // frende burun dalar, durunca geri yaylanir
+            }
+            // 3) tabla araci vitrine cevirir
+            if (_swapT >= t5)
+            {
+                if (!GarageCar.gameObject.activeSelf) GarageCar.gameObject.SetActive(!_garageHidden);
+                Still(GarageCar);
+                _tableYaw = Mathf.Lerp(90f, Rest(GarageCar), Smoother((_swapT - t5) / SwapTurnTime));
+                SeatOnTable();
+                if (_swapT >= t6) EndSwap();
+            }
         }
 
         public void HideGarageCar(bool hide)
         {
+            _garageHidden = hide;
+            if (hide) EndSwap();
             if (GarageCar != null) GarageCar.gameObject.SetActive(!hide);
         }
 
@@ -109,16 +260,78 @@ namespace LR.Game
             HideGarageCar(false);
         }
 
-        // ---------- bahis: iki arac cizgide, kameraya donuk ve iceri acili
+        // ---------- bahis: iki arac uzaktan yan yana gelir, iceri kirip kameraya donuk durur
+        const float BetTime = 2.6f, BetDist = 17f, BetArc = 4.5f, BetYaw = 24f, BetLag = 0.28f, BetX = 2.15f, BetZ = -2.4f;
+        CarRig _betL, _betR;
+        float _betT, _betBack = -1f, _betBackA = 4.2f, _betRAt = BetLag;   // _betRAt: rakibin yola ciktigi an
+        /// <summary>Iki arac da yerine oturdu mu? (bahis dugmeleri o zaman acilir)</summary>
+        public bool BetReady { get { return Mode != CamMode.Bet || _betT >= BetTime + _betRAt; } }
+
         public void EnterBet(Transform left, Transform right)
         {
             Mode = CamMode.Bet;
             if (WorldManager.I != null) WorldManager.I.GarageClear(false);
-            if (left != null) { left.position = new Vector3(-2.15f, 0f, -2.4f); left.rotation = Quaternion.Euler(0f, 156f, 0f); }
-            if (right != null) { right.position = new Vector3(2.15f, 0f, -2.4f); right.rotation = Quaternion.Euler(0f, 204f, 0f); }
-            Cam.transform.position = new Vector3(0f, 1.0f, -8.4f);
-            Cam.transform.LookAt(new Vector3(0f, 0.85f, -2.0f));
-            Cam.fieldOfView = Fov(44f);
+            _betL = left != null ? left.GetComponent<CarRig>() : null;
+            _betR = right != null ? right.GetComponent<CarRig>() : null;
+            if (_betL != null) _betL.Shown = true;
+            if (_betR != null) _betR.Shown = true;
+            _betT = 0f; _betBack = -1f; _betBackA = 4.2f; _betRAt = BetLag;
+            UpdateBet(0f);
+        }
+
+        /// <summary>Bahis koyan / yukselten taraf yerinde gaz verir.</summary>
+        public void BetRev(bool player) { var c = player ? _betL : _betR; if (c != null) c.Rev(); }
+        /// <summary>Rakip kacti: geldigi izden geri geri uzaklasir.</summary>
+        public void BetRivalLeaves() { if (_betBack < 0f) _betBack = 0f; }
+
+        /// <summary>Rakip secimi: karsidaki arac hizla geri geri uzaklasir.</summary>
+        public void BetSwapOut() { if (_betBack < 0f) { _betBackA = 8.5f; _betBack = 0f; } }
+        /// <summary>Uzaklasan arac gozden cikti mi?</summary>
+        public bool BetSwapGone { get { return Mode != CamMode.Bet || _betR == null || _betBack > 2.2f; } }
+        /// <summary>Yeni rakip uzaktan gelip oyuncunun yanina yanasir; oyuncu ve kamera yerinde kalir.</summary>
+        public void BetSwapIn(Transform right)
+        {
+            _betR = right != null ? right.GetComponent<CarRig>() : null;
+            if (_betR != null) _betR.Shown = true;
+            _betBack = -1f; _betBackA = 4.2f; _betRAt = _betT;
+            BetPose(_betR, 1f, 0f, -1f);
+        }
+
+        public void EndBet()
+        {
+            foreach (var c in new[] { _betL, _betR })
+                if (c != null) { c.Shown = false; c.IdleWheelSpin = 0f; c.IdleSteer = 0f; c.IdleAccel = 0f; }
+            _betL = null; _betR = null;
+        }
+
+        void UpdateBet(float dt)
+        {
+            _betT += Mathf.Min(dt, 0.05f);
+            if (_betBack >= 0f) _betBack += Mathf.Min(dt, 0.05f);
+            BetPose(_betL, -1f, _betT, -1f);
+            BetPose(_betR, 1f, _betT - _betRAt, _betBack);
+            // kamera: gelisi genisten karsilar, araclar dururken yaklasip yerine oturur
+            float k = Mathf.SmoothStep(0f, 1f, _betT / (BetTime + BetLag + 0.3f));
+            float breath = Mathf.Sin(_betT * 0.55f) * 0.05f * k;
+            Cam.transform.position = new Vector3(breath, Mathf.Lerp(0.62f, 1.0f, k), Mathf.Lerp(-10.2f, -8.4f, k));
+            Cam.transform.LookAt(new Vector3(0f, Mathf.Lerp(0.95f, 0.85f, k), -2.0f));
+            Cam.fieldOfView = Fov(Mathf.Lerp(38f, 44f, k));
+        }
+
+        // side: -1 oyuncu (sol), +1 rakip (sag). s = durus noktasina kalan yol; son BetArc metrede direksiyon iceri kirilir.
+        void BetPose(CarRig c, float side, float t, float back)
+        {
+            if (c == null) return;
+            float acc = 2f * BetDist / (BetTime * BetTime), u = Mathf.Clamp(t, 0f, BetTime), left = BetTime - u;
+            float s = 0.5f * acc * left * left, v = acc * left, a = left > 0f && t > 0f ? -acc : 0f;
+            if (back >= 0f) { float ab = _betBackA; s = 0.5f * ab * back * back; v = -ab * back; a = -ab; }
+            float yaw0 = BetYaw * Mathf.Deg2Rad, k = yaw0 / BetArc, arc = Mathf.Min(s, BetArc), dev = yaw0 - k * arc;
+            float dx = (Mathf.Cos(dev) - Mathf.Cos(yaw0)) / k, dz = (Mathf.Sin(yaw0) - Mathf.Sin(dev)) / k + (s - arc);
+            c.transform.position = new Vector3(side * (BetX + dx), 0f, BetZ + dz);
+            c.transform.rotation = Quaternion.Euler(0f, 180f + side * dev * Mathf.Rad2Deg, 0f);
+            c.IdleWheelSpin = v / WheelR;
+            c.IdleAccel = a;
+            c.IdleSteer = Mathf.Abs(v) > 0.05f && s < BetArc ? side * 11f : 0f;
         }
 
         // ---------- yaris
@@ -152,9 +365,11 @@ namespace LR.Game
         void LateUpdate()
         {
             float dt = Time.unscaledDeltaTime;
+            Cam.farClipPlane = GarageRoom.Visible ? 60f : 2200f;
             switch (Mode)
             {
                 case CamMode.Garage: UpdateGarage(dt); break;
+                case CamMode.Bet: UpdateBet(dt); break;
                 case CamMode.Cinematic: UpdateCinematic(Time.deltaTime); break;
                 case CamMode.RaceSide: UpdateRace(dt); break;
                 case CamMode.Finish: UpdateFinish(dt); break;
@@ -167,36 +382,42 @@ namespace LR.Game
                           (Input.touchCount > 0 && EventSystem.current.IsPointerOverGameObject(Input.GetTouch(0).fingerId)));
             bool down = Input.GetMouseButton(0) || Input.touchCount > 0;
             Vector2 pos = Input.touchCount > 0 ? Input.GetTouch(0).position : (Vector2)Input.mousePosition;
-            if (down && !UIRoot.I.PopupOpen)
-            {
-                if (!_dragging && !overUi) { _dragging = true; _lastPointer = pos; }
-                else if (_dragging)
-                {
-                    Vector2 d = pos - _lastPointer; _lastPointer = pos;
-                    float k = 180f / Mathf.Max(1f, Screen.width);
-                    _yawVel = d.x * k / Mathf.Max(0.001f, dt) * 0.5f;
-                    _yaw += d.x * k;
-                    _pitch = Mathf.Clamp(_pitch - d.y * k * 0.4f, 2f, 24f);
-                    _idleT = 0f;
-                }
-            }
+            UpdateSwap(dt);
+            if (_swapT >= 0f) _dragging = false;
             else
             {
-                _dragging = false;
-                _yaw += _yawVel * dt;
-                _yawVel = Mathf.Lerp(_yawVel, 0f, dt * 3f);
-                _idleT += dt;
-                if (_idleT > 4f) _yaw += dt * 6f;   // bekleyince yavas tur
+                if (down && !UIRoot.I.PopupOpen)
+                {
+                    if (!_dragging && !overUi) { _dragging = true; _lastPointer = pos; }
+                    else if (_dragging)
+                    {
+                        Vector2 d = pos - _lastPointer; _lastPointer = pos;
+                        float k = 220f / Mathf.Max(1f, Screen.width);
+                        _tableVel = -d.x * k / Mathf.Max(0.001f, dt) * 0.5f;
+                        _tableYaw -= d.x * k;
+                        _camLift = Mathf.Clamp(_camLift - d.y * k * 0.02f, -0.35f, 1.4f);
+                        _idleT = 0f;
+                    }
+                }
+                else
+                {
+                    _dragging = false;
+                    _tableYaw += _tableVel * dt;
+                    _tableVel = Mathf.Lerp(_tableVel, 0f, Mathf.Clamp01(dt * 3f));
+                    _idleT += dt;
+                    if (_idleT > 6f) _tableYaw -= dt * 6f;   // bekleyince tabla yavasca doner
+                }
+                _tableYaw = Mathf.Repeat(_tableYaw + 180f, 360f) - 180f;
+                SeatOnTable();
             }
-            Vector3 c = GaragePos + GarageLookOffset;
-            Quaternion q = Quaternion.Euler(_pitch, _yaw, 0f);
-            Vector3 p = c + q * new Vector3(0f, 0f, -_dist);
-            if (p.y < 0.25f) p.y = 0.25f;
-            Cam.transform.position = p;
-            Cam.transform.LookAt(c);
-            // aracin ekranda sola kaymasi
-            Cam.transform.position += Cam.transform.right * -GarageScreenShift;
-            Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, Fov(40f), dt * 4f);
+            float s = 1f - Mathf.Exp(-dt * 6f);
+            _shift = Mathf.Lerp(_shift, GarageScreenShift, s);
+            _lookY = Mathf.Lerp(_lookY, GarageLookY, s);
+            var tr = Cam.transform;
+            tr.position = GaragePos + new Vector3(-4.15f, 0.86f + _camLift, 6.05f);
+            tr.LookAt(GaragePos + new Vector3(0.30f, _lookY - 0.25f * _camLift, -0.35f));
+            tr.position += tr.right * -_shift;   // aracin ekranda sola kaymasi
+            Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, Fov(38f, 2.1f), Mathf.Clamp01(dt * 4f));
         }
 
         void UpdateCinematic(float dt)
@@ -212,11 +433,11 @@ namespace LR.Game
         }
 
         /// <summary>16:9 icin verilen dikey goruş acisini dar ekranlarda (4:3, 3:2) yatay kadraj ayni kalacak sekilde buyutur.</summary>
-        float Fov(float v16)
+        float Fov(float v16, float wide = 16f / 9f)
         {
             float a = Cam != null ? Cam.aspect : 16f / 9f;
-            if (a >= 16f / 9f - 0.01f) return v16;
-            float t = Mathf.Tan(v16 * 0.5f * Mathf.Deg2Rad) * (16f / 9f) / Mathf.Max(0.5f, a);
+            if (a >= wide - 0.01f) return v16;
+            float t = Mathf.Tan(v16 * 0.5f * Mathf.Deg2Rad) * wide / Mathf.Max(0.5f, a);
             return Mathf.Min(80f, 2f * Mathf.Atan(t) * Mathf.Rad2Deg);
         }
 

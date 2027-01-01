@@ -125,6 +125,46 @@ namespace LR.Economy
             return s;
         }
 
+        /// <summary>Takili Pro ayarlarla (0 yok, 1 A kalkis, 2 B denge, 3 C son hiz) birlikte arac ayari.</summary>
+        public static DragCarSpec Build(string carId, int[] levels, int[] pro, int[] sel)
+        {
+            var s = Build(carId, levels, pro);
+            if (sel != null) ProEffects(s, sel);
+            return s;
+        }
+
+        /// <summary>
+        /// Pro ayar gucu artirmaz, karakteri degistirir: A kalkisi ve kisa mesafeyi, C son hizi ve uzun mesafeyi one alir;
+        /// B sayilari degistirmez, yesil vites alanini genisletir. PR ucunde de aynidir.
+        /// </summary>
+        static void ProEffects(DragCarSpec s, int[] sel)
+        {
+            for (int p = 0; p < UpgradeMath.PartCount && p < sel.Length; p++)
+            {
+                int v = sel[p];
+                if (v == 2) { s.ShiftWindowSec += 0.006f; continue; }
+                if (v != 1 && v != 3) continue;
+                float d = v == 1 ? 1f : -1f;                 // +1 kalkis, -1 son hiz
+                switch ((Part)p)
+                {
+                    case Part.Motor:                         // tork egrisi alta ya da uste yatar; denge noktasi yarisin gectigi devir
+                    {
+                        float lo = s.RpmPoints[0], hi = s.RpmPoints[s.RpmPoints.Length - 1];
+                        for (int i = 0; i < s.TorqueNm.Length; i++)
+                            s.TorqueNm[i] *= 1f + d * 0.10f * (0.81f - (s.RpmPoints[i] - lo) / Math.Max(1f, hi - lo));
+                        break;
+                    }
+                    case Part.Aktarma: s.FinalDrive *= 1f + d * 0.012f; break;
+                    case Part.Turbo: s.TurboSpoolSec *= 1f - d * 0.40f; s.TurboBoostMax *= 1f - d * 0.03f; break;
+                    case Part.Nitro: s.NitroForceN *= 1f + d * 0.20f; s.NitroDurationSec *= 1f / (1f + d * 0.20f); break;
+                    case Part.Lastik: s.TireFriction *= 1f + d * 0.02f; s.RollingResistance *= 1f + d * 0.30f; break;
+                    case Part.Suspansiyon: s.LaunchPerfectMult += d * 0.035f; s.CdA *= 1f + d * 0.02f; break;
+                    case Part.Fren: s.LaunchBonusSec *= 1f + d * 0.10f; s.MassKg *= 1f + d * 0.002f; break;
+                    case Part.Aerodinamik: s.ClA *= 1f + d * 0.40f; s.CdA *= 1f + d * 0.075f; break;
+                }
+            }
+        }
+
         /// <summary>
         /// Lastik, suspansiyon ve frenin kendine ozgu etkisi. Kuru pistte kusursuz surusun suresini degistirmez
         /// (katalog kalibrasyonu korunur): lastik islak pist kaybini, suspansiyon kalkis penceresini, fren hatali devirle
@@ -135,7 +175,7 @@ namespace LR.Economy
             float tire = UpgradeMath.PartLevel01(levels, pro, Part.Lastik);
             float susp = UpgradeMath.PartLevel01(levels, pro, Part.Suspansiyon);
             float brake = UpgradeMath.PartLevel01(levels, pro, Part.Fren);
-            s.TrackGripInfluence *= 1f - 0.6f * tire;
+            s.TrackGripInfluence *= 1f - 0.35f * tire;
             float w = 0.03f * susp;
             s.LaunchPerfectMin -= w; s.LaunchPerfectMax += w;
             s.LaunchGoodMin -= w; s.LaunchGoodMax += w;
@@ -216,13 +256,29 @@ namespace LR.Economy
             zeroTo100 = sim.ZeroTo100Sec;
             float omega = s.RedlineRpm * 6.2831855f / 60f;
             topKmh = omega * s.WheelRadiusM / (s.GearRatios[s.GearRatios.Length - 1] * s.FinalDrive) * 3.6f;
-            float peak = 0f;
+            float nm;
+            Peak(s, out hp, out nm);
+        }
+
+        /// <summary>Tepe guc (beygir) ve tork (Nm): turbo dahil. Garaj, yukseltme ve bahis ekrani ayni degeri gosterir.</summary>
+        public static void Peak(DragCarSpec s, out float hp, out float nm)
+        {
+            float r1, r2;
+            Peak(s, out hp, out nm, out r1, out r2);
+        }
+
+        /// <summary>Tepe guc ve tork, olustuklari devirle birlikte (dev/dk).</summary>
+        public static void Peak(DragCarSpec s, out float hp, out float nm, out float hpRpm, out float nmRpm)
+        {
+            float kw = 0f; nm = 0f; hpRpm = 0f; nmRpm = 0f;
             for (int i = 0; i < s.TorqueNm.Length; i++)
             {
-                float pw = s.TorqueNm[i] * s.TorqueScale * (1f + s.TurboBoostMax) * s.RpmPoints[i] / 9549f;
-                if (pw > peak) peak = pw;
+                float t = s.TorqueNm[i] * s.TorqueScale * (1f + s.TurboBoostMax);
+                if (t > nm) { nm = t; nmRpm = s.RpmPoints[i]; }
+                float k = t * s.RpmPoints[i] / 9549f;
+                if (k > kw) { kw = k; hpRpm = s.RpmPoints[i]; }
             }
-            hp = peak * 1.341f;
+            hp = kw * 1.341f;
         }
     }
 }

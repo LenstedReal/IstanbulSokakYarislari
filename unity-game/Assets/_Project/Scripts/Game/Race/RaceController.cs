@@ -53,13 +53,13 @@ namespace LR.Game
         }
 
         // ---------- oturum kurulum yardimcilari
-        public static RaceEntry PlayerEntry(string carIdOverride = null)
+        public static RaceEntry PlayerEntry(string carIdOverride = null, bool loan = false)
         {
             var p = SaveSystem.P;
             string id = string.IsNullOrEmpty(carIdOverride) ? p.SelectedCarId : carIdOverride;
-            var own = p.Find(id);
+            var own = loan ? null : p.Find(id);      // odunc arac: oyuncunun kendi yukseltmesi sayilmaz
             var e = new RaceEntry { Name = p.PlayerName, CarId = id, Player = true, Look = own };
-            if (own != null) { e.Spec = CarTuning.Build(id, own.Levels, own.Pro); e.PR = UpgradeMath.PR(VehicleCatalog.Get(id), own.Levels, own.Pro); }
+            if (own != null) { e.Spec = CarTuning.Build(id, own.Levels, own.Pro, own.ProSel); e.PR = UpgradeMath.PR(VehicleCatalog.Get(id), own.Levels, own.Pro); }
             else
             {
                 var c = VehicleCatalog.Get(id);
@@ -143,12 +143,7 @@ namespace LR.Game
                 yield return CarRig.Spawn(e.CarId, e.Look, lod, r => rig = r);
                 loading.SetProgress(trackPart + (1f - trackPart) * (idx + 1) / (float)n);
                 if (rig == null) continue;
-                rig.transform.SetParent(transform, false);
-                e.Rig = rig;
-                rig.IsPlayer = e.Player;
-                rig.Drive = e.Spec.Drive;
-                rig.EnableHeadlights(e.Player);
-                if (e.Player || e == s.MainRival) rig.AttachVoice(e.Player ? 1f : 0.35f);   // 4'lu yarista uzak rakiplerin motoru calmaz (ses kanali)
+                SetupRig(e, rig, e.Player || e == s.MainRival);   // 4'lu yarista uzak rakiplerin motoru calmaz (ses kanali)
             }
             // seritler
             if (n == 2) { s.Entries[0].LaneX = 1.75f; s.Entries[1].LaneX = -1.75f; }
@@ -157,15 +152,11 @@ namespace LR.Game
                 float[] lanes = { 3.75f, 1.25f, -1.25f, -3.75f };
                 for (int i = 0; i < n; i++) s.Entries[i].LaneX = lanes[Mathf.Min(i, 3)];
             }
-            var track = Tracks.Get(s.TrackId);
             int seed = Environment.TickCount;
             foreach (var e in s.Entries)
             {
-                e.Spec.TrackLengthM = s.Distance;
-                e.Sim = new DragSimulation();
-                e.Sim.Reset(e.Spec, Weather.Grip(track, s.Weather));
-                if (!e.Player) e.Ai = new AIDriver(e.Skill, seed++);
-                if (e.Rig != null) { e.Rig.Sim = e.Sim; PlaceCar(e); }
+                SetupSim(s, e, seed++);
+                PlaceCar(e);
             }
             loading.SetProgress(1f);
             if (s.Weather == WeatherKind.Rain) AudioSynth.I.AmbienceRain(0.45f); else AudioSynth.I.AmbienceCrowd(0.38f);
@@ -181,6 +172,85 @@ namespace LR.Game
                 yield break;   // bahis ekrani StartRace ya da Abort cagirir
             }
             StartRace();
+        }
+
+        void SetupRig(RaceEntry e, CarRig rig, bool voice)
+        {
+            rig.transform.SetParent(transform, false);
+            e.Rig = rig;
+            rig.IsPlayer = e.Player;
+            rig.Drive = e.Spec.Drive;
+            rig.EnableHeadlights(e.Player);
+            if (voice) rig.AttachVoice(e.Player ? 1f : 0.35f);
+        }
+
+        static void SetupSim(RaceSession s, RaceEntry e, int seed)
+        {
+            var track = Tracks.Get(s.TrackId);
+            e.Spec.TrackLengthM = s.Distance;
+            e.Sim = new DragSimulation();
+            if (s.Rule == RaceRule.NoNitro) { e.Spec.NitroStartCharge = 0f; e.Spec.NitroChargePerPerfect = 0f; }
+            // ozel lastik yalniz bolge ekraninda secilir; usta rakip de dogru lastigi takar
+            var ty = e.Player ? s.Tyre : (s.Tyre != Tyre.Street && e.Skill >= 0.5f ? Weather.Best(track, s.Weather) : Tyre.Street);
+            e.Sim.Reset(e.Spec, Weather.Grip(track, s.Weather, ty));
+            if (!e.Player) e.Ai = new AIDriver(e.Skill, seed);
+            if (e.Rig != null) e.Rig.Sim = e.Sim;
+        }
+
+        bool InBet(RaceSession s) { return S == s && StageNow == RaceStage.Bet; }
+
+        /// <summary>Bahis oncesi rakip degistirme: eski arac uzaklasir, yenisi yanasir. done(false): yuklenemedi, eski rakip kaldi.</summary>
+        public void SwapRival(RaceEntry e, Action<bool> done)
+        {
+            if (S == null || e == null || !InBet(S) || S.Mode != RaceMode.Bet || e == S.MainRival) { done(false); return; }
+            // Runner'da calisir: Abort -> StopAllCoroutines model yuklemesini yarida kesip onbellegi kilitlemesin
+            GameFlow.Runner.StartCoroutine(SwapCo(S, e, done));
+        }
+
+        IEnumerator SwapCo(RaceSession s, RaceEntry e, Action<bool> done)
+        {
+            CarRig rig = null;
+            bool loaded = false, dropped = false;
+            GameFlow.Runner.StartCoroutine(CarRig.Spawn(e.CarId, e.Look, false, r =>
+            {
+                loaded = true;
+                if (r == null) return;
+                if (dropped) { Destroy(r.gameObject); return; }
+                r.gameObject.SetActive(false);   // sirasi gelene kadar gorunmez
+                rig = r;
+            }));
+            while (InBet(s) && !Stage.I.BetReady) yield return null;   // onceki arac once yerine otursun
+            if (InBet(s)) Stage.I.BetSwapOut();
+            float t = 0f;
+            while (InBet(s) && t < 25f && (!loaded || !Stage.I.BetSwapGone)) { t += Time.unscaledDeltaTime; yield return null; }
+            if (!InBet(s))
+            {
+                // oyuncu bu arada cikti: gec gelen arac sahnede kalmasin
+                dropped = true;
+                if (rig != null) Destroy(rig.gameObject);
+                yield break;
+            }
+            var old = s.MainRival;
+            if (rig == null)
+            {
+                dropped = true;
+                Stage.I.BetSwapIn(old.Rig != null ? old.Rig.transform : null);
+                done(false);
+                yield break;
+            }
+            rig.gameObject.SetActive(true);
+            SetupRig(e, rig, true);
+            e.LaneX = old.LaneX;
+            SetupSim(s, e, Environment.TickCount);
+            PlaceCar(e);
+            s.Entries[s.Entries.IndexOf(old)] = e;
+            Stage.I.BetSwapIn(rig.transform);
+            if (old.Rig != null) Destroy(old.Rig.gameObject);
+            old.Rig = null; old.Sim = null; old.Ai = null;
+            done(true);
+            yield return null;
+            yield return null;
+            if (InBet(s)) CarLibrary.Trim(4);   // denenen araclarin sablonlari bellekte birikmesin
         }
 
         void PlaceCar(RaceEntry e)
@@ -225,6 +295,7 @@ namespace LR.Game
 
         IEnumerator RaceCo()
         {
+            Stage.I.EndBet();
             foreach (var e in S.Entries) PlaceCar(e);
             var me = S.PlayerEntry;
             var rv = S.MainRival;
@@ -241,6 +312,7 @@ namespace LR.Game
 
             // ---- sinematik giris (dokunarak atlanabilir)
             StageNow = RaceStage.Intro;
+            AudioSynth.I.RaceMusic(true);
             IntroSkip = false;
             UIRoot.I.Go("race", this, false);
             var pt = me.Rig.transform;
@@ -285,7 +357,7 @@ namespace LR.Game
                 {
                     // egitim: vites ani gelince zaman yavaslar, oyuncu yesil bolgeyi gorur
                     var ts = me.Sim;
-                    bool teach = StageNow == RaceStage.Racing && ts.Phase == RacePhase.Racing && ts.ShiftCount < 3 && !ts.Shifting && ts.Gear < ts.GearCount && ts.RpmNormalized >= ts.Spec.ShiftPerfectMin - 0.05f;
+                    bool teach = StageNow == RaceStage.Racing && ts.Phase == RacePhase.Racing && ts.ShiftCount < 3 && !ts.Shifting && ts.Gear < ts.GearCount && ts.RpmNormalized >= ts.PerfectMinNow - 0.05f;
                     Time.timeScale = teach ? 0.4f : 1f;
                 }
                 // Consume elapsed time in tick units. A slow frame may straddle green.
@@ -302,7 +374,9 @@ namespace LR.Game
                     {
                         foreach (var e in S.Entries) e.Sim.SignalGo();
                         if (StageNow == RaceStage.Countdown) StageNow = RaceStage.Racing;
+                        if (S.Weather != WeatherKind.Rain) AudioSynth.I.AmbienceCrowd(0.8f);      // GO: kalabalik cosar
                     }
+                    else if (ticks == startTick + 5 * DragSimulation.TickRate && S.Weather != WeatherKind.Rain) AudioSynth.I.AmbienceCrowd(0.38f);
                     int num = Math.Max(0, Math.Min(4, (startTick - ticks + DragSimulation.TickRate - 1) / DragSimulation.TickRate));
                     if (num != CountNumber)
                     {
@@ -322,6 +396,7 @@ namespace LR.Game
             var result = BuildResult();
             Apply(result);
             StageNow = RaceStage.Done;
+            AudioSynth.I.RaceMusic(false);
             UIRoot.I.Go("results", result, false);
         }
 
@@ -528,15 +603,25 @@ namespace LR.Game
                 case RaceMode.Career:
                     {
                         var rival = Career.Rivals[Mathf.Clamp(S.CareerIndex, 0, Career.Count - 1)];
-                        if (r.Won)
+                        bool boss = S.CareerStep >= Career.Steps - 1;
+                        if (r.Won && !boss)
                         {
-                            bool first = S.CareerIndex == p.CareerIndex;   // tam odul yalnizca ilk galibiyette
+                            // semt ekibi: patrona giden uc yaris
+                            var cr = Career.Race(S.CareerIndex, S.CareerStep);
+                            bool fresh = S.CareerIndex == p.CareerIndex && S.CareerStep == p.CareerStep;
+                            r.Lines.Add(new KeyValuePair<string, long>("res.victory", fresh ? cr.Cash : cr.Cash / 5));
+                            if (fresh) { p.CareerStep++; r.CareerAdvanced = true; }
+                        }
+                        else if (r.Won)
+                        {
+                            bool first = S.CareerIndex == p.CareerIndex && p.CareerStep >= Career.Steps - 1;   // tam odul yalnizca ilk galibiyette
                             r.Lines.Add(new KeyValuePair<string, long>("res.challenger", first ? rival.CashReward : rival.CashReward / 5));
                             if (first)
                             {
                                 r.Gold += rival.GoldReward;
                                 if (rival.ProCardReward >= 0) p.ProCards[rival.ProCardReward]++;
                                 p.CareerIndex++;
+                                p.CareerStep = 0;
                                 r.CareerAdvanced = true;
                                 if (p.CareerIndex >= Career.Count && !p.EventCarUnlocked)
                                 {
@@ -580,6 +665,28 @@ namespace LR.Game
                 case RaceMode.Quick:
                     if (r.Won) r.Lines.Add(new KeyValuePair<string, long>("res.victory", baseReward));
                     else r.Lines.Add(new KeyValuePair<string, long>("res.participation", baseReward / 5));
+                    break;
+                case RaceMode.Series:
+                    if (r.Won && p.SeriesStep < Career.SeriesRaces)
+                    {
+                        r.Lines.Add(new KeyValuePair<string, long>("res.victory", Career.SeriesReward(p.SeriesStep)));
+                        p.SeriesStep++;
+                        if (p.SeriesStep == Career.SeriesRaces / 2) { p.Crates[1]++; r.Lines.Add(new KeyValuePair<string, long>("res.crate_silver", 0)); }
+                        if (p.SeriesStep >= Career.SeriesRaces) { r.Gold += 25; r.Lines.Add(new KeyValuePair<string, long>("res.series_done", 100000)); }
+                    }
+                    break;
+                case RaceMode.Cup:
+                    if (r.Won)
+                    {
+                        r.Lines.Add(new KeyValuePair<string, long>("res.victory", baseReward));
+                        p.CupWins++;
+                        while (p.CupClaimed < Career.CupGoals.Length && p.CupWins >= Career.CupGoals[p.CupClaimed])
+                        {
+                            r.Lines.Add(new KeyValuePair<string, long>("res.cup_goal|" + Career.CupGoals[p.CupClaimed], Career.CupCash[p.CupClaimed]));
+                            r.Gold += Career.CupGold[p.CupClaimed];
+                            p.CupClaimed++;
+                        }
+                    }
                     break;
                 case RaceMode.Daily:
                     if (r.Won && p.DailyTrialDay != SaveSystem.Today)
@@ -632,9 +739,11 @@ namespace LR.Game
 
         public void Cleanup()
         {
+            Stage.I.EndBet();
             if (S != null)
                 foreach (var e in S.Entries) if (e.Rig != null) Destroy(e.Rig.gameObject);
             StageNow = RaceStage.Idle;
+            AudioSynth.I.RaceMusic(false);
             AudioSynth.I.StopAmbience(0.6f);
         }
     }

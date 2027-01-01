@@ -73,6 +73,7 @@ namespace LR.SharedPhysics
         public float PerfectShiftMult = 1.10f;
         public float BadShiftMult = 0.80f;
         public float ShiftBonusSec = 1.0f;
+        public float ShiftWindowSec = 0.26f;     // yesil bolge ibrenin onunde en az bu kadar sure kalir (kisa viteslerde alttan genisler)
         public float ShiftGraceSec = 0.06f;      // yesil bolgeye 60 ms erken/gec basis da kusursuz (zaman toleransi)
         public float SpinRpmFlare = 0.06f;       // patinajda gosterge sicramasi (eski 0.22: sahte "erken vites")
 
@@ -92,7 +93,7 @@ namespace LR.SharedPhysics
         public float StageGapM = 2.5f;
         public float AutoLaunchAfterGoSec = 0.5f;
         public float BrakeDecelMs2 = 7.5f;
-        public float TrackGripInfluence = 0.5f;  // pist tutusunun etkisi (1 = tam)
+        public float TrackGripInfluence = 1.1f;  // hava ve zeminin etkisi: 4x4 ve onden cekisli arac da yagmur ve karda yavaslar
 
         // Nitro
         public float NitroForceN = 5200f;
@@ -139,7 +140,7 @@ namespace LR.SharedPhysics
         float _nitroCharge;
         float _nitroLeft;
         float _limiterLock;
-        float _prevAccel;
+        float _prevAccel, _widen;
         float _spin;          // 0..1 patinaj durumu
         float _boost;         // turbo dolumu (TorqueScale carpanina eklenir)
         float _sinceLaunch;
@@ -178,6 +179,9 @@ namespace LR.SharedPhysics
         public float Boost01 { get { return _s == null || _s.TurboBoostMax <= 0f ? 0f : _boost / _s.TurboBoostMax; } }
         public bool NitroActive { get { return _nitroLeft > 0f; } }
         public float NitroCharge { get { return _nitroCharge; } }
+        /// <summary>Bu viteste yesil bolgenin alt siniri (hizli donen kisa viteslerde genisler).</summary>
+        public float PerfectMinNow { get { return _s.ShiftPerfectMin - _widen; } }
+        float GoodMinNow { get { return Math.Min(_s.ShiftGoodMin, _s.ShiftPerfectMin - _widen - 0.05f); } }
         public float NitroRemainingSec { get { return _nitroLeft; } }
         public bool GoSignaled { get { return _go; } }
         public bool Braking { get; private set; }
@@ -223,7 +227,7 @@ namespace LR.SharedPhysics
         public void Reset(DragCarSpec spec, float gripMultiplier)
         {
             _s = spec;
-            _grip = 1f - spec.TrackGripInfluence * (1f - gripMultiplier);
+            _grip = Math.Max(0.35f, 1f - spec.TrackGripInfluence * (1f - gripMultiplier));
             Phase = RacePhase.Staging;
             _go = false; _goClock = 0f; Braking = false; _armed = false; _rolled = false; EarlyReleaseCount = 0;
             _crossed = false; _crossClock = 0f;
@@ -237,7 +241,7 @@ namespace LR.SharedPhysics
             LaunchResult = LaunchQuality.None; LastShift = ShiftQuality.None;
             ShiftCount = 0; PerfectShiftCount = 0; FinishTimeSec = 0f; TrapSpeedKmh = 0f;
             ZeroTo100Sec = 0f; TopSpeedKmh = 0f;
-            _graceGear = 0; _aboveT = 0f; _lastShownN = 0f;
+            _graceGear = 0; _aboveT = 0f; _lastShownN = 0f; _widen = 0f;
             ShiftEvents = 0; BackfireEvents = 0; BlowOffEvents = 0;
         }
 
@@ -336,7 +340,13 @@ namespace LR.SharedPhysics
             float shown = rpm * (1f + _s.SpinRpmFlare * _spin);   // patinajda gorunen devir sicrar
             Rpm = shown > _s.RedlineRpm ? _s.RedlineRpm : shown;
             float shownN = Rpm / _s.RedlineRpm;
-            if (Gear != _graceGear) { _graceGear = Gear; _aboveT = 0f; _lastShownN = shownN; }
+            if (Gear != _graceGear) { _graceGear = Gear; _aboveT = 0f; _lastShownN = shownN; _widen = 0f; }
+            else if (_shiftLock <= 0f && !clutchSlip && shownN > _lastShownN)
+            {
+                float need = (shownN - _lastShownN) / dt * _s.ShiftWindowSec - (_s.ShiftPerfectMax - _s.ShiftPerfectMin);
+                if (need > 0.10f) need = 0.10f;
+                if (need > _widen) _widen = need;            // vites boyunca yalniz buyur: gosterge titremez
+            }
 
             // Vites yukseltme (gostergede gorulen devirle degerlendirilir)
             if (input.ShiftPressed && Gear < _s.GearRatios.Length && _shiftLock <= 0f && !clutchSlip)
@@ -495,17 +505,17 @@ namespace LR.SharedPhysics
             ShiftQuality q = EvaluateShift(n);
             if (q == ShiftQuality.Perfect) return q;
             float g = _s.ShiftGraceSec;
-            if (n < _s.ShiftPerfectMin && ratePerSec > 0f && n + ratePerSec * g >= _s.ShiftPerfectMin) return ShiftQuality.Perfect;
+            if (n < PerfectMinNow && ratePerSec > 0f && n + ratePerSec * g >= PerfectMinNow) return ShiftQuality.Perfect;
             if (n > _s.ShiftPerfectMax && aboveSec <= g) return ShiftQuality.Perfect;
-            if (q == ShiftQuality.Early && ratePerSec > 0f && n + ratePerSec * g >= _s.ShiftGoodMin) return ShiftQuality.Good;
+            if (q == ShiftQuality.Early && ratePerSec > 0f && n + ratePerSec * g >= GoodMinNow) return ShiftQuality.Good;
             return q;
         }
 
         public ShiftQuality EvaluateShift(float rpmNorm)
         {
-            if (rpmNorm >= _s.ShiftPerfectMin && rpmNorm <= _s.ShiftPerfectMax) return ShiftQuality.Perfect;
-            if (rpmNorm >= _s.ShiftGoodMin && rpmNorm <= _s.ShiftGoodMax) return ShiftQuality.Good;
-            return rpmNorm < _s.ShiftGoodMin ? ShiftQuality.Early : ShiftQuality.Late;
+            if (rpmNorm >= PerfectMinNow && rpmNorm <= _s.ShiftPerfectMax) return ShiftQuality.Perfect;
+            if (rpmNorm >= GoodMinNow && rpmNorm <= _s.ShiftGoodMax) return ShiftQuality.Good;
+            return rpmNorm < GoodMinNow ? ShiftQuality.Early : ShiftQuality.Late;
         }
 
         public float Torque(float rpm)

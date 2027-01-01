@@ -20,7 +20,9 @@ namespace LR.Game
         Shape _progFill, _pMark, _rMark, _needle;
         RectTransform _banner, _countRing, _needlePivot;
         Arc _ring, _greenArc, _redArc, _nitroRing, _rpmArc;
-        Shape _leftBg;
+        Shape _leftBg, _rightBg;
+        float _gearPunch;
+        int _cShiftNow = -1;
         HoldButton _left, _right;
         Image _nitroIcon;
         Shape[] _chev = new Shape[2];
@@ -33,6 +35,7 @@ namespace LR.Game
         static string Int(int v) { return v >= 0 && v < IntStr.Length ? IntStr[v] : v.ToString(); }
         int _cT1 = -1, _cT2 = -1, _cSpd = -1, _cGear = -99, _cCount = -99, _cGap = int.MinValue, _cNitroPct = -1, _cLeftState = -1, _cRightState = -1;
         int _cArc = -1, _cLimiter = -1;
+        float _cPMin = -1f;   // yesil yayin son cizilen alt siniri
         string _cLang, _cLeftLbl, _cLeftSub;
         bool _cMph;
         string[] _secCache = new string[10000];
@@ -49,6 +52,7 @@ namespace LR.Game
 
         void ResetHudCache()
         {
+            _cShiftNow = -1; _gearPunch = 0f; _gear.rectTransform.localScale = Vector3.one;
             _cT1 = _cT2 = _cSpd = _cNitroPct = _cLeftState = _cRightState = _cArc = _cLimiter = -1;
             _cGear = _cCount = -99; _cGap = int.MinValue;
             _cLeftLbl = null; _cLeftSub = null; _cCoach = null; _coach.text = "";
@@ -65,18 +69,18 @@ namespace LR.Game
             UI.Shadow(_sub);
             // ilerleme
             var bar = UI.Box(Root, "Prog", Anc.TL, 660, 24, 700, 10, Pal.Hex("0B0B0F", 0.72f));
-            bar.Border = 1.5f; bar.BorderColor = Pal.Hex("E3263A", 0.85f);
+            bar.Border = 1.5f; bar.BorderColor = Pal.Hex("FF6A1A", 0.85f);
             _progFill = UI.Box(bar.transform, "Fill", Anc.ML, 0, 0, 0, 10, Pal.Gold);
-            _progFill.SetGradient(Pal.Hex("F2B33D"), Pal.Hex("E3263A"));
+            _progFill.SetGradient(Pal.Hex("F2B33D"), Pal.Hex("FF6A1A"));
             _rMark = UI.Box(bar.transform, "R", Anc.ML, 0, 12, 14, 16, Pal.Grey, 8f);
-            _pMark = UI.Box(bar.transform, "P", Anc.ML, 0, -2, 18, 26, Pal.Red2, 10f);
+            _pMark = UI.Box(bar.transform, "P", Anc.ML, 0, -2, 18, 26, UIX.Neon, 10f);
             _pMark.Border = 2f; _pMark.BorderColor = Color.white;
             var dist = UI.Label(bar.transform, "D", Anc.TR, 0, 14, 120, 24, UI.FBold, 15, Pal.Hex("DFE4EC"), TextAnchor.MiddleRight);
             dist.name = "Dist";
             _gapLbl = UI.Label(Root, "Gap", Anc.TL, 660, 42, 520, 32, UI.FBlack, 22, Color.white, TextAnchor.MiddleLeft);   // ilerleme cubugunun alti, mesafe etiketiyle cakismaz
             UI.Shadow(_gapLbl);
             // kronometreler
-            _t1 = Stopwatch(20, Pal.Red2, 34);
+            _t1 = Stopwatch(20, UIX.Neon, 34);
             _t2 = Stopwatch(66, Pal.Grey, 28);
             // geri bildirim
             _fb = UI.Label(Root, "Fb", Anc.TC, 0, 214, 1000, 64,   // kalkis afisinin (96..206) altinda: ust uste binmez
@@ -95,22 +99,29 @@ namespace LR.Game
             UI.L(_banner, "race.release_hint", Anc.TC, 0, 66, 900, 36, UI.FBold, 19, Color.white, TextAnchor.MiddleCenter);
             _countRing = UI.Rect(Root, "CountRing"); UI.Place(_countRing, Anc.C, 0, -90, 230, 230);
             var cbg = UI.Box(_countRing, "Bg", Anc.C, 0, 0, 200, 200, new Color(0, 0, 0, 0.45f)); cbg.Circle = true;
-            _ring = UI.Ring(_countRing, "Ring", Anc.C, 0, 0, 228, 12, Pal.Red2);
+            _ring = UI.Ring(_countRing, "Ring", Anc.C, 0, 0, 228, 12, UIX.Neon);
             _count = UI.Label(_countRing, "N", Anc.C, 0, 0, 230, 200, UI.FBlack, 120, Color.white, TextAnchor.MiddleCenter);
             UI.Shadow(_count, 3f, 0.9f);
+            // GO!: ekranin ortasina carpan dev yazi, arkasinda egik serit
+            _go = UI.Rect(Root, "Go"); UI.Place(_go, Anc.C, 0, -60, 1400, 380);
+            _goBand = UI.Box(_go, "Band", Anc.C, 0, 0, 1400, 150, Pal.Green); _goBand.Skew = 40f;
+            _goText = UI.Label(_go, "T", Anc.C, 0, 0, 1400, 380, UI.FBlack, 300, Color.white, TextAnchor.MiddleCenter);
+            UI.Shadow(_goText, 6f, 0.75f);
+            _goText.text = Loc.T("race.go");
+            _go.gameObject.SetActive(false);
             _skip = UI.L(Root, "race.tap_skip", Anc.BC, 0, 424, 700, 40, UI.FXB, 22, new Color(1, 1, 1, 0.7f), TextAnchor.MiddleCenter, true);
 
             // devir saati
             var tach = UI.Rect(Root, "Tach"); UI.Place(tach, Anc.BC, 0, 10, 400, 400);   // devir saati tam boyut
-            var glow = UI.Ring(tach, "Glow", Anc.C, 0, 0, 392, 14, Pal.Hex("E3263A", 0.22f));
+            var glow = UI.Ring(tach, "Glow", Anc.C, 0, 0, 392, 14, Pal.Hex("FF6A1A", 0.22f));
             var tbg = UI.Box(tach, "Bg", Anc.C, 0, 0, 372, 372, Color.white); tbg.Circle = true;
             tbg.SetGradient(Pal.Hex("1A1C22", 0.86f), Pal.Hex("07080B", 0.92f));
-            var rim = UI.Ring(tach, "Rim", Anc.C, 0, 0, 380, 5, Pal.Hex("E3263A"));
-            var inner = UI.Ring(tach, "Inner", Anc.C, 0, 0, 200, 2, Pal.Hex("E3263A", 0.55f));
+            var rim = UI.Ring(tach, "Rim", Anc.C, 0, 0, 380, 5, Pal.Hex("FF6A1A"));
+            var inner = UI.Ring(tach, "Inner", Anc.C, 0, 0, 200, 2, Pal.Hex("FF6A1A", 0.55f));
             var outer = UI.Ring(tach, "Outer", Anc.C, 0, 0, 362, 2, new Color(1, 1, 1, 0.35f), TachFrom, TachTo);
             var track = UI.Ring(tach, "Track", Anc.C, 0, 0, 350, 10, new Color(1, 1, 1, 0.08f), TachFrom, TachTo);
             _rpmArc = UI.Ring(tach, "Rpm", Anc.C, 0, 0, 350, 10, new Color(1, 1, 1, 0.9f), TachFrom, TachTo);
-            _rpmArc.ColorA = new Color(1, 1, 1, 0.55f); _rpmArc.ColorB = Pal.Hex("FF4F60");
+            _rpmArc.ColorA = new Color(1, 1, 1, 0.55f); _rpmArc.ColorB = Pal.Hex("FF9A52");
             _greenArc = UI.Ring(tach, "Green", Anc.C, 0, 0, 350, 14, Pal.Green, TachFrom, TachTo);
             _redArc = UI.Ring(tach, "Red", Anc.C, 0, 0, 350, 14, Pal.Red2, Lerp(0.94f), TachTo);
             for (int i = 0; i <= 8; i++)
@@ -128,14 +139,14 @@ namespace LR.Game
                 }
             }
             _rpmLbl = UI.Label(tach, "x1000", Anc.C, 0, -64, 120, 24, UI.FBold, 14, Pal.Grey, TextAnchor.MiddleCenter);
-            _rpmLbl.text = "x1000 rpm";
+            UI.SetKey(_rpmLbl, "hud.rpm_unit");
             _needlePivot = UI.Rect(tach, "Needle"); UI.Place(_needlePivot, Anc.C, 0, 0, 10, 10);
             _needle = UI.Box(_needlePivot, "N", Anc.C, 0, 0, 160, 6, Color.white);
             _needle.rectTransform.pivot = new Vector2(0.06f, 0.5f);
             _needle.rectTransform.anchoredPosition = Vector2.zero;
-            _needle.SetGradient(Pal.Hex("FF4F60"), Pal.Hex("E3263A"));
+            _needle.SetGradient(Pal.Hex("FF9A52"), Pal.Hex("FF6A1A"));
             var hub = UI.Box(tach, "Hub", Anc.C, 0, 0, 34, 34, Pal.Hex("15161B")); hub.Circle = true;
-            hub.Border = 3f; hub.BorderColor = Pal.Hex("E3263A");
+            hub.Border = 3f; hub.BorderColor = Pal.Hex("FF6A1A");
             _speed = UI.Label(tach, "Spd", Anc.C, -48, 70, 170, 70, UI.FBlack, 54, Color.white, TextAnchor.MiddleRight);
             _unit = UI.Label(tach, "Unit", Anc.C, -48, 120, 170, 28, UI.FBold, 18, Pal.Grey, TextAnchor.MiddleRight);
             _gear = UI.Label(tach, "Gear", Anc.C, 94, 68, 76, 80, UI.FBlack, 62, Pal.Gold2, TextAnchor.MiddleCenter);   // hiz ile cakismaz (hiz: -133..37, vites: 56..132)
@@ -146,7 +157,7 @@ namespace LR.Game
             // sol buton: FREN/KALKIS KILIDI -> NITRO
             var lrt = UI.Place(UI.Rect(Root, "Left"), Anc.BL, 50, 50, 230, 230);
             _leftBg = lrt.gameObject.AddComponent<Shape>();
-            _leftBg.Circle = true; _leftBg.Border = 4f; _leftBg.BorderColor = Pal.Hex("E3263A");
+            _leftBg.Circle = true; _leftBg.Border = 4f; _leftBg.BorderColor = Pal.Hex("FF6A1A");
             _leftBg.raycastTarget = true;
             _left = lrt.gameObject.AddComponent<HoldButton>();
             _nitroRing = UI.Ring(lrt, "NRing", Anc.C, 0, 0, 226, 10, Pal.Gold);
@@ -157,8 +168,9 @@ namespace LR.Game
             // sag buton: GAZ -> VITES (beyaz oklar)
             var rrt = UI.Place(UI.Rect(Root, "Right"), Anc.BR, 50, 50, 240, 240);
             var rbg = rrt.gameObject.AddComponent<Shape>();
-            rbg.Circle = true; rbg.SetGradient(Pal.Hex("1A1C22", 0.78f), Pal.Hex("07080B", 0.86f)); rbg.Border = 4f; rbg.BorderColor = Pal.Hex("E3263A");
-            UI.Ring(rrt, "Glow", Anc.C, 0, 0, 262, 10, Pal.Hex("E3263A", 0.25f));
+            _rightBg = rbg;
+            rbg.Circle = true; rbg.SetGradient(Pal.Hex("1A1C22", 0.78f), Pal.Hex("07080B", 0.86f)); rbg.Border = 4f; rbg.BorderColor = Pal.Hex("FF6A1A");
+            UI.Ring(rrt, "Glow", Anc.C, 0, 0, 262, 10, Pal.Hex("FF6A1A", 0.25f));
             rbg.raycastTarget = true;
             _right = rrt.gameObject.AddComponent<HoldButton>();
             for (int i = 0; i < 2; i++)
@@ -186,7 +198,7 @@ namespace LR.Game
         {
             var row = UI.Rect(Root, "SW"); UI.Place(row, Anc.TR, 26, y, 260, 44);
             var plate = UI.Box(row, "Plate", Anc.C, -6, 0, 290, 50, Pal.Hex("0B0B0F", 0.72f), 12f);
-            plate.Border = 2f; plate.BorderColor = Pal.Hex("E3263A", 0.9f); plate.raycastTarget = false;
+            plate.Border = 2f; plate.BorderColor = Pal.Hex("FF6A1A", 0.9f); plate.raycastTarget = false;
             plate.transform.SetAsFirstSibling();
             var d = UI.Box(row, "Dot", Anc.ML, 0, 0, 14, 14, dot); d.Circle = true;
             var ring = UI.Ring(row, "Clock", Anc.ML, 24, 0, 30, 3, Color.white);
@@ -228,6 +240,28 @@ namespace LR.Game
         }
 
 
+        RectTransform _go;
+        Shape _goBand;
+        Text _goText;
+        float _punch;
+
+        /// <summary>GO!: 0,12 sn'de carparak gelir, kisa durur, hizlanarak sola kacip kaybolur (toplam 1,1 sn).</summary>
+        void AnimateGo(RaceStage st)
+        {
+            float t = _rc.Clock - RaceController.GoAt;
+            bool on = st == RaceStage.Racing && t >= 0f && t < 1.1f;
+            if (_go.gameObject.activeSelf != on) _go.gameObject.SetActive(on);
+            if (!on) return;
+            float slam = Mathf.Clamp01(t / 0.12f), hold = Mathf.Clamp01((t - 0.12f) / 0.6f), exit = Mathf.Clamp01((t - 0.72f) / 0.38f);
+            float s = Mathf.Lerp(2.6f, 1f, 1f - (1f - slam) * (1f - slam)) + 0.06f * hold;
+            _goText.rectTransform.localScale = Vector3.one * s;
+            _goText.rectTransform.anchoredPosition = new Vector2(-1500f * exit * exit, 0f);
+            _goBand.rectTransform.localScale = new Vector3(Mathf.Clamp01(t / 0.16f), 1f - 0.9f * exit, 1f);
+            _goBand.rectTransform.anchoredPosition = new Vector2(-900f * exit * exit, 0f);
+            var c = Color.white; c.a = Mathf.Clamp01(slam * 1.5f) * (1f - exit * exit); _goText.color = c;
+            var b = Pal.Green; b.a = 0.88f * (1f - exit); _goBand.color = b;
+        }
+
         void Update()
         {
             if (!Visible || _rc == null || _rc.S == null) return;
@@ -239,7 +273,8 @@ namespace LR.Game
             _skip.gameObject.SetActive(intro);
             bool pre = st == RaceStage.Countdown;
             _banner.gameObject.SetActive(pre && sim.Phase == RacePhase.Staging);
-            _countRing.gameObject.SetActive(pre || (st == RaceStage.Racing && _rc.Clock < RaceController.GoAt + 0.6f));
+            _countRing.gameObject.SetActive(pre);
+            AnimateGo(st);
             _left.gameObject.SetActive(!intro);
             _right.gameObject.SetActive(!intro);
 
@@ -253,12 +288,15 @@ namespace LR.Game
             }
             else if (n > 0)
             {
-                if (countChanged) { _count.text = Int(n); _count.fontSize = 120; _ring.ColorA = _ring.ColorB = Pal.Red2; _ring.SetVerticesDirty(); }
+                if (countChanged) { _count.text = Int(n); _count.fontSize = 120; _ring.ColorA = _ring.ColorB = UIX.Neon; _ring.SetVerticesDirty(); }
                 float frac = 1f - (_rc.Clock - (RaceController.GoAt - n)) % 1f;
                 _ring.SetFill(Mathf.Clamp01(frac));
             }
             else if (countChanged) { _count.text = Loc.T("race.go"); _count.fontSize = 84; _count.color = Pal.Green; _ring.ColorA = _ring.ColorB = Pal.Green; _ring.SetFill(1f); _ring.SetVerticesDirty(); }
             if (n > 0) _count.color = Color.white;
+            if (countChanged) _punch = 1f;                         // her sayi buyuk gelip yerine oturur
+            _punch = Mathf.Max(0f, _punch - Time.unscaledDeltaTime * 4.5f);
+            _count.rectTransform.localScale = Vector3.one * (1f + 0.85f * _punch * _punch);
 
             // ilerleme ve sureler
             var rv = _rc.S.MainRival;
@@ -295,17 +333,23 @@ namespace LR.Game
             _rpmArc.SetFill(shown);
             var spec = sim.Spec;
             int arcState = sim.Phase == RacePhase.Staging ? 0 : 1;
-            if (arcState != _cArc)
+            float pMin = arcState == 1 ? sim.PerfectMinNow : 0f;
+            if (arcState != _cArc || Mathf.Abs(pMin - _cPMin) > 0.004f)
             {
-                _cArc = arcState;
+                _cArc = arcState; _cPMin = pMin;
                 if (arcState == 0) SetArc(_greenArc, spec.LaunchPerfectMin, spec.LaunchPerfectMax);
-                else SetArc(_greenArc, spec.ShiftPerfectMin, spec.ShiftPerfectMax);
+                else SetArc(_greenArc, pMin, spec.ShiftPerfectMax);
             }
             int spd = Mathf.RoundToInt(GameSettings.SpeedValue(sim.SpeedKmh));
             if (spd != _cSpd) { _cSpd = spd; _speed.text = Int(spd); }
             if (_cMph != GameSettings.Mph) { _cMph = GameSettings.Mph; _unit.text = Loc.T(GameSettings.SpeedUnitKey); }
             int gear = sim.Phase == RacePhase.Staging ? -1 : sim.Gear;
-            if (gear != _cGear) { _cGear = gear; _gear.text = gear < 0 ? "N" : Int(gear); }
+            if (gear != _cGear) { _cGear = gear; _gear.text = gear < 0 ? "N" : Int(gear); if (gear > 1) _gearPunch = 1f; }
+            if (_gearPunch > 0f)                 // vites sayisi buyuyup yerine oturur
+            {
+                _gearPunch = Mathf.Max(0f, _gearPunch - Time.unscaledDeltaTime * 4.5f);
+                _gear.rectTransform.localScale = Vector3.one * (1f + 0.45f * _gearPunch * _gearPunch);
+            }
             int lim = sim.OnLimiter ? 1 : 0;
             if (lim != _cLimiter)
             {
@@ -322,7 +366,7 @@ namespace LR.Game
                 if (state != _cLeftState)
                 {
                     _cLeftState = state;
-                    _leftBg.BorderColor = state == 1 ? NitroBorder : RedBorder;
+                    _leftBg.BorderColor = state == 1 ? NitroBorder : EdgeBorder;
                     if (state == 1) _leftBg.SetGradient(NitroOnA, NitroOnB); else _leftBg.SetGradient(DarkA, DarkB);
                     _nitroRing.gameObject.SetActive(true);
                     _nitroIcon.gameObject.SetActive(true);
@@ -363,6 +407,19 @@ namespace LR.Game
                 _chev[1].gameObject.SetActive(rightState == 1);
             }
 
+            // vites ani: ibre yesildeyken sag dugme yesil yanar ve hafif nabiz atar
+            int now = sim.Phase == RacePhase.Racing && sim.Gear < sim.GearCount && !sim.Shifting
+                      && sim.RpmNormalized >= sim.PerfectMinNow && sim.RpmNormalized <= spec.ShiftPerfectMax ? 1 : 0;
+            if (now != _cShiftNow)
+            {
+                _cShiftNow = now;
+                if (now == 1) { _rightBg.BorderColor = Pal.Green; _rightBg.SetGradient(ShiftA, ShiftB); }
+                else { _rightBg.BorderColor = EdgeBorder; _rightBg.SetGradient(DarkA, DarkB); }
+            }
+            bool nitroReady = mode == LeftButtonMode.Nitro && sim.NitroCharge >= 1f && !sim.NitroActive;
+            float beat = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 9f);
+            _nitroIcon.rectTransform.localScale = Vector3.one * (nitroReady ? 1f + 0.14f * beat : 1f);
+
             SetCoach(CoachKey(sim, st, _rc.S.Tutorial));
 
             // geri bildirim animasyonu
@@ -379,11 +436,12 @@ namespace LR.Game
             if (sim.OnLimiter) _needlePivot.localRotation *= Quaternion.Euler(0, 0, Random.Range(-2f, 2f));
         }
 
-        static readonly Color NeedleA = Pal.Hex("FF4F60"), NeedleB = Pal.Hex("E3263A");
+        static readonly Color NeedleA = Pal.Hex("FF9A52"), NeedleB = Pal.Hex("FF6A1A");
         static readonly Color NitroOnA = new Color(0.22f, 0.85f, 1f, 0.55f), NitroOnB = new Color(0.04f, 0.31f, 0.54f, 0.6f);
         static readonly Color DarkA = Pal.Hex("1A1C22", 0.78f), DarkB = Pal.Hex("07080B", 0.86f);
-        static readonly Color LaunchA = Pal.Hex("FF4A5A", 0.95f), LaunchB = Pal.Hex("8A0010", 0.95f);
-        static readonly Color NitroBorder = Pal.Hex("9EEAFF"), RedBorder = Pal.Hex("E3263A"), GoldBorder = Pal.Hex("F2B33D");
+        static readonly Color LaunchA = Pal.Hex("FF8A3A", 0.95f), LaunchB = Pal.Hex("A63A06", 0.95f);
+        static readonly Color ShiftA = Pal.Hex("1E7F45", 0.92f), ShiftB = Pal.Hex("0B3A1F", 0.92f);
+        static readonly Color NitroBorder = Pal.Hex("9EEAFF"), EdgeBorder = Pal.Hex("FF6A1A"), GoldBorder = Pal.Hex("F2B33D");
 
         const int CoachRaces = 3;   // ilk uc yarista yonlendirme
 
@@ -403,7 +461,7 @@ namespace LR.Game
             }
             if (sim.Phase != RacePhase.Racing || sim.NitroActive) return "";
             if (!sim.GoSignaled) return sim.CrossedLine ? "" : "coach.brake";   // erken birakti: cizgiden once dur
-            if (sim.Gear < sim.GearCount && !sim.Shifting && n >= spec.ShiftPerfectMin - 0.02f) return "coach.shift";
+            if (sim.Gear < sim.GearCount && !sim.Shifting && n >= sim.PerfectMinNow - 0.02f) return "coach.shift";
             return sim.NitroCharge >= 1f ? "coach.nitro" : "";
         }
 

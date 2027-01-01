@@ -80,10 +80,10 @@ namespace LR.Game
         {
             var w = I;
             var t = Tracks.Get(id);
+            w.GarageClear(false);   // garaj kapanir, pist gorunur
             if (w.Current == t && w._root != null)
             {
-                w.GarageClear(false);   // gizlenen nesneler kopyalara gizli gecmesin
-                w.CameraSideClear(false);
+                w.CameraSideClear(false);   // gizlenen nesneler kopyalara gizli gecmesin
                 w.EnsureTiles(raceLengthM);
                 w.ExtendRow(raceLengthM);
                 w.SetupEnvironment(t);   // ayni bolge, farkli hava
@@ -127,15 +127,8 @@ namespace LR.Game
                         w._lightData.Add(new[] { -MiniJson.F(a, 0), MiniJson.F(a, 1), MiniJson.F(a, 2), MiniJson.F(a, 3), MiniJson.F(a, 4), MiniJson.F(a, 5), MiniJson.F(a, 6) });
                     }
             }
-            yield return w.LoadDetail("QuayPit", true);
-            if (t.Id == "bogaz") yield return w.LoadDetail("QuayTiming", false);
-            if (t.Id == "bogaz") yield return w.LoadDetail("Bosphorus34", false);
-            if (t.Id == "kadikoy") yield return w.LoadDetail("Moda34", false);
-            if (t.Id == "bogaz" || t.Id == "kadikoy") yield return w.LoadDetail("Kiyi34", false);   // karsi yaka: isikli tepeler
-            if (t.Id == "taksim") yield return w.LoadRow("Taksim34", "Taksim34B", 93.8f, raceLengthM);
-            if (t.Id == "beyoglu") yield return w.LoadRow("Pera34", "Pera34B", 82.8f, raceLengthM);
-            yield return w.LoadDetail("Seyirci34", false, o => w._crowd = o);
-            if (w._crowd != null) w._crowd.AddComponent<CrowdFlash>();
+            Crowd.Build(w._root.transform, "ExtrasSeyirci", 0f, -14f, 15f, 0.2f, 4.6f, 34, false);
+            yield return null;
             w.AddLights(0f);
             w.EnsureTiles(raceLengthM);
             w.SetupEnvironment(t);
@@ -156,8 +149,8 @@ namespace LR.Game
         IEnumerator LoadRow(string a, string b, float step, float raceLengthM)
         {
             _rowA = null; _rowB = null; _rowStep = step; _rowEnd = 1;
-            yield return LoadDetail(a, false, o => _rowA = o);
-            yield return LoadDetail(b, false, o => _rowB = o);
+            yield return LoadDetail(a, o => _rowA = o);
+            yield return LoadDetail(b, o => _rowB = o);
             if (_rowA == null || _rowB == null) yield break;
             _rowB.transform.localPosition = new Vector3(0f, 0f, step);
             for (int k = -2; k < 0; k++) CloneRow(k);
@@ -177,8 +170,7 @@ namespace LR.Game
             while ((_rowEnd + 0.5f) * _rowStep < raceLengthM + 230f) CloneRow(++_rowEnd);
         }
 
-        GameObject _pit, _crowd;
-        IEnumerator LoadDetail(string name, bool pit, System.Action<GameObject> loaded = null)
+        IEnumerator LoadDetail(string name, System.Action<GameObject> loaded = null)
         {
             var data = Resources.Load<TextAsset>("World/" + name);
             if (data == null) { Debug.LogError("Missing track detail: " + name); yield break; }
@@ -188,11 +180,6 @@ namespace LR.Game
             if (detail == null) yield break;
             detail.transform.SetParent(_root.transform, false);
             if (loaded != null) loaded(detail);
-            if (pit)
-            {
-                _pit = detail;
-                _pit.SetActive(false);
-            }
         }
 
         List<float[]> _lightData = new List<float[]>();
@@ -449,7 +436,7 @@ namespace LR.Game
                     Quad("Stage", new Vector3(lx, 0.011f, -0.75f), new Vector2(2.7f, 0.08f), Texture2D.whiteTexture, Vector2.one) })
                     q.transform.SetParent(_root.transform, true);
             }
-            BuildStartTree(new Vector3(-6.3f, 0f, 1.2f));
+            StartTower.Build(_root.transform, new Vector3(-6.75f, 0f, 2.8f));   // kameranin karsi tarafi: araclari kapatmaz
             // kalkis bolgesinde lastik izleri (koyu seritler)
             for (int i = -1; i <= 1; i += 2)
                 for (int k = -1; k <= 1; k += 2)
@@ -466,35 +453,9 @@ namespace LR.Game
                 }
         }
 
-        // yol kenarinda (kameranin karsi tarafi) isikli kalkis agaci: kamerayi kapatmaz
-        void BuildStartTree(Vector3 basePos)
-        {
-            var root = new GameObject("StartTree").transform;
-            root.SetParent(_root.transform, false);
-            root.position = basePos;
-            var dark = new Material(LRMaterials.Lit); dark.SetColor("_Color", new Color(0.05f, 0.05f, 0.055f)); dark.SetFloat("_Metallic", 0.6f); dark.SetFloat("_Glossiness", 0.5f);
-            Color[] cols = { new Color(1.6f, 1.6f, 1.5f), new Color(1.6f, 1.6f, 1.5f), new Color(2.4f, 1.1f, 0.12f), new Color(2.4f, 1.1f, 0.12f), new Color(2.4f, 1.1f, 0.12f), new Color(0.15f, 2.6f, 0.3f), new Color(0.5f, 0.02f, 0.02f) };
-            var mats = new Material[cols.Length];
-            for (int i = 0; i < cols.Length; i++)
-            {
-                mats[i] = new Material(LRMaterials.Lit);
-                mats[i].SetColor("_Color", cols[i] * 0.25f);
-                mats[i].SetColor("_EmissionColor", cols[i]);
-            }
-            Box(root, new Vector3(0f, 1.7f, 0f), new Vector3(0.16f, 3.4f, 0.16f), dark);
-            Box(root, new Vector3(0f, 3.35f, 0f), new Vector3(0.62f, 2.1f, 0.3f), dark);
-            for (int i = 0; i < cols.Length; i++)
-                for (int k = -1; k <= 1; k += 2)
-                {
-                    // iki yuz: yola (+X) ve kalkis cizgisine (-Z) bakan lambalar
-                    Box(root, new Vector3(0.16f, 4.2f - i * 0.27f, k * 0.09f), new Vector3(0.04f, 0.17f, 0.14f), mats[i]);
-                    Box(root, new Vector3(k * 0.15f, 4.2f - i * 0.27f, -0.16f), new Vector3(0.14f, 0.17f, 0.04f), mats[i]);
-                }
-        }
-
         static Mesh _cubeMesh;   // Unity'nin hazir kup meshi: paylasilir, bosaltmada silinmez
 
-        static void Box(Transform parent, Vector3 localPos, Vector3 size, Material m)
+        internal static void Box(Transform parent, Vector3 localPos, Vector3 size, Material m)
         {
             var c = GameObject.CreatePrimitive(PrimitiveType.Cube);
             Destroy(c.GetComponent<Collider>());
@@ -512,12 +473,7 @@ namespace LR.Game
             if (_finish != null) Destroy(_finish);
             _finish = new GameObject("Finish");
             _finish.transform.SetParent(_root.transform, false);
-            if (_crowd != null)   // bitiste ikinci seyirci grubu (flaslarini kendi kurar)
-            {
-                var fans = Instantiate(_crowd, _finish.transform);
-                fans.name = "ExtrasBitisSeyirci";
-                fans.transform.localPosition = new Vector3(0f, 0f, distance + 2f);
-            }
+            Crowd.Build(_finish.transform, "ExtrasBitisSeyirci", distance, -14f, 14f, -0.8f, 0.8f, 61, true);   // bitiste ikinci grup
             var line = Quad("FinishLine", new Vector3(0f, 0.012f, distance), new Vector2(10.5f, 1.2f), LRMaterials.Checker, new Vector2(30f, 4f));
             line.transform.SetParent(_finish.transform, true);
             // mesafe isaretleri: her 100 m'de serit kenarlarinda boyali enine cizgiler (cizgi sayisi = yuz metre)
@@ -613,7 +569,8 @@ namespace LR.Game
         {
             if (_probe == null) return;
             if (sliced && _probeId >= 0 && !_probe.IsFinishedRendering(_probeId)) return;   // onceki cekim surmekte
-            if (Follow != null) _probe.transform.position = new Vector3(0f, 1.2f, Follow.position.z + 10f);
+            if (_inGarage) _probe.transform.position = Stage.GaragePos + new Vector3(-1.9f, 1.3f, 2.6f);   // arabanin yaninda, icinde degil
+            else if (Follow != null) _probe.transform.position = new Vector3(0f, 1.2f, Follow.position.z + 10f);
             _probe.timeSlicingMode = sliced ? ReflectionProbeTimeSlicingMode.IndividualFaces : ReflectionProbeTimeSlicingMode.NoTimeSlicing;
             _probeId = _probe.RenderProbe();
             PushProbeBox();
@@ -641,13 +598,20 @@ namespace LR.Game
             if (_probe == null) return;
             Vector3 c = _probe.transform.position;
             Shader.SetGlobalVector("_LRProbeCenter", new Vector4(c.x, c.y, c.z, 1f));
+            if (_inGarage)
+            {
+                Vector3 g = Stage.GaragePos;
+                Shader.SetGlobalVector("_LRBoxMin", new Vector4(g.x - 7.6f, -0.02f, g.z - 6.9f, 1f));
+                Shader.SetGlobalVector("_LRBoxMax", new Vector4(g.x + 7.6f, 4.7f, g.z + 10f, 1f));
+                return;
+            }
             Shader.SetGlobalVector("_LRBoxMin", new Vector4(-10f, -0.02f, c.z - 80f, 1f));
             Shader.SetGlobalVector("_LRBoxMax", new Vector4(10f, 18f, c.z + 80f, 1f));
         }
 
         void Update()
         {
-            if (_root == null) return;
+            if (_root == null || _inGarage) return;   // garajda pist kapali
             Vector3 f = Follow != null ? Follow.position : Vector3.zero;
             // arka plan paralaksi: uzak siluet kamerayla yavasca kayar
             if (_backdrop != null) _backdrop.position = new Vector3(_backdrop.position.x, _backdrop.position.y, f.z * 0.88f);
@@ -687,7 +651,7 @@ namespace LR.Game
         public void Unload()
         {
             _lights.Clear(); _lightPos.Clear();
-            _garageHidden.Clear(); _pit = null; _crowd = null; _rowA = null; _rowB = null;
+            _rowA = null; _rowB = null;
             if (_root != null)
             {
                 // meshleri ve dokulari bosalt
@@ -755,38 +719,57 @@ namespace LR.Game
                 if (r.name.StartsWith("ExtrasPark", System.StringComparison.Ordinal)) r.gameObject.SetActive(on);
         }
 
-        /// <summary>Garajda pist suslemeleri (kiosk, agac, park etmis araclar) arac vitrininin onune girmesin diye gizlenir; yarista geri gelir.</summary>
+        bool _inGarage;
+
+        /// <summary>Garaj acikken pist butunuyle kapanir (cizim ve isik harcamaz); yarista geri gelir.</summary>
         public void GarageClear(bool on)
         {
-            if (_root == null) return;
-            if (_pit != null) _pit.SetActive(false);
-            // suslemeler yuklemede z parcalarina bolunur (Extras_0, Extras_1 ...): hepsi
-            foreach (var r in _root.GetComponentsInChildren<MeshRenderer>(true))
-                if (r.name.StartsWith("Extras", System.StringComparison.Ordinal)) r.enabled = !on;
-            // garaj vitrininin cevresindeki kucuk nesneler (direk, kiosk, bank, cop kutusu) kamerayla arac arasina girmesin
             if (on)
             {
-                var g = Stage.GaragePos;
-                foreach (var r in _root.GetComponentsInChildren<MeshRenderer>(false))
-                {
-                    if (!r.enabled) continue;
-                    var b = r.bounds;
-                    if (b.size.magnitude > 24f) continue;   // yol, zemin, bina cepheleri kalir
-                    float dx = b.center.x - g.x, dz = b.center.z - g.z;
-                    if (dx * dx + dz * dz > 9f * 9f) continue;
-                    r.enabled = false;
-                    _garageHidden.Add(r);
-                }
-                if (_pit != null) _pit.SetActive(true);
+                bool first = !_inGarage;
+                _inGarage = true;
+                if (_root != null) _root.SetActive(false);
+                if (_rain != null) _rain.gameObject.SetActive(false);
+                if (_snow != null) _snow.gameObject.SetActive(false);
+                GarageRoom.Show(true);
+                GarageEnvironment();
+                if (first) RefreshProbe(false);
+                return;
             }
-            else
+            if (!_inGarage) return;
+            _inGarage = false;
+            GarageRoom.Show(false);
+            if (_rain != null) _rain.gameObject.SetActive(true);
+            if (_snow != null) _snow.gameObject.SetActive(true);
+            if (_root != null)
             {
-                foreach (var r in _garageHidden) if (r != null) r.enabled = true;
-                _garageHidden.Clear();
+                _root.SetActive(true);
+                if (Current != null) SetupEnvironment(Current);
             }
+            _probeTimer = 0f;
         }
 
-        readonly List<Renderer> _garageHidden = new List<Renderer>();
+        /// <summary>Garajin ortam isigi: arabalar icin yumusak tavan isigi, sis ve yagmur yok.</summary>
+        void GarageEnvironment()
+        {
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.36f, 0.38f, 0.44f);
+            RenderSettings.ambientEquatorColor = new Color(0.27f, 0.23f, 0.21f);
+            RenderSettings.ambientGroundColor = new Color(0.09f, 0.09f, 0.10f);
+            RenderSettings.fog = false;
+            RenderSettings.reflectionIntensity = 1f;
+            if (_moon == null) return;
+            _moon.color = new Color(1f, 0.98f, 0.95f);
+            _moon.intensity = 0.80f;
+            _moon.transform.rotation = Quaternion.Euler(55f, 156f, 0f);   // tavandan, kamera tarafindan
+        }
+
+        /// <summary>LR neonu sonunce/yaninca govdedeki yansimayi yeniler (yalniz garajda, karelere yayarak).</summary>
+        public void GarageProbe()
+        {
+            if (_inGarage) RefreshProbe(true);
+        }
+
         readonly List<Renderer> _sideHidden = new List<Renderer>();
 
         /// <summary>Yaris kamerasi +X kaldiriminda: kamera ile seritler arasindaki kucuk nesneler (semsiye, sandalye, direk, kiosk) kadraji kapatmasin.</summary>

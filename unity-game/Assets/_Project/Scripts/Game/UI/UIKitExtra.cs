@@ -11,9 +11,54 @@ namespace LR.Game
     {
         // marka paleti
         public static readonly Color Carbon = Pal.Hex("0B0B0F");
-        public static readonly Color Crimson = Pal.Hex("E3263A");
+        public static readonly Color Crimson = Pal.Hex("FF6A1A");
         public static readonly Color Gold = Pal.Hex("F2B33D");
         public static readonly Color Snow = Pal.Hex("F5F5F7");
+        public static readonly Color Neon = Pal.Hex("FF6A1A");       // 3.0 arayuzunun turuncu neonu
+        public static readonly Color Coal = Pal.Hex("0C0D11");
+        public static readonly Color Dim = Pal.Hex("ACB2BE");
+
+        /// <summary>3.0 kutusu: egik koyu cam, altta ince turuncu cizgi.</summary>
+        public static Shape NeonBox(Transform p, string name, Anc a, float x, float y, float w, float h, float alpha = 0.82f)
+        {
+            var s = UI.Box(p, name, a, x, y, w, h, Pal.A(Coal, alpha), h * 0.22f);
+            s.raycastTarget = true;
+            // egik kutunun alt kenari sola kayiktir: cizgi de onunla kayar
+            UI.Box(s.transform, "Line", Anc.BC, -h * 0.11f, 0, w, 3f, Neon);
+            return s;
+        }
+
+        /// <summary>Ekran basligi: egik turuncu isaret + kalin italik yazi.</summary>
+        public static Text Title(Transform p, string key, float x, float y, float w)
+        {
+            UI.Box(p, "Mark", Anc.TL, x + 6f, y + 8f, 12, 46, Neon, 14f);
+            return UI.L(p, key, Anc.TL, x + 36f, y, w - 36f, 60, UI.FBlack, 46, Snow, TextAnchor.MiddleLeft, true);
+        }
+
+        /// <summary>Ortalanmis icerik sutunu: genis ekranda ekranin ortasinda, 16:9 ve 4:3'te kenardan kenara ayni yerde kalir.</summary>
+        public static RectTransform Column(Transform root, float w)
+        {
+            return UI.Place(UI.Rect(root, "Col"), Anc.TC, 0, 0, w, 1080);
+        }
+
+        /// <summary>Simge + tutar, dugmenin ortasinda (fiyat dugmeleri).</summary>
+        public static Text PriceLabel(Button b, string icon, string text, int size)
+        {
+            var rt = (RectTransform)b.transform;
+            float w = rt.sizeDelta.x, h = rt.sizeDelta.y, isz = h * 0.58f;
+            UI.Img(b.transform, "PIco", Anc.ML, h * 0.42f, 0, isz, isz, icon);
+            var t = UI.Label(b.transform, "Label", Anc.ML, h * 0.42f + isz + 8f, 0, w - h * 0.84f - isz - 8f, h - 10f, UI.FBlack, size, Snow, TextAnchor.MiddleCenter);
+            t.text = text;
+            return t;
+        }
+
+        /// <summary>Odulun en degerli parcasinin simgesi: kutu, Pro Kart, altin, jeton.</summary>
+        public static string RewardIcon(int crate, int proCard, int gold)
+        {
+            if (crate >= 0) return First(CratePath(crate), "Icons/set/sandik");
+            if (proCard >= 0) return PartIcon(proCard);
+            return gold > 0 ? "Icons/set/altin" : "Icons/set/nakit";
+        }
 
         public static readonly Vector4 PanelBorder = new Vector4(120, 110, 120, 110);
         const float PanelPad = 12f;        // Kit/panel kaynak gorselindeki saydam kenar payi (px)
@@ -70,7 +115,7 @@ namespace LR.Game
         public static Shape GlassRow(Transform p, string name, Anc a, float x, float y, float w, float h, Color stripe, float fillAlpha = 0.72f)
         {
             var s = UI.Box(p, name, a, x, y, w, h, Color.white, 0f, Mathf.Min(14f, h * 0.2f));
-            s.SetGradient(Pal.Hex("1A1A21", fillAlpha), Pal.A(Carbon, fillAlpha));
+            s.SetGradient(Pal.Hex("1D2029", fillAlpha), Pal.A(Coal, fillAlpha));
             s.Border = 1f; s.BorderColor = new Color(1f, 1f, 1f, 0.07f);
             s.LeftStripe = true; s.StripeColor = stripe; s.StripeWidth = 5f;
             return s;
@@ -287,11 +332,11 @@ namespace LR.Game
             return "Badges/lig_" + (league >= 4 ? league : Mathf.Clamp(league + 1, 1, 3));
         }
 
-        // VIP 1..10 -> vip_1..vip_5 (iki seviyede bir rozet); 0 = rozet yok
+        // USTA 1..10 -> vip_1..vip_10 (Romen rakami, iki seviyede bir renk); 0 = rozet yok
         public static string VipPath(int vip)
         {
             if (vip <= 0) return null;
-            return "Badges/vip_" + Mathf.Clamp((vip + 1) / 2, 1, 5);
+            return "Badges/vip_" + Mathf.Clamp(vip, 1, 10);
         }
 
         public static string AchievementPath(int index) { return "Badges/basarim_" + (index + 1).ToString("00"); }
@@ -342,12 +387,144 @@ namespace LR.Game
             box = UI.Box(p, name, anc, x, y, size, size, Pal.Hex("15151B", 0.95f), 0f, size * 0.12f);
             box.Border = 2f; box.BorderColor = Pal.A(Crimson, 0.85f);
             var img = string.IsNullOrEmpty(portrait) ? null : Portrait(box.transform, portrait, 2f);
-            if (img == null) Helmet(box.transform, size, a, b, flip);
+            if (img == null)
+            {
+                if (Has("Icons/set/profil")) UI.Img(box.transform, "Pr", Anc.C, 0, 0, size * 0.74f, size * 0.74f, "Icons/set/profil");
+                else Helmet(box.transform, size, a, b, flip);
+            }
             return img;
         }
 
         // yukseltme parcalari: Motor, Aktarma, Turbo, Nitro, Lastik, Suspansiyon, Fren, Aerodinamik
         public static readonly string[] PartIcons = { "motor", "sanziman", "turbo", "nitro", "lastik", "suspansiyon", "jant", "hiz" };
         public static string PartIcon(int part) { return "Icons/set/" + PartIcons[Mathf.Clamp(part, 0, PartIcons.Length - 1)]; }
+    }
+
+    /// <summary>Giris hareketi: oge kendi yerine kayarak ve belirerek gelir. Ekran kapanirsa oldugu gibi yerine oturur.</summary>
+    public sealed class SlideIn : MonoBehaviour
+    {
+        RectTransform _rt;
+        CanvasGroup _cg;
+        Vector2 _home, _off;
+        float _t, _dur;
+
+        public static void Play(RectTransform rt, float dx, float dy, float delay, float dur = 0.38f)
+        {
+            if (rt == null) return;
+            var s = rt.GetComponent<SlideIn>();
+            if (s == null)
+            {
+                s = rt.gameObject.AddComponent<SlideIn>();
+                s._rt = rt;
+                s._home = rt.anchoredPosition;
+                s._cg = rt.GetComponent<CanvasGroup>();
+                if (s._cg == null) s._cg = rt.gameObject.AddComponent<CanvasGroup>();
+            }
+            s._off = new Vector2(dx, dy);
+            s._t = -delay;
+            s._dur = Mathf.Max(0.05f, dur);
+            s.enabled = true;
+            s.Step(0f);
+        }
+
+        void Update() { Step(Time.unscaledDeltaTime); }
+
+        void Step(float dt)
+        {
+            if (_rt == null) return;
+            _t += dt;
+            float k = 1f - Mathf.Pow(1f - Mathf.Clamp01(_t / _dur), 4f);
+            _rt.anchoredPosition = _home + _off * (1f - k);
+            _cg.alpha = Mathf.Clamp01(k * 1.6f);
+            if (_t >= _dur) enabled = false;
+        }
+
+        void OnDisable()
+        {
+            if (_rt == null) return;
+            _rt.anchoredPosition = _home;
+            _cg.alpha = 1f;
+        }
+    }
+
+    /// <summary>Sayiyi 0'dan hedefe sayar (odul, toplam, istatistik).</summary>
+    public sealed class CountUp : MonoBehaviour
+    {
+        Text _x;
+        string _pre, _post;
+        long _to, _cur;
+        float _t, _dur;
+
+        public static void Play(Text x, long to, float delay, float dur = 0.6f, string pre = "", string post = "")
+        {
+            if (x == null) return;
+            var c = x.GetComponent<CountUp>();
+            if (c == null) c = x.gameObject.AddComponent<CountUp>();
+            c._x = x; c._to = to; c._pre = pre; c._post = post;
+            c._t = -delay; c._dur = Mathf.Max(0.05f, dur); c._cur = 0;
+            x.text = pre + Loc.Money(0) + post;
+            c.enabled = true;
+        }
+
+        void Update()
+        {
+            if (_x == null) return;
+            _t += Time.unscaledDeltaTime;
+            double k = Mathf.Clamp01(_t / _dur);
+            k = 1.0 - (1.0 - k) * (1.0 - k) * (1.0 - k);
+            long v = _t >= _dur ? _to : (long)(_to * k);
+            if (v != _cur) { _cur = v; _x.text = _pre + Loc.Money(v) + _post; }
+            if (_t >= _dur) enabled = false;
+        }
+
+        void OnDisable() { if (_x != null) _x.text = _pre + Loc.Money(_to) + _post; }
+    }
+
+    /// <summary>Kazanc akisi: birkac jeton bir noktadan toplam kutusuna ucar (host'un sol ustune gore konumlar).</summary>
+    public sealed class CoinStream : MonoBehaviour
+    {
+        const float Fly = 0.55f, Gap = 0.07f;
+        RectTransform[] _coins;
+        Vector2 _from, _to;
+        float _t;
+        int _landed;
+
+        public static void Play(RectTransform host, Vector2 from, Vector2 to, int n, float delay)
+        {
+            if (host == null || !UIX.Has("Icons/set/nakit")) return;
+            var s = host.gameObject.AddComponent<CoinStream>();
+            s._from = from; s._to = to; s._t = -delay;
+            s._coins = new RectTransform[n];
+            for (int i = 0; i < n; i++)
+            {
+                var im = UI.Img(host, "Coin", Anc.TL, from.x, from.y, 44, 44, "Icons/set/nakit");
+                im.gameObject.SetActive(false);
+                s._coins[i] = im.rectTransform;
+            }
+        }
+
+        void Update()
+        {
+            _t += Time.unscaledDeltaTime;
+            for (int i = _landed; i < _coins.Length; i++)
+            {
+                float k = (_t - i * Gap) / Fly;
+                var c = _coins[i];
+                if (c == null || k < 0f) continue;
+                if (k >= 1f)
+                {
+                    Destroy(c.gameObject);
+                    _landed = i + 1;
+                    if (i % 3 == 0 && AudioSynth.I != null) AudioSynth.I.Play(Sfx.Coin, 0.45f);
+                    continue;
+                }
+                if (!c.gameObject.activeSelf) c.gameObject.SetActive(true);
+                float e = k * k * (3f - 2f * k);
+                float x = Mathf.Lerp(_from.x, _to.x, e) + Mathf.Sin(k * Mathf.PI) * (i % 2 == 0 ? 70f : -40f);
+                float y = Mathf.Lerp(_from.y, _to.y, e);
+                c.anchoredPosition = new Vector2(x, -y);
+            }
+            if (_landed >= _coins.Length) Destroy(this);
+        }
     }
 }

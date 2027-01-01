@@ -1,58 +1,93 @@
-# Istanbul Street Racing 2.0: durum ve plan (27 Aralık 2026)
+# Istanbul Street Racing 3.0: baştan yazma planı (28 Aralık 2026)
 
-Hedef: Asphalt Street Storm hissine yaklaşan, çevrimdışı, yapay zekâya karşı mobil gece drag yarışı. Unity 6000.3.28f1.
+> Geçerli tek plan budur. `ANA_SARTNAME`, `DEVIR`, `DEVIR_2`, `DEVIR_3`, `ARAC_PLANI` arşivdir.
 
-> Geçerli tek durum belgesi budur. `ANA_SARTNAME`, `DEVIR`, `DEVIR_2`, `DEVIR_3` ve `ARAC_PLANI` arşivdir.
+**Hedef:** Asphalt Street Storm kalitesinde, kendi kimliği olan gece drag yarışı. Yama yok: menü, mekân, model, görsel ve yarış sunumu sıfırdan. Arabalar aynen kalır.
+**Durum:** 2.0.0 Unity'de derlendi, telefonda açıldı. Başlık kartının yan boşluğu kodda düzeltildi, telefonda görülmedi.
 
-## Kurallar
-- Tek dal `main`. Birleştirme ve yayın yalnız kullanıcı onayıyla. Force push ve geçmiş yazma yok (tek istisna: 27 Aralık 2026 ad temizliği, kullanıcı isteğiyle).
-- Gerçek araç markası ve gerçek para birimi yok. Para "Nakit", premium "Altın". Ruhsat yalnız 1'e 1 bahsin son adımı.
-- Her araçta siyah LENSTEDREAL plaka ve turuncu LR. LR havada durmaz, yüzeye oturur. ALAZ X1 gövdesi değişmez.
-- Stüdyo çizimi oyun ekranı diye sunulmaz. Doğrulanmayan şeye "çalışıyor" denmez. Kalan iş açıkça yazılır.
-- Yarışta durdurma yok. Basılı kalkış yeşilde tam başlar. Çentikli ekranlara sığar. Eski iyi özellikler bozulmaz.
-- Anahtar, parola ve keystore depoya girmez.
+## Değişmeyecek kurallar
+- 21 araç, siyah LENSTEDREAL plaka, turuncu elmas LR ve ALAZ X1 gövdesi aynı kalır. Eski kayıtlar (para, araç, yükseltme) korunur.
+- Gerçek araç markası ve para birimi yok. Para "Jeton", premium "Altın". Ruhsat yalnız 1'e 1 bahsin son adımı.
+- Başka oyunun görseli, modeli, arayüzü kopyalanmaz.
+- Yarışta durdurma yok; basılı kilit yeşilde tam kalkar. Hareket bulanıklığı düşük. Her ekran oranı ve çentik kenardan kenara dolar.
+- Çizim, oyun ekranı diye sunulmaz. Denenmeyen şeye "çalışıyor" denmez. Tek dal `main`, kayıtlar yalnız LenstedReal. Anahtar ve şifre depoya girmez.
 
-## Ana şartname ile fark
-`ANA_SARTNAME.md` altıgen LR ve kırmızı çerçeveli plaka ister. Kullanıcı 26 Aralık 2026'da görsel üzerinden **siyah plaka ve turuncu elmas LR**'yi seçti; geçerli olan budur. Şartnamedeki 15 araç artık 21'dir. Grafik hattı Built-in kalır (kullanıcı onayı, 27 Aralık 2026).
+## Ne kalır, ne gider
+| Kalır | Atılır, sıfırdan yapılır |
+|---|---|
+| 21 araç modeli, sürücü | Dört pistin bütün sokak modelleri (`beyoglu`, `taksim`, `kadikoy`, `bogaz`, `Pera34*`, `Taksim34*`, `Moda34`, `Bosphorus34`, `Kiyi34`, `Quay*`, `Seyirci34`) |
+| 15 rakip portresi | Düz fotoğraf cepheler (`cephe_*`, `f_*`, `dukkan_*`) ve perde dokusu |
+| İstanbul siluetleri (`arka_plan_82b5`, `arka_plan_9145`): uzak fon | Sokak fotoğrafı fonlar (`arka_plan_423e`, `arka_plan_df8d`) |
+| Asfalt, kaldırım, parke dokuları: kabartma ve pürüz eklenerek | 59 ikonun tamamı (kenardan kesik altın kutucuklar): sade tek renk çizgi set |
+| Fizik, ekonomi, kayıt, dört dil altyapısı | Arayüz kiti, paneller, düğmeler, bütün ekran düzenleri |
+| Motor sesleri, menü müziği | Mod kartları (içindeki arabalar bizim değil), harita kartları, yükleme resmi, altıgen `lr_logo` |
+| Lig rozetleri, LR sandıkları | Başarım, günlük ve sınıf rozetleri |
+| Yeni başlık kartı, LR açılış filmi | Araç küçük resimleri: yeni garajda yeniden çekilir |
 
-## Biten
-- 20 araç gövdesi yeniden (kabuk, oyma, kimlik), 21 araçta yeni plaka ve LR, garaj kartları.
-- Kalkış ve tepki, rakip dengesi, parça etkileri, kutu ekonomisi, imzalı yedek kodu, oyuncu adı, önizlemeli özelleştirme.
-- Özelleştirme 11 sekme: boya, jant, kaliper, aero, süspansiyon, çıkartma, cam filmi, koltuk, neon, far rengi, boya yüzeyi.
+Eski dosya, yenisi oyuna girip çalışmadan silinmez.
 
-## Sıradaki
-1. **Test**: GitHub Actions yeşil, Cloud Build, telefonda tam tur, ışık, ses, ısınma ve kare hızı.
-2. **E-posta**: bu oyunun kendi iletişim adresi (kullanıcı sonra verecek).
-3. **Sunucu ve yayın** (kullanıcı isteyince): çevrimiçi yarış, VIP, reklam, Play Store.
+## Görüntü yöntemi (asıl fark)
+1. **İşlenmiş ışık:** Sokak ve garajın ışığı, gölgesi ve renk yansıması ışın izlemeyle hesaplanıp ışık haritasına yazılır. Telefonda hesap yükü getirmez; eskisi yalnız basit nokta ışıktı.
+2. **Gerçek malzeme:** tuğla, taş, sıva, ahşap, metal, cam için renk + kabartma + pürüz.
+3. **Yansıma:** ıslak yol, cam ve boya bölgenin kendi ortamını yansıtır.
+4. **Detay katmanı:** kamera önünde gerçek geometri, arkada sadeleşen model, en uzakta fon.
+5. **Bütçe (hedef):** orta telefonda 60 kare/sn. Bölge başına ekranda en çok 250 bin üçgen, 150 çizim, 60 MB doku. Tutmazsa detay azalır, kare hızı azalmaz.
 
-## Doğrulanmadı
-C# derlemesi yalnız GitHub Actions ve Cloud Build'de görülür. Unity Editor ve telefonda henüz denenmedi. Oyun için iletişim e-postası kullanıcıdan bekleniyor. Yenilenen site sayfaları `github.io` deposuna ayrıca kopyalanmalı.
+## Aşamalar
+Her aşama: önce görsel → onay → oyuna ekleme → GitHub testi → Cloud Build → telefon kaydı.
 
-## Durum: 27 Aralık 2026 gece
-`backup/istanbul-built-in-handoff` dalı (44c0c6f) birleştirildi. **URP iptal: son tercih Built-in çizim hattı** (`DEVIR_3.md`). URP notları `DEVIR_2.md` arşivindedir.
+### 1. Garaj ve ana menü
+- Tuğla han garajı: neon LR, elmas tavan ışığı, takım tezgâhı, yerde park etmiş ikinci araç, pencerede Galata.
+- Araç ortada ve serbest. Altta Araçlar, Yükselt, Görünüm, Dükkân, Sezon. Sağda sıradaki rakip ve büyük YARIŞ düğmesi.
+- Parmakla döndürme, sekmeye göre kamera geçişi (yükseltmede motor, görünümde jant ve boya).
+- **Bitti sayılması:** 21 araç garajda doğru oturuyor, havada ya da kesik nesne yok, 20:9 / 16:9 / 4:3 dolu, menü 60 kare/sn.
 
-Bu turda yapılanlar:
-- Harita dokuları tek kopya (`scripts/worldforge/ortak.py`). `Resources/World` 122 MB'tan 46 MB'a indi.
-- Pera34 ve Taksim34 sokağı bütün parkura dizildi (`WorldManager.LoadRow`), ikinci blok çeşitleri `Pera34B`, `Taksim34B`.
-- Boğaz ve Kadıköy'ün karşı yakası: tepeler, ışıklı evler, iki cami, kuleler (`Kiyi34`).
-- Düz fotoğraf cepheler 3B kabartma oldu; ağaç, palmiye ve park araçları yenilendi (`scripts/worldforge/kabartma.py`).
-- Sokak lambaları galerideki sakin mavi geceye göre ayarlandı.
-- GitHub derleme hedefi API 36; DragChecks ve FrameChecks `check.yml` içinde.
+### 2. Yeni arayüz dili ve bütün ekranlar
+Siyah, beyaz, LR turuncusu; büyük italik başlık, az kutu, araç hep görünür. Eski kırmızı-altın çerçeve hiçbir ekranda kalmaz.
+- Yarış seçimi: yana kayan büyük kartlar, görselleri kendi arabalarımız ve bölgelerimizden.
+- Araçlar, Yükselt, Görünüm (11 bölüm altta), Dükkân, Sezon, Profil, Ligler, Ayarlar, Posta, Bahis, Sonuç, bütün pencereler, yükleme.
+- **Bitti sayılması:** dört dilde taşma yok, eski görsel yok, her düğme doğru yere gidiyor.
 
-Harita üretim sırası: `full_patch` > `ortak.py` > `kabartma.py` > `city.py` > `ortak.py`. `surfaces34.py` zemini ayrı üretir.
+### 3. Bölgeler (her biri ayrı teslim)
+1. **Beyoğlu:** taş cepheler, cumba, balkon, vitrin, nostaljik tramvay, Galata Kulesi.
+2. **Boğaz:** rıhtım, yalılar, köprü ayağı, hareketli ışıklı köprü, vapur, karşı kıyı.
+3. **Kadıköy:** sahil yolu, çay bahçesi, iskele, martı, Haydarpaşa yönü.
+4. **Taksim:** meydan, geniş cadde, modern cepheler, ekranlar.
+- 800 metre boyunca aynı bina yan yana tekrar etmez. Dört araçlı yarışta şerit boş. Seyirci gerçek 3B gövde ve hareketli.
 
-İkinci tur (27 Aralık gece):
-- Hava sistemi `Weather.cs`: açık, ıslak, yağmur, kar, sis. Üç saatte bir değişir, tutuşu ve görüntüyü etkiler; kariyerde bölgenin kendi havası.
-- Seyirciler `Seyirci34` ve telefon flaşları `CrowdFlash.cs`, start ve bitişte.
-- Boya yüzeyi: parlak, metalik, mat, inci (11. özelleştirme sekmesi).
-- Eğitim yarışı (Nasıl Oynanır penceresinden), 30 günlük sezon döngüsü.
-- Yağmur ve kalabalık sesleri bağlandı; dosyaları vardı, çalınmıyordu.
-- Dört araçlı yarışta sol şeridi kapatan park araçları gizleniyor.
-- Platin lig rozeti; Elmas ve Efsane doğru rozeti kullanıyor. Koleksiyon başarımı 21 araca çıktı.
-- Metinler: Türkçede "kalkış" ve "mükemmel" tek terim; dört dil 508 anahtar. Türkçe dışı dillerde İngilizce başlık kartı.
+### 4. Yarış sunumu
+- Kalkış öncesi yeni açılar, yarışta araca kilitli alçak yan kamera, nitroda yaklaşma, bitişte ağır çekim. Sarsıntı ve bulanıklık düşük.
+- Yeni gösterge: büyük devir kadranı, yeşil bölge, vites, nitro, rakip farkı; araçları kapatmaz.
+- Lastik dumanı, egzoz alevi, nitro, su sıçraması, yağmur, kar, sis yeniden.
 
-Son kontrol (27 Aralık gece): C# ve shader dosyaları gözden geçirildi. Fizik ve ekonomi testleri JavaScript çevirisiyle koşuldu: 173 öz test, 126 pist senaryosu, 378 yarış grubu, 0 hata. Sürüm 2.0.0 / kod 200.
+### 5. Kariyer
+- Dört bölge, her bölgede kendi rakipleri, ara hedefler ve patron yarışı. 15 portreli rakip korunur, araya isimli kısa yarışlar eklenir.
+- Son ödül ALAZ X1. Mevcut kariyer ilerlemesi yeni haritaya taşınır.
 
-Denenmedi: Unity derlemesi, shader derlemesi, telefon, kare hızı. Önizlemeler çevrimdışı çizimdir.
+### 6. Ses ve his
+- Eksik ortam sesleri, vites ve nitro katmanları, menü geçişleri, titreşim ayarı.
 
-Kalan: telefonda ışık, ses ve performans ayarı; bu oyuna ait iletişim e-postası (`Legal.cs`); sunucu, çevrimiçi yarış, VIP, reklam ve Play Store (kullanıcı isteyince).
+### 7. Son kontrol ve yayın hazırlığı
+- Baştan sona tur, ısınma, kare hızı, bellek, uygulama boyutu, eski kayıtla açılış.
+- Eski dosyaların silinmesi, oyunun kendi e-postası, mağaza görselleri gerçek oyun ekranından.
+- Çevrimiçi yarış, VIP, reklam ve Play Store kullanıcı isteyince.
+
+## Kontrol listesi (her görselde, göndermeden önce)
+Havada nesne, iç içe geçme, kesik kenar, tekrar eden bina, okunmayan ya da çakışan yazı, kumlanma, yanlış LR, yabancı araç, boş kenar.
+
+## Yapılan
+- Başlık kartı 21:9 tek parça, her oranda dolu.
+- Garaj modeli ve ana menü tasarımı çizildi (`scripts/garaj/garaj.py`); oyunda değil.
+
+## 31 Aralık durumu ve kalan sıra
+
+Kararlar: para adı Jeton; LR logosu, araç değişim animasyonu ve LR filmi kalır; "Studio" adı mobil oyunda geçmez; araç modellerine dokunulmaz.
+
+1. Dört yeni sokağı oyuna bağla, eski sokak dosyalarını yenisi çalışınca kaldır.
+2. Açılış: LR filmi, ilk açılışta dil seçimi, başlık filmi, devir çubuklu yükleme.
+3. Liftteki araba mantığı: son kullanılan araç ya da sıradaki hedef.
+4. Resimler: jeton, başlık kartları, çıkartmalar, bayraklar, araç içi ekranlar, 15 rakip.
+5. Tüm menüler ve yarış göstergesi aynı turuncu-siyah-beyaz stile.
+6. Denge (ölçüldü): 1. viteste yeşil bölge 0,05-0,18 sn, çok kısa; 5. rakipten sonra eşit araçla orta oyuncu neredeyse hiç kazanamıyor; kariyer 15 yarışla kısa; yarışta müzik yok.
+7. Yeni içerik: kaybedilen aracı geri alma, ödünç araçlı seri, kurallı turnuva, hava ve lastik seçimi.
+8. Test dalı, Actions yeşil, telefonda deneme, sonra main.

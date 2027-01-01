@@ -187,6 +187,51 @@ namespace LR.Game
         }
 
         // ---------- karartma gecisi
+        // ---------- egik panjur gecisi
+        const int Slats = 7;
+        RectTransform[] _slat;
+
+        /// <summary>close: egik seritler ekrani tamamen kapatir; sonra close = false ile ayni yonde akip acilir.</summary>
+        public IEnumerator Shutter(bool close)
+        {
+            float w = Mathf.Max(1920f, FadeLayer.rect.width), h = Mathf.Max(1080f, FadeLayer.rect.height) + 8f;
+            const float skew = 260f;
+            float step = (w + skew) / Slats;
+            if (_slat == null)
+            {
+                _slat = new RectTransform[Slats];
+                for (int i = 0; i < Slats; i++)
+                {
+                    var s = UI.Box(FadeLayer.parent, "Slat" + i, Anc.C, 0, 0, 10, 10, i % 3 == 1 ? UIX.Neon : UIX.Coal, skew);
+                    s.raycastTarget = false;
+                    _slat[i] = s.rectTransform;
+                    _slat[i].SetAsLastSibling();
+                }
+            }
+            for (int i = 0; i < Slats; i++)
+            {
+                _slat[i].gameObject.SetActive(true);
+                _slat[i].sizeDelta = new Vector2(step + 3f, h);
+            }
+            if (close) AudioSynth.I.Play(Sfx.Whoosh, 0.6f);
+            const float dur = 0.24f, lag = 0.022f;
+            float t = 0f, end = dur + lag * Slats;
+            while (true)
+            {
+                for (int i = 0; i < Slats; i++)
+                {
+                    float q = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - i * lag) / dur));
+                    float dir = (i & 1) == 0 ? 1f : -1f;
+                    float y = close ? dir * h * (1f - q) : -dir * h * q;
+                    _slat[i].anchoredPosition = new Vector2((i + 0.5f) * step - (w + skew) * 0.5f, y);
+                }
+                if (t >= end) break;
+                t += Mathf.Min(Time.unscaledDeltaTime, 0.05f);   // agir karede ziplamaz
+                yield return null;
+            }
+            if (!close) for (int i = 0; i < Slats; i++) _slat[i].gameObject.SetActive(false);
+        }
+
         public IEnumerator FadeTo(float a, float dur)
         {
             _fade.raycastTarget = a > 0.01f;
@@ -221,7 +266,7 @@ namespace LR.Game
             int slot = _toastSlots.IndexOf(false);
             if (slot < 0) { slot = _toastSlots.Count; _toastSlots.Add(true); } else _toastSlots[slot] = true;
             var bg = UI.Box(ToastLayer, "Toast", Anc.TC, 0, -90, 760, 78, achievement ? new Color(0.96f, 0.96f, 0.97f) : Pal.A(Pal.Ink, 0.94f), 0f, 14f);
-            bg.Border = 2f; bg.BorderColor = achievement ? Pal.Gold : Pal.Red2;
+            bg.Border = 2f; bg.BorderColor = achievement ? Pal.Gold : UIX.Neon;
             if (achievement) UI.Img(bg.transform, "I", Anc.ML, 18, 0, 52, 52, "Icons/icon_kupa");
             var t = UI.Label(bg.transform, "T", Anc.ML, achievement ? 84 : 24, 0, achievement ? 650 : 712, 66, UI.FXB, 26, achievement ? Pal.Ink : Color.white, TextAnchor.MiddleLeft);
             t.text = text;
@@ -263,9 +308,12 @@ namespace LR.Game
                 fi.sprite = frame; fi.type = Image.Type.Sliced; fi.raycastTarget = true;
                 fi.pixelsPerUnitMultiplier = 1.15f;
             }
-            else UI.Box(panel.transform, "TopLine", Anc.TL, 0, 0, w, 4, Pal.Red2);
+            else UI.Box(panel.transform, "TopLine", Anc.TL, 0, 0, w, 4, UIX.Neon);
             if (!string.IsNullOrEmpty(titleKey))
-                UI.L(panel.transform, titleKey, Anc.TL, 34, 18, w - 140, 60, UI.FBlack, 38, Color.white, TextAnchor.MiddleLeft, true);
+            {
+                UI.Box(panel.transform, "Mark", Anc.TL, 42, 28, 11, 40, UIX.Neon, 12f);
+                UI.L(panel.transform, titleKey, Anc.TL, 70, 18, w - 180, 60, UI.FBlack, 38, UIX.Snow, TextAnchor.MiddleLeft, true);
+            }
             GameObject self = go;
             if (closeButton)
             {

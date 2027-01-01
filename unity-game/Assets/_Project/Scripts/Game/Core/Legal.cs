@@ -21,7 +21,7 @@ namespace LR.Game
         public const string LicensesUrl = BaseUrl + "/licenses.html";
         public const string Contact = "contact.derbyarena@proton.me";
         public const string Developer = "Lenstedreal";
-        public const string Updated = "2026-12-26";
+        public const string Updated = "2026-12-31";
 
         public enum Kind { Paragraph, Heading, SubHeading, Bullet, LicenceText }
 
@@ -164,8 +164,8 @@ Veri sorumlusu, oyunun geliştiricisi Lenstedreal'dir. Gizlilikle ilgili sorular
 
 Kaldığın yerden devam edebilmen için oyun şunları telefonunda, bu uygulamaya ayrılmış alanda saklar:
 
-- Profil kaydı (profil.json ve yedeği profil.bak.json): oyuncu adı, nakit ve altın, seviye ve XP, sahip olduğun araçlar ile yükseltmeleri ve renkleri, kariyer ilerlemesi, günlük görevler ve günlük ödül serisi, başarımlar, kutular, sezon kartı, istatistikler (yarış, galibiyet, en iyi süreler) ve son yarışlarının listesi.
-- Ayarlar (Android uygulama tercihleri): dil, grafik kalitesi, kare hızı, hız birimi, görüntü efektleri, ses düzeyleri, titreşim ve ilk açılış işareti.
+- Profil kaydı (profil.json ve yedeği profil.bak.json): oyuncu adı, jeton ve altın, seviye ve XP, sahip olduğun araçlar ile yükseltmeleri ve renkleri, ruhsatla kaybettiğin araçlar, kariyer ilerlemesi, günlük görevler ve günlük ödül serisi, başarımlar, kutular, sezon kartı, istatistikler (yarış, galibiyet, en iyi süreler) ve son yarışlarının listesi.
+- Ayarlar (Android uygulama tercihleri): dil, grafik kalitesi, kare hızı, hız birimi, görüntü efektleri, ses düzeyleri, titreşim, ilk açılış işareti ve yarım kalan ruhsat yarışının işareti.
 - Hata günlüğü (hata.log): oyunda bir hata olursa hata mesajı, cihaz modeli, Android sürümü ve grafik yongasının adı bu dosyaya yazılır. Dosya 256 KB'yi geçince silinip yeniden başlar. Telefonda kalır; oyun onu hiçbir yere göndermez.
 
 Bu bilgilerin hiçbiri bize ya da başkasına gönderilmez. Telefonunda Android yedeklemesi açıksa Android, uygulama verilerini kendi yedeğine (ör. Google hesabındaki cihaz yedeği) alabilir; bu yedeği Android ve yedekleme hizmeti yönetir, biz göremeyiz.
@@ -176,7 +176,7 @@ Ayarlar › Hesap & Kayıt › Yedek Kodunu Kopyala, profil kaydının tamamın�
 
 ## Telefondan okunanlar
 
-- İlk açılışta dili önceden seçmek için telefonun dili okunur.
+- Grafik ayarını ve açılış filmini cihaza göre seçmek için bellek miktarı, ekran kartı seviyesi ve ekran boyutu telefonda okunur; hiçbir yere gönderilmez.
 - Uygun grafik kalitesini önermek için telefonun bellek miktarı okunur. Bu bilgi saklanmaz ve gönderilmez; yalnızca seçilen kalite kalır.
 - Titreşim yalnızca yarış sırasındaki kısa geri bildirimler içindir. Ayarlar › Ses › Titreşim'den kapatabilirsin.
 
@@ -206,7 +206,7 @@ Avrupa Ekonomik Alanı'nda ya da Birleşik Krallık'ta yaşıyorsan GDPR kapsam�
 
 ## Çocuklar
 
-Oyun 13 yaşından küçük çocuklara yönelik değildir. Oyun kişisel veri toplamaz; reklam, sohbet ve satın alma içermez. Ebeveyn ya da veli olarak bir sorun görürsen bize yazabilirsin.
+Oyun 13 yaşından küçük çocuklara yönelik değildir. Oyunda yalnızca oyun içi jetonla oynanan kurgusal bahis ve ruhsat yarışları vardır; ayrıntılar Kullanım Koşulları'ndadır. Oyun bize kişisel veri göndermez; reklam, sohbet ve satın alma içermez. Ebeveyn ya da veli olarak bir sorun görürsen bize yazabilirsin.
 
 ## Oyun motoru
 
@@ -228,8 +228,8 @@ The controller is the game's developer, Lenstedreal. For privacy questions and d
 
 So that you can carry on where you left off, the game keeps the following on your phone, in the storage set aside for this app:
 
-- The profile save (profil.json and its backup profil.bak.json): player name, cash and gold, level and XP, the cars you own with their upgrades and colours, career progress, daily tasks and the daily reward streak, achievements, crates, the season pass, statistics (races, wins, best times) and the list of your recent races.
-- Settings (Android app preferences): language, graphics quality, frame rate, speed unit, screen effects, volume levels, vibration and a first-launch flag.
+- The profile save (profil.json and its backup profil.bak.json): player name, tokens and gold, level and XP, the cars you own with their upgrades and colours, the cars you lost in pink-slip races, career progress, daily tasks and the daily reward streak, achievements, crates, the season pass, statistics (races, wins, best times) and the list of your recent races.
+- Settings (Android app preferences): language, graphics quality, frame rate, speed unit, screen effects, volume levels, vibration, a first-launch flag and a marker for an unfinished pink-slip race.
 - Error log (hata.log): if an error happens in the game, the error message, the device model, the Android version and the graphics chip name are written to this file. The file is cleared once it passes 256 KB. It stays on the phone; the game never sends it anywhere.
 
 None of this is sent to us or anyone else. If Android backup is turned on for your phone, Android may include the app data in its own backup (for example the device backup in your Google account); that backup is run by Android and the backup service, and we cannot see it.
@@ -240,7 +240,7 @@ Settings › Account & Save › Copy Backup Code turns your whole profile save i
 
 ## What the game reads on your phone
 
-- On first launch the phone's language is read to preselect the game language.
+- Memory size, graphics level and screen size are read on the phone to pick graphics settings and the opening film; they are not sent anywhere.
 - The phone's memory size is read to suggest a suitable graphics quality. It is not stored or sent; only the chosen quality is kept.
 - Vibration is used only for short feedback during races. You can turn it off in Settings › Sound › Vibration.
 
@@ -270,7 +270,7 @@ If you live in the European Economic Area or the UK, you also have the GDPR righ
 
 ## Children
 
-The game is not directed at children under 13. It collects no personal data and contains no ads, chat or purchases. If you are a parent or guardian and something concerns you, write to us.
+The game is not directed at children under 13. It contains fictional bets and pink-slip races played only with in-game tokens; see the Terms of Use for details. It sends us no personal data and contains no ads, chat or purchases. If you are a parent or guardian and something concerns you, write to us.
 
 ## Game engine
 
@@ -294,9 +294,52 @@ Oyun 13 yaşından küçük çocuklara yönelik değildir. 18 yaşından küçü
 - Oyunu tersine mühendislikle incelemek (yasanın açıkça izin verdiği durumlar hariç).
 - Değiştirilmiş uygulama veya hile aracı kullanıp bunu paylaşmak.
 
-## Oyun içi değerler, bahis ve ruhsat yarışları
+## Jeton, altın ve oyun içi değerler
 
-Nakit, altın, XP, araçlar, yükseltmeler, kutular ve sezon kartı ödülleri yalnızca oyunda kazanılan ve kullanılan değerlerdir; gerçek parayla satın alınamaz, parasal değerleri yoktur, satılamaz ve paraya çevrilemez. 1v1 bahis modu ve onun son basamağı olan ruhsatına yarış, yalnızca bu oyun içi değerlerle yapay zekâ rakiplere karşı oynanan kurgusaldır; gerçek para, kumar veya gerçek ödül içermez.
+Jeton, altın, XP, araçlar, ruhsatlar, yükseltmeler, kutular ve sezon kartı ödülleri yalnızca oyunda kazanılır ve yalnızca oyunda kullanılır.
+
+- Bu sürümde hiçbiri gerçek parayla satın alınamaz.
+- Parasal değerleri yoktur; paraya, kripto varlığa, hediye kartına ya da gerçek bir ödüle çevrilemez.
+- Oyuncular arasında satılamaz ve devredilemez. Oyun dışında satmaya ya da takas etmeye çalışmak bu koşullara aykırıdır.
+- Altın, dükkânda oyun içi jetona çevrilebilir; jeton doğrudan altına çevrilemez.
+
+## Bahis yarışı
+
+1v1 bahis, yapay zekâ rakibe karşı oyun içi jetonla oynanan kurgusal bir yarış modudur. Gerçek para, gerçek ödül ya da kumar hizmeti içermez.
+
+- En düşük bahis 5.000 jetondur. Üst sınır B sınıfında 150.000, A sınıfında 350.000, S sınıfında 600.000 jetondur. Elindeki jetondan fazlasını koyamazsın.
+- Yarış başlamadan çekilirsen ya da süren dolarsa bahis iptal olur, jetonun eksilmez.
+- Bahis, geri sayım bitip yarış başlarken jetonundan ayrılır. Kazanırsan bahsin iki katını alırsın; kaybedersen koyduğun jeton gider.
+- Rakip çekilirse yarış yapılmaz; bahsin yarısı kadar jeton kazanırsın ve kendi jetonun sende kalır.
+- Rakibin bahsi görmesi, artırması ya da çekilmesi oyunun yapay zekâsıyla belirlenir ve rastlantı payı içerir. Yarışın sonucunu ise kalkışın, vites zamanlaman, nitro kullanımın, aracın, rakibin sürüşü ve zemin belirler.
+- Yarış başladıktan sonra oyundan çıkarsan koyduğun jeton geri verilmez.
+
+4 oyunculu yarışta giriş jetonu ödenir ve ödül bitiriş sırasına göre dağıtılır. Bu moddaki rakipler de yapay zekâdır.
+
+## Ruhsatına yarış
+
+Ruhsatına yarış, bahsin en yüksek basamağından sonra gelen son seçenektir. Ruhsat, oyundaki sanal aracı temsil eder; gerçek bir araçla ya da belgeyle ilgisi yoktur.
+
+- Yarıştan önce hangi aracı kaybedebileceğin gösterilir ve ayrıca onayın istenir. Onaylamazsan araç ortaya konmaz.
+- Yalnızca aynı sınıftaki ve gücü yakın araçlar arasında yapılır. Garajındaki son aracı ortaya koyamazsın.
+- Kazanırsan rakibin aracı senin olur; o araç sende zaten varsa karşılığında jeton alırsın.
+- Kaybedersen aracın garajından çıkar. Onu istediğin zaman oyun içi jetonla geri alabilirsin; süre sınırı yoktur. Birden çok araç kaybettiysen sıra en son kaybettiğinden başlar.
+- Yarış başladıktan sonra oyunu kapatırsan yarış kaybedilmiş sayılır.
+
+## Kutular ve olasılıklar
+
+Kutular oyunda kazanılır ya da oyunda kazanılan jeton ve altınla açılır; bu sürümde gerçek parayla satılmaz. İçerikleri şöyledir:
+
+- Bronz: 10.000–20.000 jeton ve %25 olasılıkla Pro Kart, %75 olasılıkla 1–3 altın.
+- Gümüş: 35.000–65.000 jeton ve %60 olasılıkla Pro Kart, %40 olasılıkla 5 altın.
+- Altın: 60.000–100.000 jeton, 5–10 altın ve kesin olarak 1 Pro Kart.
+- Alınabilecek Pro Kart kalmadıysa kart yerine ek jeton verilir.
+
+## Dengeli oyun
+
+Oyundaki bahis eğlence içindir. Burada kazanmak gerçek bahiste ya da kumarda kazanacağın anlamına gelmez. Bahis modunu oynamak zorunda değilsin; kariyer, hızlı yarış ve diğer modlardan da jeton kazanabilirsin. Oyun seni rahatsız ediyorsa ara ver; ebeveynler çocuklarının oyun süresini ve hangi oyunları oynadığını takip etmelidir.
+
+## Kayıt ve denge
 
 İlerlemen telefonunda saklanır; oyunu kaldırır ya da uygulamanın depolamasını temizlersen kaybolur ve geri getirilemez. Yedek kodunu saklamak senin sorumluluğundadır. Oyun dengesi için değerlerin miktarları ve kazanılma koşulları güncellemelerle değişebilir.
 
@@ -346,9 +389,52 @@ The game is not directed at children under 13. If you are under 18, you should p
 - Reverse-engineer the game (except where the law expressly allows it).
 - Use or share modified versions of the app or cheat tools.
 
-## In-game values, bets and pink-slip races
+## Tokens, gold and in-game values
 
-Cash, gold, XP, cars, upgrades, crates and season pass rewards are values earned and used only inside the game; they cannot be bought with real money, have no monetary value and cannot be sold or exchanged for money. The 1v1 bet mode and its last step, the pink-slip race, are fictional and played against AI rivals with these in-game values only; they involve no real money, gambling or real prizes.
+Tokens, gold, XP, cars, pink slips, upgrades, crates and season pass rewards are earned only in the game and used only in the game.
+
+- In this version none of them can be bought with real money.
+- They have no monetary value and cannot be exchanged for money, crypto assets, gift cards or any real prize.
+- They cannot be sold or transferred between players. Trying to sell or trade them outside the game breaches these terms.
+- Gold can be exchanged for in-game tokens in the shop; tokens cannot be exchanged directly for gold.
+
+## Bet races
+
+The 1v1 bet is a fictional race mode played with in-game tokens against an AI rival. It involves no real money, no real prizes and no gambling service.
+
+- The lowest bet is 5,000 tokens. The upper limit is 150,000 in class B, 350,000 in class A and 600,000 in class S. You cannot stake more tokens than you have.
+- If you back out before the race starts, or your time runs out, the bet is cancelled and you lose no tokens.
+- The stake is taken from your tokens when the countdown ends and the race starts. If you win you receive twice the stake; if you lose, the tokens you staked are gone.
+- If the rival backs out there is no race; you earn tokens equal to half the stake and keep your own.
+- Whether the rival calls, raises or backs out is decided by the game's AI and includes an element of chance. The race itself is decided by your launch, your shift timing, your use of nitro, your car, the rival's driving and the road surface.
+- If you leave the game after the race has started, the tokens you staked are not returned.
+
+In 4-player races you pay an entry fee in tokens and the prize depends on the finishing order. The rivals in this mode are AI too.
+
+## Pink-slip races
+
+The pink-slip race is the last option, after the highest step of the bet. A pink slip stands for a virtual car in the game; it has nothing to do with a real vehicle or document.
+
+- Before the race you are shown which car you could lose and asked for a separate confirmation. Without it, no car is staked.
+- It is only possible between cars of the same class and similar performance. You cannot stake the last car in your garage.
+- If you win, the rival's car is yours; if you already own that car you receive tokens instead.
+- If you lose, the car leaves your garage. You can buy it back with in-game tokens whenever you like; there is no time limit. If you have lost several cars, they come back starting with the most recent.
+- If you close the game after the race has started, the race counts as lost.
+
+## Crates and odds
+
+Crates are earned in the game or opened with tokens and gold earned in the game; in this version they are not sold for real money. They contain:
+
+- Bronze: 10,000–20,000 tokens, plus a 25% chance of a Pro Card or a 75% chance of 1–3 gold.
+- Silver: 35,000–65,000 tokens, plus a 60% chance of a Pro Card or a 40% chance of 5 gold.
+- Gold: 60,000–100,000 tokens, 5–10 gold and one guaranteed Pro Card.
+- If there is no Pro Card left for you to receive, extra tokens are given instead.
+
+## Balanced play
+
+Betting in this game is for entertainment. Winning here does not mean you would win at real betting or gambling. You never have to play the bet mode; career, quick race and the other modes also earn tokens. Take a break if the game upsets you; parents should keep an eye on how long their children play and which games they play.
+
+## Progress and balance
 
 Your progress is stored on your phone; if you uninstall the game or clear the app's storage it is lost and cannot be restored. Keeping your backup code safe is up to you. Amounts and earning conditions may change in updates for game balance.
 
