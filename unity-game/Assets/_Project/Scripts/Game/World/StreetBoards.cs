@@ -1,5 +1,6 @@
 // LR / Istanbul Sokak Yarislari - Yol kenari LED seridi: futbol sahasindaki gibi yaris boyunca kesintisiz, seyircinin onunde.
-// Uc gorsel sirayla dizilir ve birkac saniyede bir hep birlikte kayarak degisir. Butun serit dort mesh: kasa ve uc ekran.
+// Gercek saha panosu gibi hic bos durmaz: reklamlar dikey doner, ardindan butun serit boydan boya akar; GO ve bitiste parlar.
+// Tek doku (3 reklam yan yana, 3 satir) ve tek malzeme: hareket yalniz doku kaydirmasidir.
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -8,14 +9,13 @@ namespace LR.Game
 {
     public sealed class StreetBoards : MonoBehaviour
     {
-        const float X = -5.45f, High = 0.95f, Len = High * 6.4f, Bottom = 0.20f, Gap = 0.06f;   // m; gorsel 1024x160
-        const float Hold = 4.5f, Slide = 0.45f;                                                  // sn
+        const float X = -5.45f, High = 0.95f, Len = High * 6.4f, Bottom = 0.20f;   // m; bir reklam 1024x160
+        const float Hold = 2.2f, Roll = 0.55f, Flow = 4.2f;                        // sn: bekleme, dikey donus, akis
         const float Glow = 1.05f;
 
-        readonly Material[] _mats = new Material[3];
-        readonly Texture2D[] _tex = new Texture2D[3];
-        int _turn;
+        Material _mat;
         float _t;
+        static float Ease(float p) { p = Mathf.Clamp01(p); return p * p * (3f - 2f * p); }
 
         public static void Build(Transform parent, float distance)
         {
@@ -26,49 +26,55 @@ namespace LR.Game
 
         void Make(float distance)
         {
-            string[] names = { "World/led_runner", Loc.Lang == "tr" ? "World/led_oyun_tr" : "World/led_oyun_en", "World/led_lr" };
+            float from = -3f * Len, to = distance + 24f;
+            int n = Mathf.CeilToInt((to - from) / (3f * Len));
             var box = new MeshData();
-            var face = new[] { new MeshData(), new MeshData(), new MeshData() };
-            float y0 = Bottom, y1 = Bottom + High, from = -3f * (Len + Gap), to = distance + 16f;
-            int i = 0;
-            for (float z = from; z < to; z += Len + Gap, i++)     // ekran yola (+x) bakar; +z kadrajin sagi: yazi soldan saga okunur
-                face[i % 3].Quad(new Vector3(X, y0, z), new Vector3(X, y0, z + Len), new Vector3(X, y1, z + Len), new Vector3(X, y1, z), Vector3.right);
-            box.Box(new Vector3(X - 0.16f, 0.10f, from), new Vector3(X - 0.01f, y1 + 0.05f, from + i * (Len + Gap)));
+            var face = new MeshData();
+            // ekran yola (+x) bakar; +z kadrajin sagi: yazi soldan saga okunur. Her parca uc reklam tasir
+            for (int i = 0; i < n; i++)
+            {
+                float a = from + i * 3f * Len, b = a + 3f * Len;
+                face.Quad(new Vector3(X, Bottom, a), new Vector3(X, Bottom, b), new Vector3(X, Bottom + High, b), new Vector3(X, Bottom + High, a), Vector3.right, 1f / 3f);
+            }
+            box.Box(new Vector3(X - 0.16f, 0.10f, from), new Vector3(X - 0.01f, Bottom + High + 0.05f, from + n * 3f * Len));
             var dark = new Material(LRMaterials.Lit);
             dark.SetColor("_Color", new Color(0.05f, 0.05f, 0.055f)); dark.SetFloat("_Metallic", 0.4f); dark.SetFloat("_Glossiness", 0.5f); dark.SetColor("_EmissionColor", Color.black);
             box.Spawn(transform, "Kasa", dark);
-            for (int k = 0; k < 3; k++)
-            {
-                _tex[k] = Resources.Load<Texture2D>(names[k]);
-                var m = new Material(LRMaterials.Lit);
-                m.SetColor("_Color", Color.black); m.SetFloat("_Metallic", 0f); m.SetFloat("_Glossiness", 0.35f);
-                m.SetColor("_EmissionColor", new Color(Glow, Glow, Glow));
-                _mats[k] = m;
-                face[k].Spawn(transform, "Ekran" + k, m);
-            }
-            Show();
-        }
-
-        void Show()
-        {
-            for (int k = 0; k < 3; k++) if (_mats[k] != null && _tex[(k + _turn) % 3] != null) _mats[k].SetTexture("_EmissionMap", _tex[(k + _turn) % 3]);
+            _mat = new Material(LRMaterials.UnlitS);
+            var tex = Resources.Load<Texture2D>(Loc.Lang == "tr" ? "World/led_serit_tr" : "World/led_serit_en");
+            if (tex != null) _mat.SetTexture("_EmissionMap", tex);
+            _mat.SetColor("_EmissionColor", new Color(Glow, Glow, Glow));
+            face.Spawn(transform, "Ekran", _mat);
         }
 
         void Update()
         {
+            if (_mat == null) return;
             _t += Time.deltaTime;
-            if (_t < Hold) return;
-            // kapanip acilan gecis: yarisinda gorsel degisir
-            float p = (_t - Hold) / Slide;
-            if (p >= 0.5f && p - Time.deltaTime / Slide < 0.5f) { _turn = (_turn + 1) % 3; Show(); }
-            float e = Glow * (p >= 1f ? 1f : Mathf.Abs(p - 0.5f) * 2f);
-            for (int k = 0; k < 3; k++) if (_mats[k] != null) _mats[k].SetColor("_EmissionColor", new Color(e, e, e));
-            if (p >= 1f) _t = 0f;
+            const float Turn = Hold + Roll, Cycle = 3f * Turn + Flow;
+            float t = Mathf.Repeat(_t, Cycle), u = 0f, v;
+            if (t < 3f * Turn)                                   // uc reklam sirayla asagidan yukari doner
+            {
+                int k = (int)(t / Turn);
+                v = (k + Ease((t - k * Turn - Hold) / Roll)) / 3f;
+            }
+            else { v = 0f; u = Ease((t - 3f * Turn) / Flow); }   // butun serit bir tam tur akar
+            _mat.SetTextureOffset("_EmissionMap", new Vector2(u, v));
+
+            float glow = Glow;
+            var rc = RaceController.I;
+            if (rc != null)
+            {
+                float since = rc.Clock - RaceController.GoAt;
+                bool go = rc.StageNow == RaceStage.Racing && since >= 0f && since < 1f;
+                if (go || rc.StageNow == RaceStage.Finishing) glow *= 1.25f + 0.55f * Mathf.Sin((go ? since : _t) * 24f);
+            }
+            _mat.SetColor("_EmissionColor", new Color(glow, glow, glow));
         }
 
         void OnDestroy()
         {
-            foreach (var m in _mats) if (m != null) Destroy(m);
+            if (_mat != null) Destroy(_mat);
         }
 
         sealed class MeshData
@@ -77,12 +83,12 @@ namespace LR.Game
             readonly List<Vector2> _uv = new List<Vector2>();
             readonly List<int> _t = new List<int>();
 
-            public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n)
+            public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n, float vTop = 1f)
             {
                 int s = _v.Count;
                 _v.Add(a); _v.Add(b); _v.Add(c); _v.Add(d);
                 for (int i = 0; i < 4; i++) _n.Add(n);
-                _uv.Add(new Vector2(0f, 0f)); _uv.Add(new Vector2(1f, 0f)); _uv.Add(new Vector2(1f, 1f)); _uv.Add(new Vector2(0f, 1f));
+                _uv.Add(new Vector2(0f, 0f)); _uv.Add(new Vector2(1f, 0f)); _uv.Add(new Vector2(1f, vTop)); _uv.Add(new Vector2(0f, vTop));
                 // on yuz n yonunden gorunsun
                 if (Vector3.Dot(Vector3.Cross(b - a, c - a), n) > 0f) { _t.Add(s); _t.Add(s + 1); _t.Add(s + 2); _t.Add(s); _t.Add(s + 2); _t.Add(s + 3); }
                 else { _t.Add(s); _t.Add(s + 2); _t.Add(s + 1); _t.Add(s); _t.Add(s + 3); _t.Add(s + 2); }

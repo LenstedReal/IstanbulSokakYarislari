@@ -26,7 +26,8 @@ namespace LR.Game
             new Color32(255, 172, 71, 255), new Color32(237, 249, 255, 255), new Color32(90, 237, 255, 255), new Color32(255, 90, 111, 255),
             new Color32(158, 255, 148, 255), new Color32(255, 136, 237, 255), new Color32(255, 237, 136, 255) };
         static readonly Color32 Dark = new Color32(45, 46, 51, 0), Glass = new Color32(28, 30, 34, 0), Steel = new Color32(186, 188, 191, 0),
-            Jean = new Color32(43, 49, 65, 0), Black = new Color32(41, 41, 43, 0), Screen = new Color32(178, 202, 230, 255), Amber = new Color32(255, 168, 65, 255);
+            Jean = new Color32(43, 49, 65, 0), Black = new Color32(41, 41, 43, 0), Screen = new Color32(178, 202, 230, 255), Amber = new Color32(255, 168, 65, 255),
+            FlagOrange = new Color32(255, 130, 40, 0), FlagDark = new Color32(30, 30, 34, 0);
 
         MeshRenderer _mr;
         MaterialPropertyBlock _pb;
@@ -170,7 +171,13 @@ namespace LR.Game
                         pal[5] = Screen;
                         Add(_parts[Phone][0], 3f, 1f, ph, st, who, pal);
                     }
-                    else if (st == 4) Add(_parts[Flag][0], 3f, 1f, ph, st, who, pal);
+                    else if (st == 4)
+                    {
+                        // bayrak hep LR renklerinde (turuncu-siyah elmas): hicbir ulke bayragina benzemez
+                        bool dark = (m & 1) == 0;
+                        pal[1] = dark ? FlagDark : FlagOrange; pal[5] = dark ? FlagOrange : FlagDark;
+                        Add(_parts[Flag][0], 3f, 1f, ph, st, who, pal);
+                    }
                 }
             }
             // bariyer: parcanin onu +z, yola (+x) cevrilir
@@ -225,9 +232,9 @@ namespace LR.Game
                     case RaceStage.Racing:
                     case RaceStage.Finishing:
                         pass = 1f;
-                        if (_line) { want = 0.45f; speed = 2f; }
+                        if (_line) { want = 0.72f; speed = 2f; }
                         else if (_finish) want = Mathf.Abs(cp.z - transform.position.z) < 70f ? 1f : 0.35f;                  // arabalar yaklasinca ayaga kalkar
-                        else { want = since < 4f ? 1f : 0.4f; speed = 6f; }                                              // GO: patlama
+                        else { want = since < 4f ? 1f : 0.72f; speed = 6f; }                                              // GO: patlama
                         break;
                     case RaceStage.Done: want = _finish ? 1f : 0.3f; break;
                 }

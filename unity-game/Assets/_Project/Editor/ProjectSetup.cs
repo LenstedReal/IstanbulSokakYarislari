@@ -275,7 +275,7 @@ namespace LR.EditorTools
             if (assetPath.StartsWith("Assets/_Project/Resources/World/led_") || assetPath.StartsWith("Assets/_Project/Resources/World/start_"))   // yol kenari panolari: egik bakista okunsun
             {
                 var led = (TextureImporter)assetImporter;
-                led.mipmapEnabled = true; led.wrapMode = TextureWrapMode.Clamp; led.filterMode = FilterMode.Trilinear; led.anisoLevel = 8;
+                led.mipmapEnabled = true; led.maxTextureSize = 4096; led.wrapMode = assetPath.Contains("led_serit") ? TextureWrapMode.Repeat : TextureWrapMode.Clamp; led.filterMode = FilterMode.Trilinear; led.anisoLevel = 8;
                 led.npotScale = TextureImporterNPOTScale.None; led.textureCompression = TextureImporterCompression.CompressedHQ;
                 return;
             }

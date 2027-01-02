@@ -22,4 +22,11 @@ def start():      # start tabelasi: elmas LR logosu ve 3-2-1-GO ekranlari (LED n
     for ad,t,zem,ren,sz in(('3','3',(10,8,6),(255,120,16),900),('2','2',(10,8,6),(255,120,16),900),('1','1',(10,8,6),(255,120,16),900),('go','GO!',(6,64,24),(130,255,140),640)):
         im=Image.new('RGB',(1792,1024),zem);ImageDraw.Draw(im).text((880,512),t,font=ImageFont.truetype(A+'Fonts/Montserrat-BlackItalic.ttf',sz),fill=ren,anchor='mm');kaydet(im,ad,896,512)
     y,x=np.mgrid[0:1024,0:1792];k=((x//128+y//128)%2)[...,None]*np.array([235,232,224])+12;kaydet(Image.fromarray(k.clip(0,255).astype('u1')),'bekle',896,512)
-if __name__=='__main__':yap();start()
+def serit():      # tek akan doku: 3 reklam yan yana, 3 satir; her satir bir reklam kaymis (dikey donus)
+    for dil in('tr','en'):
+        k=[Image.open(A+f'World/led_{n}.png') for n in('runner','oyun_'+dil,'lr')];o=Image.new('RGB',(W*3,H*3))
+        for r in range(3):
+            for c in range(3):o.paste(k[(c+r)%3],(c*W,(2-r)*H))      # alt satir (v=0) ilk sira
+        o.save(A+f'World/led_serit_{dil}.png',optimize=True)
+    for n in('runner','oyun_tr','oyun_en','lr'):os.remove(A+f'World/led_{n}.png')
+if __name__=='__main__':yap();serit();start()
