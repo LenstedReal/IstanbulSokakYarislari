@@ -782,6 +782,20 @@ namespace LR.Game
             if (on && look != null) SetMatColor("drl", look.LightHex);
         }
 
+        // ---------- bitisten sonra serbest akis ve fren
+        bool _coast;
+        float _coastV, _coastA, _coastV0, _coastOm;
+
+        public void BeginCoast(float speed)
+        {
+            _coast = true; _coastV = _coastV0 = speed; _coastA = 0f;
+            _coastOm = Sim != null && Sim.SpeedMs > 1f ? Sim.WheelOmegaFree / Sim.SpeedMs : 3f;
+        }
+
+        public void EndCoast() { _coast = false; }
+
+        public void Coast(float speed, float accel) { _coastV = speed; _coastA = accel; }
+
         // ---------- canli guncelleme
         void LateUpdate()
         {
@@ -790,7 +804,14 @@ namespace LR.Game
             float speed = 0f, accel = 0f, omFree, omDrive;
             bool shifting = false, nitro = false;
             float spin = 0f, rpmN = 0f;
-            if (Sim != null && !Shown)
+            if (_coast && !Shown)
+            {
+                speed = _coastV; accel = _coastA;
+                omFree = omDrive = _coastV * _coastOm;
+                rpmN = 0.12f + 0.45f * Mathf.Clamp01(_coastV / Mathf.Max(10f, _coastV0));
+                if (_voice != null) { _voice.Rpm = Mathf.Lerp(700f, 7200f, rpmN); _voice.Load = 0.08f; _voice.Boost = 0f; }
+            }
+            else if (Sim != null && !Shown)
             {
                 speed = Sim.SpeedMs; accel = Sim.AccelMs2;
                 omFree = Sim.WheelOmegaFree; omDrive = Sim.WheelOmegaDrive;

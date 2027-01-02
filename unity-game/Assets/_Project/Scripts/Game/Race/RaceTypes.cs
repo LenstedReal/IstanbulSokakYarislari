@@ -28,6 +28,7 @@ namespace LR.Game
         public AIDriver Ai;
         public int Place;
         public bool Dq;
+        public float CoastV = -1f, CoastM, CoastZ, CoastT;   // bitisten sonra: yalniz gorsel hiz ve alinan yol (sonucu degistirmez)
         public float PrevDist;       // onceki fizik adimindaki mesafe (gorsel ara degerleme)
     }
 

@@ -189,6 +189,8 @@ namespace LR.Game
             var track = Tracks.Get(s.TrackId);
             e.Spec.TrackLengthM = s.Distance;
             e.Sim = new DragSimulation();
+            e.CoastV = -1f;
+            if (e.Rig != null) e.Rig.EndCoast();
             if (s.Rule == RaceRule.NoNitro) { e.Spec.NitroStartCharge = 0f; e.Spec.NitroChargePerPerfect = 0f; }
             // ozel lastik yalniz bolge ekraninda secilir; usta rakip de dogru lastigi takar
             var ty = e.Player ? s.Tyre : (s.Tyre != Tyre.Street && e.Skill >= 0.5f ? Weather.Best(track, s.Weather) : Tyre.Street);
@@ -389,7 +391,7 @@ namespace LR.Game
                     }
                 }
                 float alpha = Mathf.Clamp01((float)_acc);
-                foreach (var e in S.Entries) if (e.Rig != null) e.Rig.transform.position = new Vector3(e.LaneX, 0f, CarZ(e, alpha));
+                foreach (var e in S.Entries) if (e.Rig != null && e.CoastV < 0f) e.Rig.transform.position = new Vector3(e.LaneX, 0f, CarZ(e, alpha));
                 WatchPlayer(me);
                 if (CheckFinish(me)) break;
                 yield return null;
@@ -401,6 +403,33 @@ namespace LR.Game
             StageNow = RaceStage.Done;
             AudioSynth.I.RaceMusic(false);
             UIRoot.I.Go("results", result, false);
+        }
+
+        /// <summary>Cizgiyi gecen arac yerinde donmaz: bir an serbest akar, sonra fren yapip durur. Sure ve siralama bitmis olur, yalniz gorunum.</summary>
+        void Update()
+        {
+            if (S == null || (StageNow != RaceStage.Racing && StageNow != RaceStage.Finishing && StageNow != RaceStage.Done)) return;
+            float dt = Time.deltaTime;
+            foreach (var e in S.Entries)
+            {
+                if (e.Rig == null || e.Sim == null) continue;
+                if (e.CoastV < 0f)
+                {
+                    if (e.Sim.Phase != RacePhase.Finished && StageNow != RaceStage.Done) continue;
+                    e.CoastV = Mathf.Max(0f, e.Sim.SpeedMs); e.CoastM = 0f;
+                    e.CoastZ = e.Rig.transform.position.z;
+                    e.Rig.BeginCoast(e.CoastV);
+                    e.CoastT = 0f;
+                }
+                e.CoastT += dt;
+                float brake = Mathf.Lerp(1.5f, 27f, Mathf.Clamp01((e.CoastT - 0.45f) / 0.7f));      // m/s2: once gaz kesilir, sonra fren
+                float v = Mathf.Max(0f, e.CoastV - brake * dt);
+                e.CoastM += (e.CoastV + v) * 0.5f * dt;
+                float acc = dt > 0f ? (v - e.CoastV) / dt : 0f;
+                e.CoastV = v;
+                e.Rig.transform.position = new Vector3(e.LaneX, 0f, e.CoastZ + e.CoastM);
+                e.Rig.Coast(v, v > 0.05f ? acc : 0f);
+            }
         }
 
         IEnumerator WaitShot(float dur)
@@ -514,7 +543,7 @@ namespace LR.Game
                 StageNow = RaceStage.Finishing;
                 bool allDone = true;
                 foreach (var e in S.Entries) if (e.Sim.Phase != RacePhase.Finished) allDone = false;
-                _finishWait = allDone ? 1.2f : 2.4f;
+                _finishWait = allDone ? 2.6f : 3.0f;      // cizgiyi gecis ve fren gorulsun
                 if (!_slowmo) Stage.I.FinishShot(me.Rig.transform);
             }
             return false;

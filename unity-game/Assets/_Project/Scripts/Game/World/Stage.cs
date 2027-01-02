@@ -367,6 +367,12 @@ namespace LR.Game
         {
             Mode = CamMode.Finish;
             _follow = target;
+            // gecis o anki kadrajdan baslar: sicrama olmaz
+            _finT = 0f;
+            _finOff = Cam.transform.position - target.position;
+            Vector3 f = Cam.transform.forward;
+            float d = Mathf.Abs(f.x) > 0.05f ? (target.position.x - Cam.transform.position.x) / f.x : 8f;
+            _finLook = _finOff + f * Mathf.Clamp(d, 3f, 30f);
         }
 
         /// <summary>Darbe sayaci (0..1): darbe artirir, zaman azaltir. Sarsinti sayacin karesidir: sert baslar, cabuk diner.</summary>
@@ -516,13 +522,20 @@ namespace LR.Game
             if (Post != null) Post.SpeedBlur = GameSettings.MotionBlur ? Mathf.Clamp01((speed - 30f) / 70f) * 0.22f : 0f;   // eskisinin ~%20'si: goz yormaz
         }
 
+        float _finT;
+        Vector3 _finOff, _finLook;
+
         void UpdateFinish(float dt)
         {
             if (_follow == null) return;
+            // yan takipten onden uc ceyrek aciya yumusak gecis: arac kadrajda kalir, duruncaya kadar birlikte gidilir
             Vector3 p = _follow.position;
-            Vector3 target = new Vector3(Mathf.Min(p.x + 5.2f, 8.2f), 0.75f, p.z + 4.5f);
-            Cam.transform.position = Vector3.Lerp(Cam.transform.position, target, 1f - Mathf.Exp(-dt * 5f));
-            Cam.transform.LookAt(new Vector3(p.x, 0.8f, p.z + 0.6f));
+            _finT = Mathf.Clamp01(_finT + dt / 1.5f);
+            float k = _finT * _finT * (3f - 2f * _finT);
+            Vector3 off = Vector3.Lerp(_finOff, new Vector3(Mathf.Min(5.0f, 8.2f - p.x), 0.80f, 6.4f), k);
+            Vector3 look = Vector3.Lerp(_finLook, new Vector3(0f, 0.72f, 0.5f), k);
+            Cam.transform.position = p + off;
+            Cam.transform.LookAt(p + look);
             ApplyShake(dt, 0f);
             Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, Fov(38f), dt * 3f);
             if (Post != null) Post.SpeedBlur = Mathf.MoveTowards(Post.SpeedBlur, GameSettings.MotionBlur ? 0.06f : 0f, dt);

@@ -248,7 +248,7 @@ namespace LR.Game
         void EnsureTiles(float raceLengthM)
         {
             if (_baseTile == null) return;
-            float need = raceLengthM + 160f;
+            float need = raceLengthM + 240f;      // bitisten sonra fren mesafesi
             float L = Current.TileLength;
             while (_tiles * L - 120f < need)
             {
