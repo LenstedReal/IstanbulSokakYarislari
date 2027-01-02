@@ -43,7 +43,7 @@ namespace LR.Game
         const float M = 44f;                       // kenar payi
         const float RaceW = 600f;                  // sag alt blok
         const float CardW = 218f, CardH = 122f, CardGap = 14f;
-        const float StripLeft = M + 66f, StripRight = M + RaceW + 30f + 48f;   // oklar seridin iki ucunda
+        const float StripLeft = M, StripRight = M + RaceW + 24f;   // serit parmakla kayar, yaninda ok dugmesi yok
         const float BarW = 180f;
         const float CareBarW = 230f;
         const float Cut = 12f;                     // tum kutularda ayni kose
@@ -212,9 +212,9 @@ namespace LR.Game
             _liftBox = Plate("LiftTag", Anc.C, 0, 0, 340, 100);
             _liftBox.rectTransform.pivot = new Vector2(0.5f, 0f);
             var t = _liftBox.transform;
-            _liftHead = UI.Label(t, "H", Anc.TL, 16, 7, 308, 22, UI.FBold, 15, UIX.Neon);
+            _liftHead = UI.Label(t, "H", Anc.TL, 16, 5, 308, 26, UI.FXB, 18, UIX.Neon);
             _liftName = UI.Label(t, "N", Anc.TL, 16, 28, 308, 32, UI.FBlack, 24, UIX.Snow);
-            _liftLeft = UI.Label(t, "L", Anc.TL, 16, 63, 308, 28, UI.FBold, 18, UIX.Snow);
+            _liftLeft = UI.Label(t, "L", Anc.TL, 16, 62, 308, 30, UI.FBold, 20, UIX.Snow);
             UI.Hit(_liftBox.rectTransform, OnLift);
             _liftHit.gameObject.SetActive(false);
             _liftBox.gameObject.SetActive(false);
@@ -302,9 +302,9 @@ namespace LR.Game
             };
             for (int i = 0; i < 5; i++)
             {
-                var b = Plate("Q" + i, Anc.TR, M + (4 - i) * 124f, 98, 116, 86);   // yatay sira: liftteki arabayi kapatmaz
-                UI.Img(b.transform, "I", Anc.TC, 0, 6, 46, 46, ico[i]);
-                UI.L(b.transform, key[i], Anc.BC, 0, 5, 108, 24, UI.FBold, 15, UIX.Snow, TextAnchor.MiddleCenter, true);
+                var b = Plate("Q" + i, Anc.TR, M + (4 - i) * 146f, 98, 138, 92);   // yatay sira: liftteki arabayi kapatmaz
+                UI.Img(b.transform, "I", Anc.TC, 0, 7, 48, 48, ico[i]);
+                UI.L(b.transform, key[i], Anc.BC, 0, 6, 130, 28, UI.FXB, 18, UIX.Snow, TextAnchor.MiddleCenter, true);
                 UI.Hit(b.rectTransform, act[i]);
                 if (i > 1) continue;
                 var dot = UI.Box(b.transform, "Dot", Anc.TR, 8, 8, 18, 18, Pal.Hex("FF3E28"));
@@ -322,8 +322,6 @@ namespace LR.Game
             vp.anchorMin = new Vector2(0, 0); vp.anchorMax = new Vector2(1, 0);
             vp.offsetMin = new Vector2(StripLeft, 84); vp.offsetMax = new Vector2(-StripRight, 84 + CardH + 12f);
             Flick.On(Root, Step);      // sahnede hizli cekme: sonraki / onceki arac
-            Arrow(Anc.BL, M, "\u2039", -1);
-            Arrow(Anc.BR, StripRight - 66f, "\u203A", 1);
 
             string[] f = { null, "B", "A", "S" };
             float[] w = { 170f, 64f, 64f, 64f };
@@ -339,14 +337,6 @@ namespace LR.Game
                 _filterT.Insert(0, t); _filterLine.Insert(0, ln);
                 x += w[i] + 10f;
             }
-        }
-
-        void Arrow(Anc a, float x, string sign, int step)
-        {
-            var b = Plate("Arrow", a, x, 90, 56, CardH);
-            var t = UI.Label(b.transform, "T", Anc.C, 0, -6, 52, 100, UI.FBlack, 56, UIX.Snow, TextAnchor.MiddleCenter);
-            t.text = sign;
-            UI.Hit(b.rectTransform, () => Step(step));
         }
 
         // ---------- sekmeler

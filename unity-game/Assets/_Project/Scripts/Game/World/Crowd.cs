@@ -245,8 +245,8 @@ namespace LR.Game
                 float since = rc.Clock - RaceController.GoAt;
                 switch (rc.StageNow)
                 {
-                    case RaceStage.Intro: want = 0.24f; break;
-                    case RaceStage.Countdown: want = 0.24f + 0.10f * (4 - Mathf.Clamp(rc.CountNumber, 0, 4)); break;   // her sayida biraz daha kizisir
+                    case RaceStage.Intro: want = 0.58f; break;          // sahne acilirken seyirci coktan ayakta
+                    case RaceStage.Countdown: want = 0.58f + 0.09f * (4 - Mathf.Clamp(rc.CountNumber, 0, 4)); break;   // her sayida biraz daha kizisir
                     case RaceStage.Racing:
                     case RaceStage.Finishing:
                         pass = 1f;
