@@ -126,8 +126,10 @@ namespace LR.Game
             GameSettings.KeepAwake(true);
             AudioSynth.I.Music(false);
             var loading = UIRoot.I.Get<ScreenLoading>("loading");
+            yield return UIRoot.I.WipeClose();
             UIRoot.I.Go("loading", "load.track", false);
             Stage.I.HideGarageCar(true);
+            UIRoot.I.WipeOpen();
             float trackPart = 0.7f;
             Weather.Now = s.Weather;
             Weather.Part = s.Part;
@@ -166,11 +168,13 @@ namespace LR.Game
 
             if (s.Mode == RaceMode.Bet || s.Mode == RaceMode.PinkSlip)
             {
+                yield return UIRoot.I.WipeClose();
                 StageNow = RaceStage.Bet;
                 var me = s.PlayerEntry; var rv = s.MainRival;
                 Stage.I.EnterBet(me.Rig != null ? me.Rig.transform : null, rv.Rig != null ? rv.Rig.transform : null);
                 if (WorldManager.I != null) WorldManager.I.Follow = Stage.I.Cam.transform;
                 UIRoot.I.Go("bet", s, false);
+                UIRoot.I.WipeOpen();
                 yield break;   // bahis ekrani StartRace ya da Abort cagirir
             }
             StartRace();
@@ -306,6 +310,7 @@ namespace LR.Game
 
         IEnumerator RaceCo()
         {
+            yield return UIRoot.I.WipeClose();      // kalkis dizilisi panjur arkasinda kurulur
             Stage.I.EndBet();
             foreach (var e in S.Entries) PlaceCar(e);
             var me = S.PlayerEntry;
@@ -316,6 +321,7 @@ namespace LR.Game
                 Debug.LogError("[Race] oyuncu araci yuklenemedi");
                 if (S.Bet > 0 && (S.Mode == RaceMode.Bet || S.Mode == RaceMode.FourP)) { SaveSystem.P.Cash += S.Bet; S.Bet = 0; Prog.Notify(); }
                 UIRoot.I.Toast("err.generic");
+                UIRoot.I.WipeOpen();
                 Abort();
                 yield break;
             }
@@ -330,9 +336,9 @@ namespace LR.Game
             IntroSkip = false;
             UIRoot.I.Go("race", this, false);
             var pt = me.Rig.transform;
-            Stage.I.Cinematic(pt, new Vector3(-2.6f, 0.45f, 6.2f), new Vector3(-1.2f, 0.6f, 4.6f), new Vector3(0, 0.7f, 0), new Vector3(0, 0.8f, 0.4f), 1.7f, 34f, 30f);
-            AudioSynth.I.Play(Sfx.Whoosh, 0.7f);
-            yield return WaitShot(1.7f);
+            Stage.I.Cinematic(pt, new Vector3(-2.6f, 0.45f, 6.2f), new Vector3(-1.2f, 0.6f, 4.6f), new Vector3(0, 0.7f, 0), new Vector3(0, 0.8f, 0.4f), 1.9f, 34f, 30f);
+            UIRoot.I.WipeOpen();
+            yield return WaitShot(1.9f);
             if (!IntroSkip && rv != null && rv.Rig != null)
             {
                 Stage.I.Cinematic(rv.Rig.transform, new Vector3(2.2f, 0.55f, 5.4f), new Vector3(1.0f, 0.75f, 4.2f), new Vector3(0, 0.7f, 0), new Vector3(0, 0.9f, 0.5f), 1.9f, 32f, 28f, 0.75f);

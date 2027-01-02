@@ -206,6 +206,7 @@ namespace LR.Game
         void Update()
         {
             UpdateScale();
+            if (_wipeGuard >= 0f) { _wipeGuard -= Mathf.Min(Time.unscaledDeltaTime, 0.1f); if (_wipeGuard < 0f) { _wipeGuard = 0f; WipeOpen(); } }
             if (Input.GetKeyDown(KeyCode.Escape)) Back();   // Android geri tusu
         }
 
@@ -254,6 +255,23 @@ namespace LR.Game
                 yield return null;
             }
             if (!close) { for (int i = 0; i < Slats; i++) _slat[i].gameObject.SetActive(false); _shutter = false; }
+        }
+
+        // kapat / ac ayri ayri: aradaki is (sahne kurma, arac dizme) panjur arkasinda olur.
+        // Arayuz nesnesinde yurur: cagiran durdurulsa da yarida kalmaz; acan olmazsa 5 sn sonra kendiliginden acilir.
+        float _wipeGuard = -1f;
+
+        public Coroutine WipeClose()
+        {
+            _wipeGuard = 5f;
+            return StartCoroutine(Shutter(true));
+        }
+
+        public void WipeOpen()
+        {
+            if (_wipeGuard < 0f) return;
+            _wipeGuard = -1f;
+            StartCoroutine(Shutter(false));
         }
 
         public IEnumerator FadeTo(float a, float dur)
@@ -369,8 +387,24 @@ namespace LR.Game
         public void ClosePopup(GameObject go)
         {
             if (go == null) return;
-            _popups.Remove(go);
-            Destroy(go);
+            if (!_popups.Remove(go)) return;      // zaten kapaniyor
+            StartCoroutine(PopOut(go));
+        }
+
+        IEnumerator PopOut(GameObject go)
+        {
+            var cg = go.GetComponent<CanvasGroup>();
+            if (cg == null) cg = go.AddComponent<CanvasGroup>();
+            cg.blocksRaycasts = false; cg.interactable = false;
+            var panel = go.transform.Find("Panel") as RectTransform;
+            for (float t = 0f; t < 0.14f && go != null; t += Time.unscaledDeltaTime)
+            {
+                float q = t / 0.14f;
+                cg.alpha = 1f - q * q;
+                if (panel != null) panel.localScale = Vector3.one * (1f - 0.07f * q);
+                yield return null;
+            }
+            if (go != null) Destroy(go);
         }
 
         public void CloseAllPopups()

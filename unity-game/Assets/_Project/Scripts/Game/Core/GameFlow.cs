@@ -114,8 +114,7 @@ namespace LR.Game
                     s.Entries.Add(RaceController.MatchRival(me.PR, car.Class, seed, req.Mode == RaceMode.Daily ? 0.62f : 0.55f));
                     break;
             }
-            Stage.I.HideGarageCar(true);
-            RaceController.I.Begin(s);
+            RaceController.I.Begin(s);      // garajdaki arac panjur kapaninca gizlenir
         }
 
         /// <summary>Kariyer: verilen ya da siradaki yarisi dogrudan baslatir (pist ve kural yarisa bagli).</summary>
