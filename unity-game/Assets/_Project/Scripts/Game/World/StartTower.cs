@@ -9,7 +9,7 @@ namespace LR.Game
     {
         static readonly Color Amber = new Color(1f, 0.38f, 0.04f), Green = new Color(0.10f, 1f, 0.25f);
         static readonly string[] Names = { "World/start_go", "World/start_1", "World/start_2", "World/start_3", "World/start_bekle" };
-        const float Mid = 2.95f, High = 1.60f, LogoW = 2.0f, NumW = 2.8f;      // m
+        const float Mid = 2.48f, High = 1.35f, LogoW = 1.69f, NumW = 2.36f;      // m; ust kenar dukkan tabelalarinin altinda kalir
 
         readonly Texture2D[] _tex = new Texture2D[5];
         readonly Material[] _lamps = new Material[4];         // ustten: sari, sari, sari, yesil
