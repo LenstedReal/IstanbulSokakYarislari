@@ -487,7 +487,8 @@ namespace LR.Game
             _voice.Volume = volume;
         }
 
-        int _warm;
+        int _warm, _sprayWheel;
+        float _sprayAcc;
         /// <summary>Efekt malzemelerini gorunmeyecek boyda birkac kare cizer: ilk kullanimda ekran karti derleme takilmasi olmaz.</summary>
         public void Prewarm() { _warm = 4; }
 
@@ -930,6 +931,29 @@ namespace LR.Game
                     var ep = new ParticleSystem.EmitParams();
                     ep.position = wp - transform.forward * 0.28f;
                     ep.velocity = transform.forward * (speed * 0.35f - UnityEngine.Random.Range(1.2f, 3f)) + transform.right * sx * UnityEngine.Random.Range(-0.2f, 0.9f) + Vector3.up * UnityEngine.Random.Range(0.25f, 0.9f);
+                    _smoke.Emit(ep, 1);
+                }
+            }
+            // islak yolda arka tekerler su kaldirir: hizla artan, geride asili kalan ince serpinti
+            if (_smoke != null && Sim != null && !Shown && WorldManager.I != null && WorldManager.I.Current != null)
+            {
+                float wet = Weather.Wet(WorldManager.I.Current, Weather.Now);
+                float amount = Mathf.Clamp01((wet - 0.35f) / 0.4f) * Mathf.Clamp01((speed - 9f) / 30f) * (FrameGuard.Level >= 2 ? 0.5f : 1f);
+                _sprayAcc = amount > 0.01f ? Mathf.Min(_sprayAcc + 46f * amount * dt, 4f) : 0f;
+                while (_sprayAcc >= 1f)
+                {
+                    _sprayAcc -= 1f;
+                    _sprayWheel ^= 1;
+                    var wt = _wheels[2 + _sprayWheel];
+                    if (wt == null) break;
+                    Vector3 wp = wt.position; wp.y = transform.position.y + 0.10f;
+                    float side = _sprayWheel == 0 ? -1f : 1f;
+                    var ep = new ParticleSystem.EmitParams();
+                    ep.position = wp - transform.forward * 0.34f;
+                    ep.velocity = transform.forward * (speed * UnityEngine.Random.Range(0.35f, 0.6f)) + transform.right * side * UnityEngine.Random.Range(0.1f, 1.1f) + Vector3.up * UnityEngine.Random.Range(0.7f, 2.1f);
+                    ep.startSize = UnityEngine.Random.Range(0.25f, 0.6f);
+                    ep.startLifetime = UnityEngine.Random.Range(0.28f, 0.6f);
+                    ep.startColor = new Color(0.72f, 0.78f, 0.88f, 0.17f * amount);
                     _smoke.Emit(ep, 1);
                 }
             }
