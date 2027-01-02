@@ -20,9 +20,9 @@ Klasör: Audio/Engine/<tip>/
 
 Motor tipleri ve araçlar:
   i4_turbo : kivilcim_88, yildirim_hb, doruk_20t, zumrut_r, yanki_q   (B sınıfı 4 silindir turbo)
-  v6_turbo : bozkurt_x, pars_400, ayaz_gt, ruzgar_s
-  v8       : koray_v8, tufan_k8, alaz_x1
-  v10      : safak_v10, kuzgun_s9, poyraz_zr
+  v6_turbo : bozkurt_x, ayaz_gt, kordon_6
+  v8       : koray_v8, tufan_k8, alaz_x1, pars_400, ruzgar_s, poyraz_zr, volkan_8, yakamoz_gt
+  v10      : safak_v10, kuzgun_s9, simsek_r
   (Listede olmayan yeni bir araç silindir sayısına göre otomatik eşlenir:
    ≤4 i4_turbo, ≤6 v6_turbo, ≤8 v8, üstü v10.)
 
@@ -31,13 +31,11 @@ Her tip klasöründe beklenen döngüler (her biri isteğe bağlı):
   Dosya               Kayıt devri (RPM)   Açıklama
   ------------------  ------------------  -------------------------------------------
   idle.wav            900                 Rölanti, gaz kapalı
-  onload_low.wav      2500                Gaz AÇIK (yük altında), düşük devir
-  onload_mid.wav      4500                Gaz AÇIK, orta devir
-  onload_high.wav     7000                Gaz AÇIK, yüksek devir
-  offload_low.wav     2500                Gaz KAPALI (motor freni/yavaşlama), düşük devir
-  offload_mid.wav     4500                Gaz KAPALI, orta devir
-  offload_high.wav    7000                Gaz KAPALI, yüksek devir
-  limiter.wav         aracın devir sınırı Devir kesiciye vurma (rev limiter) döngüsü
+  onload_<bant>.wav   tabloya bakın       Gaz AÇIK (yük altında)
+  offload_<bant>.wav  tabloya bakın       Gaz KAPALI (motor freni/yavaşlama)
+      bantlar: vlow 1575, low 2500, lowmid 3500, mid 4500, midhigh 5600, high 7000, top 8820 RPM
+      (top yalnızca v8 ve v10'da var; diğer motorlar bu devre çıkmaz)
+  limiter.wav         7000                Devir kesiciye vurma (rev limiter) döngüsü
 
   Tipe özel ek dosyalar (yoksa Audio/Sfx/ içindeki ortak dosya kullanılır):
   turbo_spool.wav     Turbo ıslığı döngüsü (sabit perde; oyun boost'a göre pitch ayarlar)
@@ -46,7 +44,7 @@ Her tip klasöründe beklenen döngüler (her biri isteğe bağlı):
 
 Nasıl çalışır:
   - Her bant, kaydedildiği devre göre pitch kaydırılır: pitch = anlık devir / kayıt devri
-    (örn. 3500 RPM'de onload_low 1.40x, onload_mid 0.78x çalar).
+    (örn. 3000 RPM'de onload_low 1.20x, onload_lowmid 0.86x çalar).
   - Komşu bantlar arasında eşit güçlü (cos/sin) çapraz geçiş yapılır.
   - Gaz açık/kapalı setleri gaz pedalına göre eşit güçlü karıştırılır.
   - Devir sınırının ~%96.5'inden itibaren limiter.wav devreye girer (yoksa ses
@@ -98,8 +96,12 @@ Ortak araç sesleri (motor tipi klasöründe yoksa buradan alınır):
   turbo_spool.wav    Turbo ıslığı DÖNGÜSÜ (seamless loop)
   blowoff.wav        Blow-off (+ blowoff_2.wav ...)
   backfire_1.wav     Egzoz patlaması (backfire_2.wav, backfire_3.wav ...)
-  tire_screech.wav   Sürekli lastik kayma DÖNGÜSÜ (EngineVoice.TireSlip ile sürülür;
-                     şu an oyun kodu bu değeri atamıyor, ileride bağlanabilir)
+  tire_screech.wav   Lastik çığlığı DÖNGÜSÜ (çok kayma; perdesi kaymayla yükselir)
+  tire_scrub.wav     Lastik sürtünmesi DÖNGÜSÜ (az kayma)
+  tire_wet.wav       Islak zeminde kayma DÖNGÜSÜ
+  nitro_loop.wav     Nitro sürerken gürleme DÖNGÜSÜ;  nitro_end.wav  nitro bitişi
+  ruzgar.wav         Hızla açılan rüzgar DÖNGÜSÜ (yalnız oyuncu)
+  tezahurat.wav      Bitişte seyirci coşması (+ tezahurat_2.wav)
 
 Ambiyans döngüleri (isteğe bağlı; AudioSynth.I.Ambience(...) / AmbienceCity() /
 AmbienceRain() / AmbienceCrowd() ile çalınır, şu an hiçbir ekran çağırmıyor):

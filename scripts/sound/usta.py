@@ -1,3 +1,4 @@
+# NOT: eski ses setinin duzenleyicisi. Yeni set build_all.py ile uretilir; bunu calistirmak yeni sesleri ezer.
 #!/usr/bin/env python3
 """Motor / turbo / nitro / alev ses ustalastirmasi. Donguler dairesel islenir: ek yeri duyulmaz.
 Kullanim: usta.py  (kaynak: git'teki ilk surum; her calistirmada ayni sonuc)"""

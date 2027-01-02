@@ -4,6 +4,7 @@
 // (+ <isim>_2.wav ... varyantlari), yoksa sentez. Dosya listesi: Resources/Audio/README_SESLER.txt
 using System;
 using System.Collections.Generic;
+using LR.SharedPhysics;
 using UnityEngine;
 
 namespace LR.Game
@@ -19,7 +20,13 @@ namespace LR.Game
         readonly Dictionary<Sfx, AudioClip[]> _samples = new Dictionary<Sfx, AudioClip[]>();
         readonly Dictionary<Sfx, int> _lastVar = new Dictionary<Sfx, int>();
         readonly Dictionary<string, int> _lastNamed = new Dictionary<string, int>();
-        AudioSource _ui, _sfx, _var, _music, _amb;   // _var: her calista perdesi azicik degisen efektler
+        AudioSource _music, _amb;
+        // Her calan ses kendi kaynaginda: perde degisimi o anda calan baska bir sesi bukmez (eskiden vites sesi nitronun perdesini kaydiriyordu)
+        readonly AudioSource[] _ui = new AudioSource[3], _sfx = new AudioSource[10];
+        int _uiNext, _sfxNext;
+        float _engDuck = 1f, _engHold;
+        /// <summary>Geri sayim, GO ve sonuc melodisi calarken motor sesi bu carpanla geri cekilir (1 = tam).</summary>
+        public static float EngineDuck { get { return I != null ? I._engDuck : 1f; } }
         float _ambCur, _ambTarget, _ambFade = 1f;
         AudioClip _menuClip, _raceClip;
         static readonly string[] RaceTracks = { "yaris_muzik", "yaris_muzik_2", "yaris_muzik_3" };
@@ -31,10 +38,13 @@ namespace LR.Game
         void Awake()
         {
             I = this;
-            _ui = gameObject.AddComponent<AudioSource>(); _ui.playOnAwake = false;
-            _ui.ignoreListenerPause = true;   // yaris duraklatildiginda (AudioListener.pause) menu tiklamalari duyulsun
-            _sfx = gameObject.AddComponent<AudioSource>(); _sfx.playOnAwake = false;
-            _var = gameObject.AddComponent<AudioSource>(); _var.playOnAwake = false;
+            for (int i = 0; i < _ui.Length; i++)
+            {
+                _ui[i] = gameObject.AddComponent<AudioSource>(); _ui[i].playOnAwake = false;
+                _ui[i].ignoreListenerPause = true;   // yaris duraklatildiginda (AudioListener.pause) menu tiklamalari duyulsun
+                _ui[i].priority = 20;
+            }
+            for (int i = 0; i < _sfx.Length; i++) { _sfx[i] = gameObject.AddComponent<AudioSource>(); _sfx[i].playOnAwake = false; _sfx[i].priority = 24; }
             _music = gameObject.AddComponent<AudioSource>(); _music.playOnAwake = false; _music.loop = true;
             _amb = gameObject.AddComponent<AudioSource>(); _amb.playOnAwake = false; _amb.loop = true; _amb.volume = 0f;
             Build();
@@ -47,16 +57,37 @@ namespace LR.Game
 
         void ApplyVolumes()
         {
-            _ui.volume = GameSettings.UiVol;
-            _sfx.volume = GameSettings.Sfx;
-            _var.volume = GameSettings.Sfx;
+            for (int i = 0; i < _ui.Length; i++) _ui[i].volume = GameSettings.UiVol;
+            for (int i = 0; i < _sfx.Length; i++) _sfx[i].volume = GameSettings.Sfx;
             _music.volume = GameSettings.Music * _musGain * _musCur * _duck;
             _amb.volume = _ambCur * GameSettings.Sfx;
             AudioListener.volume = GameSettings.Master;
         }
 
+        /// <summary>Bos kaynagi bulur (hepsi doluysa siradakini kullanir) ve sesi kendi perdesiyle calar.</summary>
+        static void Shot(AudioSource[] pool, ref int next, AudioClip c, float vol, float pitch)
+        {
+            int k = next;
+            for (int i = 0; i < pool.Length; i++)
+            {
+                int j = (next + i) % pool.Length;
+                if (!pool[j].isPlaying) { k = j; break; }
+            }
+            next = (k + 1) % pool.Length;
+            pool[k].pitch = pitch;
+            pool[k].PlayOneShot(c, vol);
+        }
+
+        void DuckEngine(float to, float hold)
+        {
+            _engDuck = Mathf.Min(_engDuck, to);
+            _engHold = Mathf.Max(_engHold, hold);
+        }
+
         void Update()
         {
+            if (_engHold > 0f) _engHold -= Time.unscaledDeltaTime;
+            else if (_engDuck < 1f) _engDuck = Mathf.MoveTowards(_engDuck, 1f, Time.unscaledDeltaTime * 1.6f);
             if (_duck < 1f)
             {
                 _duck = Mathf.MoveTowards(_duck, 1f, Time.unscaledDeltaTime * 0.45f);
@@ -78,6 +109,14 @@ namespace LR.Game
         public void Play(Sfx s, float vol = 1f, float pitch = 1f)
         {
             if (s == Sfx.Win || s == Sfx.Lose || s == Sfx.Crate) _duck = 0.35f;
+            if (s == Sfx.Beep) DuckEngine(0.62f, 0.16f);
+            else if (s == Sfx.Go) DuckEngine(0.55f, 0.22f);
+            else if (s == Sfx.Win || s == Sfx.Lose)
+            {
+                DuckEngine(0.4f, 1.6f);
+                PlayNamed("tezahurat", s == Sfx.Win ? 0.8f : 0.35f, UnityEngine.Random.Range(0.97f, 1.03f));
+            }
+            if (s == Sfx.Screech && EngineVoice.WetRoad) vol *= 0.35f;      // islakta ciglik olmaz; su sesi motor katmanindan gelir
             AudioClip c = null;
             AudioClip[] arr;
             if (_samples.TryGetValue(s, out arr) && arr.Length > 0)
@@ -89,17 +128,15 @@ namespace LR.Game
             }
             if (c == null && !_clips.TryGetValue(s, out c)) return;
             if (c == null) return;
-            var src = (s == Sfx.Click || s == Sfx.Back || s == Sfx.Confirm || s == Sfx.Error) ? _ui : _sfx;
-            // ayni kayit art arda ayni tinlamaz: perde yuzde 5, duzey 2 dB icinde oynar (melodili sesler haric)
+            // ayni kayit art arda ayni tinlamaz: perde ve duzey azicik oynar (melodili sesler haric)
             if (s == Sfx.Shift || s == Sfx.Screech || s == Sfx.Nitro || s == Sfx.Whoosh)
             {
-                src = _var;
                 pitch *= UnityEngine.Random.Range(0.95f, 1.05f);
-                vol *= UnityEngine.Random.Range(0.82f, 1f);
+                vol *= UnityEngine.Random.Range(0.86f, 1f);
             }
-            else if (s == Sfx.Click) pitch *= UnityEngine.Random.Range(0.97f, 1.03f);
-            src.pitch = pitch;
-            src.PlayOneShot(c, vol);
+            else if (s == Sfx.Click || s == Sfx.Back || s == Sfx.Coin || s == Sfx.Cash) pitch *= UnityEngine.Random.Range(0.97f, 1.03f);
+            if (s == Sfx.Click || s == Sfx.Back || s == Sfx.Confirm || s == Sfx.Error) Shot(_ui, ref _uiNext, c, vol, pitch);
+            else Shot(_sfx, ref _sfxNext, c, vol, pitch);
         }
 
         /// <summary>Bu efekt icin kayitli ornek dosyasi var mi?</summary>
@@ -120,8 +157,7 @@ namespace LR.Game
             var c = SampleLib.Pick(arr, ref last);
             _lastNamed[name] = last;
             if (c == null) return false;
-            _sfx.pitch = pitch;
-            _sfx.PlayOneShot(c, vol);
+            Shot(_sfx, ref _sfxNext, c, vol, pitch);
             return true;
         }
 
@@ -358,8 +394,10 @@ namespace LR.Game
         static float[] _sin;
 
         // ---------- ornek (kayitli ses) modu
+        enum Bus { Engine, Effect }      // Engine: motor ses ayari, Effect: efekt ses ayari (lastik, nitro, ruzgar)
         sealed class Layer
         {
+            public Bus Out;
             public AudioSource Src;
             public float Ref;       // kaydin devri (pitch = rpm / Ref)
             public float Target;    // bu karedeki hedef guc (kazanc^2)
@@ -370,11 +408,15 @@ namespace LR.Game
         EngineSampleBank _bank;
         bool _loops;
         GameObject _layerGo;
-        AudioSource _shot;
+        AudioSource _shot, _shot2, _valve;   // patlamalar sirayla iki kaynaktan, blow-off kendi kaynagindan: perdeleri karismaz
         readonly List<Layer> _onSet = new List<Layer>();
         readonly List<Layer> _offSet = new List<Layer>();
         readonly List<Layer> _all = new List<Layer>();
-        Layer _idle, _limiter, _spool, _screech;
+        Layer _idle, _limiter, _spool, _screech, _scrub, _wet, _nitro, _wind;
+        CarRig _rig;
+        float _nitroS, _windS, _prevLoad, _popGain = 1f;
+        bool _nitroOn;
+        AudioClip _nitroEnd;
         bool _hasOnBands, _hasOffBands;
         float _rpmS, _loadS, _boostS, _slipS, _bounceT, _duck = 1f;
         int _pendingPops;
@@ -384,19 +426,19 @@ namespace LR.Game
         public void Backfire(int count)
         {
             if (count <= 0) return;
-            if (!_synthPops) _pendingPops = Mathf.Min(_pendingPops + count, 6);
+            if (!_synthPops) { _pendingPops = Mathf.Min(_pendingPops + count, 6); _popGain = 1f; }
             else _pops += count;
         }
 
         public void BlowOff()
         {
-            if (!_synthBlow && _bank != null && _shot != null)
+            if (!_synthBlow && _bank != null && _valve != null)
             {
                 var c = SampleLib.Pick(_bank.BlowOff, ref _lastBlowIdx);
                 if (c != null)
                 {
-                    _shot.pitch = UnityEngine.Random.Range(0.94f, 1.06f);
-                    _shot.PlayOneShot(c, MasterGain() * 0.8f);
+                    _valve.pitch = UnityEngine.Random.Range(0.93f, 1.07f);
+                    _valve.PlayOneShot(c, MasterGain() * UnityEngine.Random.Range(0.7f, 0.9f));
                 }
                 return;
             }
@@ -426,11 +468,11 @@ namespace LR.Game
         void Start()
         {
             // Cylinders/RedlineRpm/Volume AddComponent'ten hemen sonra atanir; tip secimi bu yuzden Start'ta.
+            _rig = GetComponentInParent<CarRig>();
             string type = EngineType;
             if (string.IsNullOrEmpty(type))
             {
-                var rig = GetComponentInParent<CarRig>();
-                type = EngineTypes.ForCar(rig != null ? rig.CarId : null, Cylinders);
+                type = EngineTypes.ForCar(_rig != null ? _rig.CarId : null, Cylinders);
             }
             EngineType = type;
             var bank = EngineSampleBank.Get(type);
@@ -444,10 +486,10 @@ namespace LR.Game
             _loops = b.HasLoops;
             if (_loops)
             {
-                // band listeleri kayit devrine gore artan sirada: idle 900, low 2500, mid 4500, high 7000
+                // band listeleri kayit devrine gore artan sirada: idle 900, sonra BandRpm
                 _idle = AddLayer(b.Idle, EngineSampleBank.RefIdle, true);
                 if (_idle != null) { _onSet.Add(_idle); _offSet.Add(_idle); }
-                for (int i = 0; i < 3; i++)
+                for (int i = 0; i < EngineSampleBank.BandRpm.Length; i++)
                 {
                     var on = AddLayer(b.On[i], EngineSampleBank.BandRpm[i], true);
                     if (on != null) _onSet.Add(on);
@@ -456,24 +498,25 @@ namespace LR.Game
                 }
                 _hasOnBands = b.HasOn;
                 _hasOffBands = b.HasOff;
-                _limiter = AddLayer(b.Limiter, 0f, false);
+                _limiter = AddLayer(b.Limiter, EngineSampleBank.RefLimiter, false);
                 _synthEngine = false;
             }
             _spool = AddLayer(b.TurboSpool, 0f, false);
             if (_spool != null) _synthTurbo = false;
-            _screech = AddLayer(SampleLib.Load(SampleLib.SfxDir + "tire_screech"), 0f, false);
+            _screech = AddLayer(SampleLib.Load(SampleLib.SfxDir + "tire_screech"), 0f, false, Bus.Effect);
+            _scrub = AddLayer(SampleLib.Load(SampleLib.SfxDir + "tire_scrub"), 0f, false, Bus.Effect);
+            _wet = AddLayer(SampleLib.Load(SampleLib.SfxDir + "tire_wet"), 0f, false, Bus.Effect);
+            _nitro = AddLayer(SampleLib.Load(SampleLib.SfxDir + "nitro_loop"), 0f, false, Bus.Effect);
+            _nitroEnd = SampleLib.Load(SampleLib.SfxDir + "nitro_end");
+            if (Volume >= 0.9f) _wind = AddLayer(SampleLib.Load(SampleLib.SfxDir + "ruzgar"), 0f, false, Bus.Effect);
 
             bool pops = b.Backfire != null && b.Backfire.Length > 0;
             bool blow = b.BlowOff != null && b.BlowOff.Length > 0;
             if (pops || blow)
             {
-                EnsureLayerGo();
-                _shot = _layerGo.AddComponent<AudioSource>();
-                _shot.playOnAwake = false;
-                _shot.loop = false;
-                _shot.spatialBlend = 0f;
-                _shot.dopplerLevel = 0f;
-                _shot.volume = 1f;
+                _shot = AddShot();
+                _shot2 = AddShot();
+                _valve = AddShot();
                 if (pops) _synthPops = false;
                 if (blow) _synthBlow = false;
             }
@@ -486,6 +529,19 @@ namespace LR.Game
             }
         }
 
+        AudioSource AddShot()
+        {
+            EnsureLayerGo();
+            var a = _layerGo.AddComponent<AudioSource>();
+            a.playOnAwake = false;
+            a.loop = false;
+            a.spatialBlend = 0f;
+            a.dopplerLevel = 0f;
+            a.volume = 1f;
+            a.priority = Volume >= 0.9f ? 40 : 170;
+            return a;
+        }
+
         void EnsureLayerGo()
         {
             if (_layerGo != null) return;
@@ -494,7 +550,7 @@ namespace LR.Game
             _layerGo.transform.SetParent(transform, false);
         }
 
-        Layer AddLayer(AudioClip clip, float refRpm, bool engine)
+        Layer AddLayer(AudioClip clip, float refRpm, bool engine, Bus bus = Bus.Engine)
         {
             if (clip == null) return null;
             EnsureLayerGo();
@@ -509,12 +565,16 @@ namespace LR.Game
             src.Play();
             // ayni klibi kullanan araclar faz cakismasi yapmasin
             if (clip.samples > 1) src.timeSamples = UnityEngine.Random.Range(0, clip.samples - 1);
-            var l = new Layer { Src = src, Ref = refRpm, Engine = engine };
+            var l = new Layer { Src = src, Ref = refRpm, Engine = engine, Out = bus };
             _all.Add(l);
             return l;
         }
 
-        float MasterGain() { return Mathf.Max(0f, Volume) * GameSettings.Engine * SampleGain * _near; }
+        float EffectGain() { return Mathf.Max(0f, Volume) * GameSettings.Sfx * SampleGain * _near; }
+        float MasterGain() { return Mathf.Max(0f, Volume) * GameSettings.Engine * SampleGain * _near * AudioSynth.EngineDuck; }
+
+        /// <summary>Yol islak mi? (lastik cigligi yerine su sesi)</summary>
+        public static bool WetRoad { get { return Weather.Now == WeatherKind.Rain || Weather.Now == WeatherKind.Wet || Weather.Now == WeatherKind.Snow; } }
 
         AudioSource _own;
         float _pan, _panSet, _near = 1f, _dull;
@@ -540,7 +600,7 @@ namespace LR.Game
             if (Mathf.Abs(_pan - _panSet) < 0.002f) return;      // oyuncunun sesi ortada: her karede yazilmaz
             _panSet = _pan;
             for (int i = 0; i < _all.Count; i++) _all[i].Src.panStereo = _pan;
-            if (_shot != null) _shot.panStereo = _pan;
+            if (_shot != null) { _shot.panStereo = _pan; _shot2.panStereo = _pan; _valve.panStereo = _pan; }
             if (_own == null) _own = GetComponent<AudioSource>();
             if (_own != null) _own.panStereo = _pan;
         }
@@ -589,17 +649,51 @@ namespace LR.Game
             if (_spool != null)
             {
                 _boostS = Mathf.Lerp(_boostS, Mathf.Clamp01(Boost), 1f - Mathf.Exp(-dt * 8f));
-                float g = _boostS * (0.35f + 0.65f * _loadS) * 0.55f;
+                float g = _boostS * (0.3f + 0.7f * _loadS) * 0.8f;
                 _spool.Target = g * g;
-                _spool.Src.pitch = 0.6f + 0.9f * _boostS;
+                _spool.Src.pitch = 0.55f + 0.85f * _boostS;
             }
-            if (_screech != null)
+            // lastik: az kaymada surtunme, cok kaymada ciglik; perde kaymayla yukselir. Islakta su hisirtisi.
+            _slipS = Mathf.Lerp(_slipS, Mathf.Clamp01(TireSlip), 1f - Mathf.Exp(-dt * 10f));
+            if (_slipS > 0.002f)
             {
-                _slipS = Mathf.Lerp(_slipS, Mathf.Clamp01(TireSlip), 1f - Mathf.Exp(-dt * 10f));
-                float g = _slipS * 0.8f;
-                _screech.Target = g * g;
-                _screech.Src.pitch = 0.9f + 0.2f * _slipS;
+                bool wet = WetRoad;
+                float sq = wet ? 0f : Sstep(0.22f, 0.75f, _slipS) * 0.75f;
+                float sc = wet ? Sstep(0.02f, 0.4f, _slipS) * 0.3f : Sstep(0.02f, 0.3f, _slipS) * 0.6f * (1f - 0.5f * sq);
+                float wt = wet ? Sstep(0.02f, 0.5f, _slipS) * 0.85f : 0f;
+                if (_screech != null) { _screech.Target = sq * sq; _screech.Src.pitch = 0.80f + 0.36f * _slipS; }
+                if (_scrub != null) { _scrub.Target = sc * sc; _scrub.Src.pitch = 0.75f + 0.5f * _slipS; }
+                if (_wet != null) { _wet.Target = wt * wt; _wet.Src.pitch = 0.85f + 0.3f * _slipS; }
             }
+            // nitro: tutusma sesi AudioSynth'ten; surdukce bu dongu gurler, bitince vana kapanir. Ruzgar hizla acilir.
+            var sim = _rig != null && !_rig.Shown ? _rig.Sim : null;
+            bool live = sim != null && sim.Phase != RacePhase.Finished;
+            bool nit = live && sim.NitroActive;
+            _nitroS = Mathf.MoveTowards(_nitroS, nit ? 1f : 0f, dt / (nit ? 0.3f : 0.09f));
+            if (_nitro != null) { float g = _nitroS * 0.8f; _nitro.Target = g * g; _nitro.Src.pitch = 0.9f + 0.15f * _nitroS; }
+            if (_nitroOn && !nit && _valve != null && _nitroEnd != null)
+            {
+                _valve.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
+                _valve.PlayOneShot(_nitroEnd, EffectGain() * 0.9f);
+            }
+            _nitroOn = nit;
+            if (_wind != null)
+            {
+                float v = live ? Mathf.Clamp01((sim.SpeedMs - 10f) / 75f) : 0f;
+                _windS = Mathf.Lerp(_windS, v, 1f - Mathf.Exp(-dt * (v > _windS ? 5f : 1.6f)));
+                float g = Mathf.Pow(_windS, 1.3f) * 0.8f;
+                _wind.Target = g * g;
+                _wind.Src.pitch = 0.75f + 0.55f * _windS;
+            }
+            // gaz aniden kesilince (vites) yuksek devirde egzozdan kucuk citirtilar; her viteste farkli sayida
+            if (_prevLoad > 0.7f && Load < 0.3f && rpm > RedlineRpm * 0.6f && _pendingPops == 0 && !_synthPops)
+            {
+                _pendingPops = UnityEngine.Random.Range(0, 4);
+                _popGain = 0.45f;
+                _popTimer = UnityEngine.Random.Range(0.02f, 0.07f);
+            }
+            _prevLoad = Load;
+            float effect = EffectGain();
 
             // kazanclari uygula (kisa yumusatma: tik/zipper olmasin)
             float k = 1f - Mathf.Exp(-dt * 35f);
@@ -608,9 +702,10 @@ namespace LR.Game
                 var l = _all[i];
                 float g = Mathf.Sqrt(Mathf.Max(0f, l.Target));
                 if (l.Engine) g *= _duck;
-                if (l.Ref >= 4000f) g *= 1f - 0.45f * _dull;      // uzaktan tiz bantlar duyulmaz
+                if (l.Ref >= 4000f || l.Out == Bus.Effect) g *= 1f - 0.45f * _dull;      // uzaktan tiz bantlar duyulmaz
                 l.Cur = Mathf.Lerp(l.Cur, g, k);
-                l.Src.volume = Mathf.Clamp01(l.Cur * master);
+                if (g <= 0f && l.Cur < 0.0015f) l.Cur = 0f;
+                l.Src.volume = Mathf.Clamp01(l.Cur * (l.Out == Bus.Effect ? effect : master));
             }
 
             // kayitli egzoz patlamalari: arka arkaya, rastgele araliklarla
@@ -622,14 +717,15 @@ namespace LR.Game
                     var c = SampleLib.Pick(_bank.Backfire, ref _lastPopIdx);
                     if (c != null)
                     {
-                        _shot.pitch = UnityEngine.Random.Range(0.9f, 1.1f);
-                        _shot.PlayOneShot(c, master * UnityEngine.Random.Range(0.65f, 1f));
+                        var sh = _shot; _shot = _shot2; _shot2 = sh;
+                        sh.pitch = UnityEngine.Random.Range(0.88f, 1.14f);
+                        sh.PlayOneShot(c, master * _popGain * UnityEngine.Random.Range(0.5f, 1f));
                     }
                     _pendingPops--;
                     _popTimer = UnityEngine.Random.Range(0.04f, 0.12f);
                 }
             }
-            else _popTimer = 0f;
+            else if (_pendingPops == 0) _popTimer = 0f;
         }
 
         void MixEngine(float dt)
@@ -661,8 +757,8 @@ namespace LR.Game
             if (_limiter != null)
             {
                 _limiter.Target = lim * lim;
-                _limiter.Src.pitch = Mathf.Clamp(1f + (rpm / red - 1f) * 0.5f, 0.9f, 1.08f);
-                _duck = 1f - 0.65f * lim;
+                _limiter.Src.pitch = Mathf.Clamp(rpm / _limiter.Ref, 0.7f, 1.4f);      // eskiden kayit devri yok sayiliyordu: kesiciye girince perde zipliyordu
+                _duck = 1f - 0.85f * lim;
             }
             else if (lim > 0.01f)
             {

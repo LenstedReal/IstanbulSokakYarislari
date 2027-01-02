@@ -1,6 +1,6 @@
 // LR / Istanbul Sokak Yarislari - Kayitli motor sesi bankasi + arac -> motor tipi eslemesi.
 // Klasor: Resources/Audio/Engine/<tip>/  (tip: i4_turbo, v6_turbo, v8, v10)
-// Dongu dosyalari: onload_low/mid/high, offload_low/mid/high, idle, limiter (her biri istege bagli).
+// Dongu dosyalari: onload_/offload_ + vlow, low, lowmid, mid, midhigh, high, top; idle, limiter (her biri istege bagli).
 // Ayrintilar: Resources/Audio/README_SESLER.txt
 using System.Collections.Generic;
 using UnityEngine;
@@ -34,9 +34,9 @@ namespace LR.Game
             { "koray_v8", V8 },
             { "tufan_k8", V8 },
             { "safak_v10", V10 },
-            { "pars_400", V6Turbo },
+            { "pars_400", V8 },      // CarTuning: 4.4 V8 (6 silindir sesi caliyordu)
             { "ayaz_gt", V6Turbo },
-            { "ruzgar_s", V6Turbo },
+            { "ruzgar_s", V8 },      // CarTuning: 5.0 V8 atmosferik
             // S sinifi
             { "alaz_x1", V8 },
             { "kuzgun_s9", V10 },
@@ -61,13 +61,14 @@ namespace LR.Game
     public sealed class EngineSampleBank
     {
         // her bandin kaydedildigi sabit devir (pitch bu degere gore olceklenir)
-        public const float RefIdle = 900f, RefLow = 2500f, RefMid = 4500f, RefHigh = 7000f;
-        public static readonly float[] BandRpm = { RefLow, RefMid, RefHigh };
-        public static readonly string[] BandName = { "low", "mid", "high" };
+        // bantlar sik tutulur: komsu kayitlar arasi en cok 1.6 kat, yani hicbir kayit kendi devrinden fazla uzaga cekilmez
+        public const float RefIdle = 900f, RefLimiter = 7000f;
+        public static readonly float[] BandRpm = { 1575f, 2500f, 3500f, 4500f, 5600f, 7000f, 8820f };
+        public static readonly string[] BandName = { "vlow", "low", "lowmid", "mid", "midhigh", "high", "top" };
 
         public readonly string Type;
-        public readonly AudioClip[] On = new AudioClip[3];    // 0 low, 1 mid, 2 high (gaz acik)
-        public readonly AudioClip[] Off = new AudioClip[3];   // 0 low, 1 mid, 2 high (gaz kapali)
+        public readonly AudioClip[] On = new AudioClip[BandRpm.Length];    // gaz acik
+        public readonly AudioClip[] Off = new AudioClip[BandRpm.Length];   // gaz kapali
         public AudioClip Idle, Limiter;
         // tipe ozel (yoksa Sfx klasorundeki ortak dosya kullanilir)
         public AudioClip TurboSpool;
@@ -77,8 +78,9 @@ namespace LR.Game
 
         EngineSampleBank(string type) { Type = type; }
 
-        public bool HasOn { get { return On[0] != null || On[1] != null || On[2] != null; } }
-        public bool HasOff { get { return Off[0] != null || Off[1] != null || Off[2] != null; } }
+        public bool HasOn { get { return Any(On); } }
+        public bool HasOff { get { return Any(Off); } }
+        static bool Any(AudioClip[] a) { for (int i = 0; i < a.Length; i++) if (a[i] != null) return true; return false; }
         /// <summary>En az bir motor dongusu varsa kayitli motor sesi kullanilir.</summary>
         public bool HasLoops { get { return HasOn || HasOff || Idle != null; } }
 
@@ -89,7 +91,7 @@ namespace LR.Game
             if (_cache.TryGetValue(type, out b)) return b;
             b = new EngineSampleBank(type);
             string dir = SampleLib.EngineDir + type + "/";
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < BandRpm.Length; i++)
             {
                 b.On[i] = SampleLib.Load(dir + "onload_" + BandName[i]);
                 b.Off[i] = SampleLib.Load(dir + "offload_" + BandName[i]);

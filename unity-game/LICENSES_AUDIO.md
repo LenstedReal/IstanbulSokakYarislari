@@ -13,11 +13,11 @@ Bu uyarlama da yalnızca sentez kodudur, kayıt içermez.
 
 | Oyundaki dosya (Resources/Audio/…) | Durum | Kaynak | Lisans |
 |---|---|---|---|
-| `Engine/<tip>/idle, onload_low/mid/high, offload_low/mid/high, limiter` (i4_turbo, v6_turbo, v8, v10) | yalnızca sentez | `engines.py` (ateşleme darbesi → manifold/bank tarağı → susturucu → doyma → ışınım) | © Lenstedreal |
+| `Engine/<tip>/idle, onload_* ve offload_* (vlow, low, lowmid, mid, midhigh, high, top), limiter` (i4_turbo, v6_turbo, v8, v10) | yalnızca sentez | `engines.py` (ateşleme darbesi → manifold/bank tarağı → susturucu → doyma → ışınım) | © Lenstedreal |
 | `Engine/i4_turbo, v6_turbo/turbo_spool, blowoff(_2,_3)` | yalnızca sentez | `engines.py` (`turbo_spool`, `blowoff`) | © Lenstedreal |
-| `Engine/<tip>/backfire_1..3` | yalnızca sentez | `engines.py` (`pop_shot`) | © Lenstedreal |
+| `Engine/<tip>/backfire_1..5` | yalnızca sentez | `engines.py` (`pop_shot`) | © Lenstedreal |
 | `Sfx/click, back, confirm, cash, error, beep, go, shift, shiftperfect, nitro, screech, win, lose, crate, upgrade, whoosh, coin` (+ `_2`, `_3` varyantları) | yalnızca sentez | `sfx.py` | © Lenstedreal |
-| `Sfx/turbo_spool, blowoff(_2,_3), backfire_1..3, tire_screech` (ortak araç sesleri) | yalnızca sentez | `engines.py` | © Lenstedreal |
+| `Sfx/turbo_spool, blowoff(_2,_3), backfire_1..3, tire_screech, tire_scrub, tire_wet, nitro_loop, nitro_end, ruzgar, tezahurat` (ortak araç ve sokak sesleri) | yalnızca sentez | `engines.py` | © Lenstedreal |
 | `Sfx/ambiyans_sehir, ambiyans_yagmur, ambiyans_kalabalik` | yalnızca sentez | `ambience.py` | © Lenstedreal |
 | `Muzik/yaris_muzik` | yalnızca sentez | `yaris_muzik.py` | © Lenstedreal |
 | `Muzik/yaris_muzik_2` ("Köprü Altı"), `Muzik/yaris_muzik_3` ("Son Vites") | yalnızca sentez | `yaris_muzik_2.py` (davul, bas, saz, darbuka ve yaylılar koddan üretilir) | © Lenstedreal |
