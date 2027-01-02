@@ -49,6 +49,13 @@ namespace LR.Game
             _mat.SetColor("_Tint", Tint);
             _mat.SetFloat("_BloomSat", BloomSaturation);
 
+            if (Intensity <= 0.001f || Iterations <= 0)
+            {
+                // parlama kapali: yalnizca ton esleme ve renk (beyazlar patlamasin)
+                _mat.SetTexture("_BloomTex", Texture2D.blackTexture);
+                Graphics.Blit(src, dst, _mat, 3);
+                return;
+            }
             int w = src.width / 2, h = src.height / 2;
             var fmt = src.format;
             int n = Mathf.Clamp(Iterations, 1, _chain.Length);

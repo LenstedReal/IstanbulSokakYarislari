@@ -126,6 +126,14 @@ namespace LR.Game
             get { return SystemInfo.systemMemorySize < 3500 || SystemInfo.graphicsShaderLevel < 35 || SystemInfo.maxTextureSize < 8192; }
         }
 
+        static int _autoCap;   // takilma bekcisinin siniri (0 = yok)
+        public static void SetAutoCap(int lines)
+        {
+            if (lines == _autoCap) return;
+            _autoCap = lines;
+            ApplyResolution();
+        }
+
         static int _nativeW, _nativeH, _appliedH;
         /// <summary>Cizim cozunurlugu: DUSUK 720, ORTA 1080 satirla sinirlanir; YUKSEK ve ULTRA ekranin kendi cozunurlugudur.
         /// Ekran orani hic degismez, yalniz cizilen nokta sayisi azalir.</summary>
@@ -139,6 +147,7 @@ namespace LR.Game
                 _appliedH = _nativeH;
             }
             int cap = QualityLevel == 0 ? 720 : (QualityLevel == 1 ? 1080 : _nativeH);
+            if (_autoCap > 0) cap = Mathf.Min(cap, _autoCap);
             int h = Mathf.Min(cap, _nativeH);
             if (h == _appliedH) return;
             _appliedH = h;

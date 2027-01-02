@@ -158,7 +158,7 @@ namespace LR.Game
             done(rig);
         }
 
-        void OnDestroy() { if (_neonMat != null) Destroy(_neonMat); CarLibrary.Release(CarId, Lod); }
+        void OnDestroy() { if (_patch != null) Destroy(_patch); if (_neonMat != null) Destroy(_neonMat); CarLibrary.Release(CarId, Lod); }
 
         void Setup()
         {
@@ -231,6 +231,7 @@ namespace LR.Game
             smr.shadowCastingMode = ShadowCastingMode.Off;
             smr.receiveShadows = false;
 
+            BuildTirePatches(t, size);
             BuildFlames();
             foreach (var r in GetComponentsInChildren<MeshRenderer>(true))
                 if (r.gameObject != sh) r.shadowCastingMode = Lod ? ShadowCastingMode.Off : ShadowCastingMode.On;
@@ -269,6 +270,39 @@ namespace LR.Game
         static Material _flameMat, _nitroMat, _shadowMat, _smokeMat;   // tum araclar paylasir (her yarista yeni malzeme birikmez)
 
         /// <summary>Capraz iki duzlemden olusan alev konisi (arkaya dogru, -Z).</summary>
+        Mesh _patch;
+
+        /// <summary>Lastiklerin yola degdigi yerde dar ve koyu golge: arac havada durmaz. Dort leke tek cizimde.</summary>
+        void BuildTirePatches(Transform t, Vector3 size)
+        {
+            var vs = new List<Vector3>(); var uv = new List<Vector2>(); var ix = new List<int>();
+            for (int i = 0; i < 4; i++)
+            {
+                if (_wheels[i] == null) continue;
+                Vector3 c = t.InverseTransformPoint(_wheels[i].position);
+                float side = Mathf.Sign(c.x);
+                float x = Mathf.Min(Mathf.Abs(c.x), size.x * 0.5f - 0.11f) * side;
+                int b = vs.Count;
+                const float hx = 0.24f, hz = 0.38f;
+                vs.Add(new Vector3(x - hx, 0f, c.z - hz)); vs.Add(new Vector3(x - hx, 0f, c.z + hz));
+                vs.Add(new Vector3(x + hx, 0f, c.z + hz)); vs.Add(new Vector3(x + hx, 0f, c.z - hz));
+                uv.Add(new Vector2(0, 0)); uv.Add(new Vector2(0, 1)); uv.Add(new Vector2(1, 1)); uv.Add(new Vector2(1, 0));
+                ix.Add(b); ix.Add(b + 1); ix.Add(b + 2); ix.Add(b); ix.Add(b + 2); ix.Add(b + 3);
+            }
+            if (vs.Count == 0) return;
+            _patch = new Mesh { name = "TirePatches" };
+            _patch.SetVertices(vs); _patch.SetUVs(0, uv); _patch.SetTriangles(ix, 0);
+            _patch.RecalculateNormals(); _patch.RecalculateBounds();
+            var go = new GameObject("ContactShadow");          // liftte ve gizlemede govde golgesiyle ayni ad
+            go.transform.SetParent(t, false);
+            go.transform.localPosition = new Vector3(0f, 0.018f, 0f);
+            go.AddComponent<MeshFilter>().sharedMesh = _patch;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = _shadowMat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+        }
+
         static Mesh FlameMesh()
         {
             if (_flameMesh != null) return _flameMesh;
@@ -350,7 +384,60 @@ namespace LR.Game
                 r.sharedMaterial = _smokeMat;
                 r.shadowCastingMode = ShadowCastingMode.Off;
                 _smoke.Play();
+                BuildSparks();
             }
+        }
+
+        ParticleSystem _sparks;
+        static Material _sparkMat;
+
+        /// <summary>Egzoz patlamasi: alevin ardindan dusen kivilcimlar ve kucuk gri duman.</summary>
+        void Burst()
+        {
+            if (_tips.Count == 0) return;
+            float fwd = Sim != null ? Sim.SpeedMs : 0f;
+            foreach (var tip in _tips)
+            {
+                if (_sparks != null)
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var ep = new ParticleSystem.EmitParams();
+                        ep.position = tip.position;
+                        ep.velocity = transform.forward * (fwd * 0.75f - UnityEngine.Random.Range(2f, 6f)) + transform.right * UnityEngine.Random.Range(-1.2f, 1.2f) + Vector3.up * UnityEngine.Random.Range(0.3f, 2f);
+                        ep.startSize = UnityEngine.Random.Range(0.02f, 0.045f);
+                        ep.startLifetime = UnityEngine.Random.Range(0.18f, 0.5f);
+                        _sparks.Emit(ep, 1);
+                    }
+                if (_smoke != null)
+                {
+                    var sp = new ParticleSystem.EmitParams();
+                    sp.position = tip.position - transform.forward * 0.15f;
+                    sp.velocity = transform.forward * (fwd * 0.6f - 1f) + Vector3.up * 0.4f;
+                    sp.startSize = 0.35f; sp.startLifetime = 0.7f;
+                    sp.startColor = new Color(0.45f, 0.45f, 0.48f, 0.16f);
+                    _smoke.Emit(sp, 1);
+                }
+            }
+        }
+
+        void BuildSparks()
+        {
+            var go = new GameObject("Sparks");
+            go.transform.SetParent(transform, false);
+            _sparks = go.AddComponent<ParticleSystem>();
+            _sparks.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = _sparks.main;
+            main.startLifetime = 0.4f; main.startSpeed = 0f; main.startSize = 0.03f;
+            main.maxParticles = 64; main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.gravityModifier = 0.9f;
+            main.startColor = new Color(1f, 0.72f, 0.35f, 1f);
+            var sh = _sparks.shape; sh.enabled = false;
+            var em = _sparks.emission; em.rateOverTime = 0f;
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            if (_sparkMat == null) _sparkMat = LRMaterials.Additive(LRMaterials.Radial, new Color(1f, 0.62f, 0.25f, 3f));
+            r.sharedMaterial = _sparkMat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            _sparks.Play();
         }
 
         Renderer MakeFlame(Transform tip, Material m, float width, float len)
@@ -399,6 +486,10 @@ namespace LR.Game
             _voice.RedlineRpm = prof.RedlineRpm;
             _voice.Volume = volume;
         }
+
+        int _warm;
+        /// <summary>Efekt malzemelerini gorunmeyecek boyda birkac kare cizer: ilk kullanimda ekran karti derleme takilmasi olmaz.</summary>
+        public void Prewarm() { _warm = 4; }
 
         // ---------- gorunum
         public void ApplyLook(OwnedCar look)
@@ -709,6 +800,7 @@ namespace LR.Game
                     int d = Sim.BackfireEvents - _lastBackfire; _lastBackfire = Sim.BackfireEvents;
                     _flameT = Mathf.Max(_flameT, 0.22f);
                     if (_voice != null) _voice.Backfire(d);
+                    Burst();
                 }
                 if (Sim.BlowOffEvents != _lastBlow) { _lastBlow = Sim.BlowOffEvents; if (_voice != null) _voice.BlowOff(); }
                 if (_voice != null)
@@ -787,23 +879,36 @@ namespace LR.Game
 
             // egzoz alevi (kisa, turuncu) ve nitro (uzun, mavi)
             _flameT -= dt;
-            bool showFlame = _flameT > 0f;
+            bool warm = _warm > 0;
+            if (warm) _warm--;
+            bool showFlame = _flameT > 0f || warm;
+            float burst = 1f + 0.9f * Mathf.Clamp01((_flameT - 0.13f) / 0.09f);   // ilk karelerde parlar, hizla kuculur
             float flick = 0.75f + 0.25f * Mathf.PerlinNoise(Time.time * 30f, 0.3f);
             for (int i = 0; i < _flames.Count; i++)
             {
                 _flames[i].enabled = showFlame;
-                if (showFlame) _flames[i].transform.localScale = new Vector3(0.12f * flick, 0.12f * flick, 0.45f * flick * (0.6f + _flameT * 2.5f));
+                if (_flameT > 0f) _flames[i].transform.localScale = new Vector3(0.12f * flick * burst, 0.12f * flick * burst, 0.45f * flick * (0.6f + _flameT * 2.5f));
+                else if (warm) _flames[i].transform.localScale = Vector3.one * 0.002f;
             }
             _nitroLerp = Mathf.MoveTowards(_nitroLerp, nitro ? 1f : 0f, dt * 6f);
             for (int i = 0; i < _nitroFlames.Count; i++)
             {
                 bool on = _nitroLerp > 0.02f;
-                _nitroFlames[i].enabled = on;
+                _nitroFlames[i].enabled = on || warm;
+                if (!on && warm) _nitroFlames[i].transform.localScale = Vector3.one * 0.002f;
                 if (on)
                 {
                     float f2 = 0.8f + 0.2f * Mathf.PerlinNoise(Time.time * 25f, i);
                     _nitroFlames[i].transform.localScale = new Vector3(0.16f * f2, 0.16f * f2, 1.4f * _nitroLerp * f2);
                 }
+            }
+
+            if (warm && _smoke != null)
+            {
+                var wp0 = new ParticleSystem.EmitParams();
+                wp0.position = transform.position + Vector3.up * 0.3f; wp0.startSize = 0.002f; wp0.startLifetime = 0.05f;
+                _smoke.Emit(wp0, 1);
+                if (_sparks != null) _sparks.Emit(wp0, 1);
             }
 
             // guclu kalkista ilk metrelerde lastik kavrarken kisa duman ve ciglik (yalniz gorsel; sureyi degistirmez)

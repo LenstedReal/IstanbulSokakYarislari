@@ -19,7 +19,7 @@ namespace LR.Game
         readonly Dictionary<Sfx, AudioClip[]> _samples = new Dictionary<Sfx, AudioClip[]>();
         readonly Dictionary<Sfx, int> _lastVar = new Dictionary<Sfx, int>();
         readonly Dictionary<string, int> _lastNamed = new Dictionary<string, int>();
-        AudioSource _ui, _sfx, _music, _amb;
+        AudioSource _ui, _sfx, _var, _music, _amb;   // _var: her calista perdesi azicik degisen efektler
         float _ambCur, _ambTarget, _ambFade = 1f;
         AudioClip _menuClip, _raceClip;
         static readonly string[] RaceTracks = { "yaris_muzik", "yaris_muzik_2", "yaris_muzik_3" };
@@ -34,6 +34,7 @@ namespace LR.Game
             _ui = gameObject.AddComponent<AudioSource>(); _ui.playOnAwake = false;
             _ui.ignoreListenerPause = true;   // yaris duraklatildiginda (AudioListener.pause) menu tiklamalari duyulsun
             _sfx = gameObject.AddComponent<AudioSource>(); _sfx.playOnAwake = false;
+            _var = gameObject.AddComponent<AudioSource>(); _var.playOnAwake = false;
             _music = gameObject.AddComponent<AudioSource>(); _music.playOnAwake = false; _music.loop = true;
             _amb = gameObject.AddComponent<AudioSource>(); _amb.playOnAwake = false; _amb.loop = true; _amb.volume = 0f;
             Build();
@@ -48,6 +49,7 @@ namespace LR.Game
         {
             _ui.volume = GameSettings.UiVol;
             _sfx.volume = GameSettings.Sfx;
+            _var.volume = GameSettings.Sfx;
             _music.volume = GameSettings.Music * _musGain * _musCur * _duck;
             _amb.volume = _ambCur * GameSettings.Sfx;
             AudioListener.volume = GameSettings.Master;
@@ -88,6 +90,14 @@ namespace LR.Game
             if (c == null && !_clips.TryGetValue(s, out c)) return;
             if (c == null) return;
             var src = (s == Sfx.Click || s == Sfx.Back || s == Sfx.Confirm || s == Sfx.Error) ? _ui : _sfx;
+            // ayni kayit art arda ayni tinlamaz: perde yuzde 5, duzey 2 dB icinde oynar (melodili sesler haric)
+            if (s == Sfx.Shift || s == Sfx.Screech || s == Sfx.Nitro || s == Sfx.Whoosh)
+            {
+                src = _var;
+                pitch *= UnityEngine.Random.Range(0.95f, 1.05f);
+                vol *= UnityEngine.Random.Range(0.82f, 1f);
+            }
+            else if (s == Sfx.Click) pitch *= UnityEngine.Random.Range(0.97f, 1.03f);
             src.pitch = pitch;
             src.PlayOneShot(c, vol);
         }
@@ -504,7 +514,34 @@ namespace LR.Game
             return l;
         }
 
-        float MasterGain() { return Mathf.Max(0f, Volume) * GameSettings.Engine * SampleGain; }
+        float MasterGain() { return Mathf.Max(0f, Volume) * GameSettings.Engine * SampleGain * _near; }
+
+        AudioSource _own;
+        float _pan, _near = 1f, _dull;
+        /// <summary>Rakibin sesi yerinden gelir: one gecince sag, geride kalinca sol kulak; uzaklastikca kisik ve bogulur.
+        /// Oyuncunun motoru hep ortadadir.</summary>
+        void Place(float dt)
+        {
+            var st = Stage.I;
+            bool race = st != null && st.Cam != null && (st.Mode == CamMode.RaceSide || st.Mode == CamMode.Finish);
+            float pan = 0f, near = 1f, dull = 0f;
+            if (race && Volume < 0.9f)
+            {
+                var cam = st.Cam.transform;
+                Vector3 d = transform.position - cam.position;
+                float dist = d.magnitude;
+                pan = Mathf.Clamp(Vector3.Dot(d, cam.right) / (dist + 3f), -1f, 1f) * 0.8f;
+                float far = Mathf.Clamp01((dist - 11f) / 55f);
+                near = Mathf.Lerp(1f, 0.22f, far);
+                dull = far;
+            }
+            float k = 1f - Mathf.Exp(-dt * 8f);
+            _pan = Mathf.Lerp(_pan, pan, k); _near = Mathf.Lerp(_near, near, k); _dull = Mathf.Lerp(_dull, dull, k);
+            for (int i = 0; i < _all.Count; i++) _all[i].Src.panStereo = _pan;
+            if (_shot != null) _shot.panStereo = _pan;
+            if (_own == null) _own = GetComponent<AudioSource>();
+            if (_own != null) _own.panStereo = _pan;
+        }
 
         static float Sstep(float a, float b, float x)
         {
@@ -540,6 +577,7 @@ namespace LR.Game
             float rpm = Mathf.Max(500f, Rpm);
             _rpmS = _rpmS <= 0f ? rpm : Mathf.Lerp(_rpmS, rpm, 1f - Mathf.Exp(-dt * 30f));
             _loadS = Mathf.Lerp(_loadS, Mathf.Clamp01(Load), 1f - Mathf.Exp(-dt * 14f));
+            Place(dt);
             float master = MasterGain();
 
             for (int i = 0; i < _all.Count; i++) _all[i].Target = 0f;
@@ -568,6 +606,7 @@ namespace LR.Game
                 var l = _all[i];
                 float g = Mathf.Sqrt(Mathf.Max(0f, l.Target));
                 if (l.Engine) g *= _duck;
+                if (l.Ref >= 4000f) g *= 1f - 0.45f * _dull;      // uzaktan tiz bantlar duyulmaz
                 l.Cur = Mathf.Lerp(l.Cur, g, k);
                 l.Src.volume = Mathf.Clamp01(l.Cur * master);
             }

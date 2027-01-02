@@ -199,11 +199,22 @@ namespace LR.Game
         {
             var b = GetComponent<Selectable>();
             if (b != null && !b.interactable) return;
-            _down = true; transform.localScale = _base * Scale;
+            _down = true; _t = -1f; transform.localScale = _base * Scale;
             if (!Silent && AudioSynth.I != null) AudioSynth.I.Play(Sound);
         }
-        public void OnPointerUp(PointerEventData e) { _down = false; transform.localScale = _base; }
-        public void OnPointerExit(PointerEventData e) { if (_down) { _down = false; transform.localScale = _base; } }
+        public void OnPointerUp(PointerEventData e) { if (_down) { _down = false; _t = 0f; } }
+        public void OnPointerExit(PointerEventData e) { if (_down) { _down = false; _t = 0f; } }
+
+        float _t = -1f;   // birakinca: hizla acilir, biraz fazla gider, yerine oturur
+        void Update()
+        {
+            if (_t < 0f) return;
+            _t += Time.unscaledDeltaTime / 0.24f;
+            if (_t >= 1f) { _t = -1f; transform.localScale = _base; return; }
+            float k = 1f - Mathf.Cos(_t * Mathf.PI * 2.2f) * Mathf.Exp(-_t * 4.5f);
+            transform.localScale = _base * Mathf.LerpUnclamped(Scale, 1f, k);
+        }
+        void OnDisable() { if (_down || _t >= 0f) { _down = false; _t = -1f; transform.localScale = _base; } }
     }
 
     /// <summary>Basili tutma butonu (yaris kontrolleri). Coklu dokunma destekli.</summary>

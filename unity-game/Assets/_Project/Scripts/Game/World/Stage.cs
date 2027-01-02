@@ -33,7 +33,7 @@ namespace LR.Game
 
         // yaris
         Transform _follow, _rival;
-        float _shake, _followX;
+        float _trauma, _followX, _spdLast, _acc, _kick;
         Vector3 _cinFrom, _cinTo, _cinLookFrom, _cinLookTo;
         float _cinT, _cinDur, _cinFovA, _cinFovB;
         Transform _cinTarget;
@@ -67,6 +67,7 @@ namespace LR.Game
             go.AddComponent<AudioListener>();
             Refl = go.AddComponent<PlanarReflection>();
             Post = go.AddComponent<PostFX>();
+            go.AddComponent<FrameGuard>();
             GameSettings.Changed += ApplySettings;
             ApplySettings();
         }
@@ -78,13 +79,24 @@ namespace LR.Game
             if (Cam == null) return;
             Cam.allowMSAA = GameSettings.QualityLevel >= 1;
             Refl.enabled = GameSettings.Reflections && GameSettings.QualityLevel >= 1;
-            Refl.ResolutionScale = GameSettings.QualityLevel >= 3 ? 0.75f : 0.5f;
-            Post.enabled = (GameSettings.Bloom || GameSettings.MotionBlur) && GameSettings.QualityLevel >= 1;
-            Post.Intensity = GameSettings.Bloom ? 0.32f : 0f;   // abartili turuncu parlama kaldirildi
+            Post.enabled = true;       // ton esleme her kademede acik: lamba ve far beyaza patlamaz
+            Post.Intensity = GameSettings.Bloom && GameSettings.QualityLevel >= 1 ? 0.32f : 0f;   // abartili turuncu parlama kaldirildi
             Post.Threshold = 1.15f;
-            Post.Iterations = GameSettings.QualityLevel >= 2 ? 5 : 4;
+            ApplyTrim();
             if (WorldManager.I != null && WorldManager.I.Current != null)
                 Shader.SetGlobalFloat("_LRWet", Weather.Wet(WorldManager.I.Current, Weather.Now));
+        }
+
+        /// <summary>Takilma bekcisinin kademesi: yansima, parlama ve piksel isiklari sirayla hafifler.</summary>
+        public void ApplyTrim()
+        {
+            int lv = FrameGuard.Level, q = GameSettings.QualityLevel;
+            Refl.ResolutionScale = (q >= 3 ? 0.75f : 0.5f) * (lv >= 1 ? 0.7f : 1f);
+            Refl.HalfRate = lv >= 3;
+            Post.Iterations = Mathf.Max(3, (q >= 2 ? 5 : 4) - (lv >= 3 ? 2 : lv >= 1 ? 1 : 0));
+            int lights = q == 0 ? 2 : (q == 1 ? 4 : (q == 2 ? 6 : 8));
+            QualitySettings.pixelLightCount = lv >= 2 ? Mathf.Max(2, lights - 2) : lights;
+            if (q > 0) QualitySettings.shadowDistance = lv >= 2 ? 22f : (q == 1 ? 25f : 45f);
         }
 
         // ---------- garaj
@@ -339,6 +351,7 @@ namespace LR.Game
         {
             _follow = player; _rival = rival;
             _followX = 0f; _frameOff = 0f; _gapZoom = 0f;
+            _trauma = 0f; _kick = 0f; _acc = 0f; _spdLast = 0f;
             Mode = CamMode.RaceSide;
             if (WorldManager.I != null) { WorldManager.I.Follow = Cam.transform; WorldManager.I.GarageClear(false); WorldManager.I.CameraSideClear(true); }
         }
@@ -356,10 +369,24 @@ namespace LR.Game
             _follow = target;
         }
 
-        public void Shake(float amount)
+        /// <summary>Darbe sayaci (0..1): darbe artirir, zaman azaltir. Sarsinti sayacin karesidir: sert baslar, cabuk diner.</summary>
+        public void Shake(float amount) { _trauma = Mathf.Min(1f, _trauma + amount); }
+
+        /// <summary>Mukemmel vites ve nitroda kadrajin kisa itilmesi (derece).</summary>
+        public void Kick(float degrees) { if (GameSettings.CameraShake > 0) _kick = Mathf.Max(_kick, degrees); }
+
+        static float Noise(float speed, float row) { return Mathf.PerlinNoise(Time.unscaledTime * speed, row) * 2f - 1f; }
+
+        /// <summary>Perlin gurultusu: akici titresim, ayni salinim tekrarlanmaz.</summary>
+        void ApplyShake(float dt, float rumble)
         {
             float k = GameSettings.CameraShake == 0 ? 0f : (GameSettings.CameraShake == 1 ? 0.5f : 1f);
-            _shake = Mathf.Max(_shake, amount * k);
+            float s = (_trauma * _trauma + rumble) * k;
+            _trauma = Mathf.MoveTowards(_trauma, 0f, dt * 1.6f);
+            if (s < 0.0005f) return;
+            var tr = Cam.transform;
+            tr.position += tr.up * (Noise(19f, 0.3f) * 0.065f * s) + tr.right * (Noise(17f, 5.1f) * 0.075f * s);
+            tr.rotation = tr.rotation * Quaternion.Euler(0f, 0f, Noise(13f, 9.7f) * 0.55f * s);
         }
 
         void LateUpdate()
@@ -464,22 +491,28 @@ namespace LR.Game
                 else gap = _rival.position.z - _follow.position.z;
             }
             float frame = Mathf.Clamp(gap * 0.5f, -7f, 7f);
+            // kalkista ve nitroda kamera bir an geride kalir: arac kadrajda one atilir
+            float a = Time.deltaTime > 0.0001f ? Mathf.Clamp((speed - _spdLast) / Time.deltaTime, -5f, 25f) : 0f;
+            _spdLast = speed;
+            _acc = Mathf.Lerp(_acc, a, 1f - Mathf.Exp(-dt * 6f));
+            lead -= Mathf.Clamp(_acc * 0.10f, 0f, 1.3f);
             _frameOff = Mathf.Lerp(_frameOff, lead + frame, 1f - Mathf.Exp(-dt * 4f));
             _gapZoom = Mathf.Lerp(_gapZoom, Mathf.Clamp(Mathf.Abs(gap) * 0.55f, 0f, 16f), 1f - Mathf.Exp(-dt * 3f));
             _followX = _follow.position.z + _frameOff;
             // kamera kaldirimin icinde (yakin bina cephesi x = 9.2): arac yolda, sehir arkada
-            Vector3 pos = new Vector3(8.4f, 1.55f, _followX - 0.8f);
-            Vector3 look = new Vector3(-3.0f, 1.55f, _followX);   // arac ekranin dikey ortasinda: devir saatinin ustunde kalir
-            if (_shake > 0.001f)
-            {
-                pos += new Vector3(0f, Mathf.Sin(Time.time * 61f) * _shake * 0.04f, Mathf.Sin(Time.time * 47f) * _shake * 0.05f);
-                _shake = Mathf.MoveTowards(_shake, 0f, dt * 2.5f);
-            }
+            // hizlandikca kamera yere yaklasir ve gorus acisi genisler: zemin daha hizli akar
+            float fast = Mathf.Clamp01(speed / 75f); fast = fast * fast * (3f - 2f * fast);
+            float camY = Mathf.Lerp(1.55f, 1.20f, fast);
+            Vector3 pos = new Vector3(8.4f, camY, _followX - 0.8f);
+            // bakis yuksekligi, arac hizasinda (x = -1.75) hep 1.55 m kalacak sekilde: arac devir saatinin ustunde durur
+            Vector3 look = new Vector3(-3.0f, camY + (1.55f - camY) / 0.89f, _followX);
             Cam.transform.position = pos;
             Cam.transform.LookAt(look);
-            float fovTarget = 54f + Mathf.Clamp(speed * 0.06f, 0f, 6f) + _gapZoom;   // rakip uzaklasinca ikisini de kadraja al
-            if (rig != null && rig.Sim != null && rig.Sim.NitroActive) fovTarget += 4f;
-            Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, Fov(fovTarget), 1f - Mathf.Exp(-dt * 4f));
+            ApplyShake(dt, 0.05f * Mathf.Clamp01((speed - 45f) / 45f));
+            float fovTarget = 54f + 10f * fast + _gapZoom;   // rakip uzaklasinca ikisini de kadraja al
+            if (rig != null && rig.Sim != null && rig.Sim.NitroActive) fovTarget += 5f;
+            _kick = Mathf.Lerp(_kick, 0f, 1f - Mathf.Exp(-dt * 7f));
+            Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, Fov(Mathf.Min(fovTarget, 76f) + _kick), 1f - Mathf.Exp(-dt * (_kick > 0.3f ? 12f : 4f)));
             if (Post != null) Post.SpeedBlur = GameSettings.MotionBlur ? Mathf.Clamp01((speed - 30f) / 70f) * 0.22f : 0f;   // eskisinin ~%20'si: goz yormaz
         }
 
@@ -490,6 +523,7 @@ namespace LR.Game
             Vector3 target = new Vector3(Mathf.Min(p.x + 5.2f, 8.2f), 0.75f, p.z + 4.5f);
             Cam.transform.position = Vector3.Lerp(Cam.transform.position, target, 1f - Mathf.Exp(-dt * 5f));
             Cam.transform.LookAt(new Vector3(p.x, 0.8f, p.z + 0.6f));
+            ApplyShake(dt, 0f);
             Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, Fov(38f), dt * 3f);
             if (Post != null) Post.SpeedBlur = Mathf.MoveTowards(Post.SpeedBlur, GameSettings.MotionBlur ? 0.06f : 0f, dt);
         }

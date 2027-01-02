@@ -10,6 +10,7 @@ namespace LR.Game
     {
         public float PlaneY = 0f;
         public float ResolutionScale = 0.5f;
+        public bool HalfRate;      // en hafif kademe: yansima iki karede bir cizilir
         public LayerMask Mask = ~0;
         public float FarClip = 600f;
 
@@ -57,6 +58,7 @@ namespace LR.Game
         void OnPreCull()
         {
             if (_rendering || _cam == null || !_cam.isActiveAndEnabled) return;
+            if (HalfRate && _rt != null && (Time.frameCount & 1) == 1) return;
             EnsureTargets();
             _rendering = true;
 

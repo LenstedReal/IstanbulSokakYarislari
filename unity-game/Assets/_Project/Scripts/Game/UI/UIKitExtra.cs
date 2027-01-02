@@ -433,7 +433,9 @@ namespace LR.Game
         {
             if (_rt == null) return;
             _t += dt;
-            float k = 1f - Mathf.Pow(1f - Mathf.Clamp01(_t / _dur), 4f);
+            float q = Mathf.Clamp01(_t / _dur) - 1f;
+            bool far = Mathf.Abs(_off.x) + Mathf.Abs(_off.y) > 300f;  // tam en seritler tasmaz: kenari acilmasin
+            float k = far ? 1f - q * q * q * q : 1f + 2.1f * q * q * q + 1.1f * q * q;   // hizli gelir, az fazla gider, yerine doner
             _rt.anchoredPosition = _home + _off * (1f - k);
             _cg.alpha = Mathf.Clamp01(k * 1.6f);
             if (_t >= _dur) enabled = false;

@@ -309,6 +309,9 @@ namespace LR.Game
                 yield break;
             }
             Stage.I.BeginRace(me.Rig.transform, rv != null && rv.Rig != null ? rv.Rig.transform : null);
+            // ilk alev, nitro ve dumanda takilma olmasin: efektler perde arkasinda bir kez cizilir, bellek simdi toplanir
+            foreach (var e in S.Entries) if (e.Rig != null) e.Rig.Prewarm();
+            GC.Collect();
 
             // ---- sinematik giris (dokunarak atlanabilir)
             StageNow = RaceStage.Intro;
@@ -430,7 +433,7 @@ namespace LR.Game
             if (!nitroBefore && ps.NitroActive)
             {
                 AudioSynth.I.Play(Sfx.Nitro, 0.9f);
-                Stage.I.Shake(0.8f);
+                Stage.I.Shake(0.75f);
                 Prog.Report(Stat.NitroUse);
                 Haptics.Pulse(40);
             }
@@ -451,7 +454,7 @@ namespace LR.Game
                     case LaunchQuality.WheelSpin: Fire("fb.launch_spin", Pal.Red2); AudioSynth.I.Play(Sfx.Screech, 0.8f); break;
                     default: Fire("fb.launch_bog", Pal.Red2); break;
                 }
-                Stage.I.Shake(0.5f);
+                Stage.I.Shake(sim.LaunchResult == LaunchQuality.Perfect ? 0.6f : 0.4f);
             }
             if (sim.ShiftCount != _lastShiftCount)
             {
@@ -464,7 +467,8 @@ namespace LR.Game
                     case ShiftQuality.Early: Fire("fb.shift_early", Pal.Red2); break;
                     case ShiftQuality.Late: Fire("fb.shift_late", Pal.Red2); break;
                 }
-                Stage.I.Shake(0.35f);
+                Stage.I.Shake(sim.LastShift == ShiftQuality.Perfect ? 0.45f : 0.3f);
+                if (sim.LastShift == ShiftQuality.Perfect) Stage.I.Kick(2.2f);
             }
             if (sim.EarlyReleaseCount != _lastEarly)
             {

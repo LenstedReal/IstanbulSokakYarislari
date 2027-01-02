@@ -331,11 +331,12 @@ namespace LR.Game
         IEnumerator PopIn(RectTransform rt)
         {
             float t = 0f;
-            while (t < 0.2f && rt != null)
+            while (t < 0.26f && rt != null)
             {
                 t += Time.unscaledDeltaTime;
-                float k = Ease(t / 0.2f);
-                rt.localScale = Vector3.one * Mathf.Lerp(0.86f, 1f, k);
+                float q = Mathf.Clamp01(t / 0.26f) - 1f;
+                float k = 1f + 2.6f * q * q * q + 1.6f * q * q;   // acilir, hafif fazla buyur, oturur
+                rt.localScale = Vector3.one * Mathf.LerpUnclamped(0.84f, 1f, k);
                 yield return null;
             }
             if (rt != null) rt.localScale = Vector3.one;

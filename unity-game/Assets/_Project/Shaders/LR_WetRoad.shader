@@ -67,6 +67,9 @@ Shader "LR/WetRoad"
             // birikinti dagilimi: iki olcekli gurultu, islaklik arttikca alan buyur
             float2 xz = IN.worldPos.xz;
             float nz = LRNoise(xz * 0.28) * 0.65 + LRNoise(xz * 1.35 + 7.3) * 0.35;
+            // genis leke: ayni asfalt dokusu yol boyunca tekrar etmez (yama, yag, guneste solma)
+            float patchy = LRNoise(xz * 0.07 + 3.1);
+            if (_WetBoost < 1.2) c.rgb *= lerp(0.84, 1.14, patchy);
             float lo = 0.62 - wet * 0.42;
             float pool = smoothstep(lo, lo + 0.12, nz + (0.5 - lum) * 0.25);
             float puddle = saturate(max(pool * wet * 1.15, wet * saturate(1.25 - lum * 0.9) * 0.45));
@@ -81,7 +84,9 @@ Shader "LR/WetRoad"
             o.Albedo = c.rgb * lerp(1.0, 0.62, wet) * lerp(1.0, 0.55, puddle);
             o.Albedo = lerp(o.Albedo, float3(0.60, 0.66, 0.76) * (0.85 + 0.15 * nz), snow);
             o.Metallic = _Metallic;
-            o.Smoothness = lerp(lerp(_Glossiness, 0.8, wet), 0.96, puddle);
+            // kuru asfaltta puruz de degisir: her yer ayni parlamaz
+            float dry = saturate(_Glossiness * lerp(0.70, 1.15, nz));
+            o.Smoothness = lerp(lerp(dry, 0.8, wet), 0.96, puddle);
             o.Smoothness = lerp(o.Smoothness, 0.28, snow);
 
             // Schlick fresnel (su F0 ~0.02) yatay yuzeyde: dik bakista zayif, sivri acida cok guclu

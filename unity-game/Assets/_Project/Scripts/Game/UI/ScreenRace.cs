@@ -275,6 +275,9 @@ namespace LR.Game
             _banner.gameObject.SetActive(pre && sim.Phase == RacePhase.Staging);
             _countRing.gameObject.SetActive(pre);
             AnimateGo(st);
+            // pist adi ve hava: kalkistan sonra isi biter, yavasca cekilir (yarista gerekmeyen yazi kalmaz)
+            float info = pre || intro ? 1f : Mathf.Clamp01(1f - (_rc.Clock - RaceController.GoAt - 1.2f) / 0.8f);
+            _city.canvasRenderer.SetAlpha(info); _sub.canvasRenderer.SetAlpha(info);
             _left.gameObject.SetActive(!intro);
             _right.gameObject.SetActive(!intro);
 
