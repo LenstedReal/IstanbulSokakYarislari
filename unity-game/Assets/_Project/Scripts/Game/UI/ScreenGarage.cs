@@ -321,6 +321,7 @@ namespace LR.Game
             var vp = _scroll.viewport;             // iki yana esner: 16:9'dan 21:9'a kadar bos yer kalmaz
             vp.anchorMin = new Vector2(0, 0); vp.anchorMax = new Vector2(1, 0);
             vp.offsetMin = new Vector2(StripLeft, 84); vp.offsetMax = new Vector2(-StripRight, 84 + CardH + 12f);
+            Flick.On(Root, Step);      // sahnede hizli cekme: sonraki / onceki arac
             Arrow(Anc.BL, M, "\u2039", -1);
             Arrow(Anc.BR, StripRight - 66f, "\u203A", 1);
 

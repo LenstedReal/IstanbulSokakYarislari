@@ -35,7 +35,7 @@ namespace LR.Game
         static readonly string[] IntStr = BuildIntStr(1000);
         static string[] BuildIntStr(int n) { var a = new string[n]; for (int i = 0; i < n; i++) a[i] = i.ToString(); return a; }
         static string Int(int v) { return v >= 0 && v < IntStr.Length ? IntStr[v] : v.ToString(); }
-        int _cT1 = -1, _cT2 = -1, _cSpd = -1, _cGear = -99, _cGap = int.MinValue, _cNitroPct = -1, _cLeftState = -1, _cRightState = -1;
+        int _cT1 = -1, _cT2 = -1, _cSpd = -1, _cGear = -99, _cGap = int.MinValue, _cLeftState = -1, _cRightState = -1;
         int _cArc = -1, _cLimiter = -1;
         float _cPMin = -1f;   // yesil yayin son cizilen alt siniri
         string _cLang, _cLeftLbl, _cLeftSub;
@@ -55,7 +55,7 @@ namespace LR.Game
         void ResetHudCache()
         {
             _cShiftNow = -1; _gearPunch = 0f; _gear.rectTransform.localScale = Vector3.one;
-            _cT1 = _cT2 = _cSpd = _cNitroPct = _cLeftState = _cRightState = _cArc = _cLimiter = -1;
+            _cT1 = _cT2 = _cSpd = _cLeftState = _cRightState = _cArc = _cLimiter = -1;
             _cGear = -99; _cGap = int.MinValue;
             _cLeftLbl = null; _cLeftSub = null; _cCoach = null; _coach.text = "";
             if (_cLang != Loc.Lang) { _cLang = Loc.Lang; _secCache = new string[10000]; }
@@ -357,11 +357,7 @@ namespace LR.Game
                 SetLeftLbl("race.nitro");
                 if (sim.NitroActive) SetLeftSub("race.nitro_active");
                 else if (ready) SetLeftSub("race.nitro_ready");
-                else
-                {
-                    int pct = Mathf.RoundToInt(sim.NitroCharge * 100f);
-                    if (pct != _cNitroPct || _cLeftSub != null) { _cNitroPct = pct; _cLeftSub = null; _leftSub.text = Loc.T("fmt.pct", pct); }
-                }
+                else if (_cLeftSub != "") { _cLeftSub = ""; _leftSub.text = ""; }   // doluluk halkadan okunur, sayi yazilmaz
                 if (sim.NitroActive && _fb2T <= 0f) { _fb2.text = Loc.T("race.nitro_active"); _fb2T = 0.3f; }
             }
             else

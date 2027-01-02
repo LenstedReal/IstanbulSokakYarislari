@@ -32,13 +32,15 @@ namespace LR.Game
         {
             UI.FullDim(Root, 0.5f).raycastTarget = false;   // parlak garaj yazilari bogmasin
             var col = MetaLay.Mid(Root, 1840);
-            UIX.Title(col, "shop.title", 0, 104, 700);
-            string[] t = { "shop.crates", "shop.offers", "shop.cars" };
-            for (int i = 0; i < 3; i++)
+            UIX.Title(col, "shop.title", 0, 104, 380);
+            Swipe.On(Root, d => { _tab = (_tab + d + _tabs.Count) % _tabs.Count; _anim = true; AudioSynth.I.Play(Sfx.Click, 0.5f); Refresh(); });
+            string[] t = { "shop.crates", "shop.offers", "shop.cars", "shop.gold" };   // sira sabit: Go("shop", n) cagrilari 0..2 kullanir
+            string[] ic = { "sandik", "nakit", "garaj", "altin" };
+            for (int i = 0; i < t.Length; i++)
             {
                 int k = i;
-                _tabs.Add(UI.Button(col, t[i], Anc.TL, 896 + i * 318, 108, 308, 62, UI.Btn.Tab, () => { _tab = k; _anim = true; Refresh(); }, 21));
-                UIX.ButtonIcon(_tabs[i], i == 0 ? "sandik" : (i == 1 ? "nakit" : "garaj"));
+                _tabs.Add(UI.Button(col, t[i], Anc.TL, 400 + i * 363, 108, 351, 62, UI.Btn.Tab, () => { _tab = k; _anim = true; Refresh(); }, 21));
+                UIX.ButtonIcon(_tabs[i], ic[i]);
             }
             _body = UI.Rect(col, "Body"); UI.Place(_body, Anc.TL, 0, 200, 1840, 850);
         }
@@ -47,7 +49,7 @@ namespace LR.Game
 
         public override void OnShow(object arg)
         {
-            if (arg is int) _tab = Mathf.Clamp((int)arg, 0, 2);
+            if (arg is int) _tab = Mathf.Clamp((int)arg, 0, 3);
             Stage.I.EnterGarage();
             Stage.I.HideGarageCar(true);
             _anim = true;
@@ -110,6 +112,7 @@ namespace LR.Game
                 }
                 UI.L(_body, "offer.note", Anc.TL, 0, 672, 1840, 80, UI.FBold, 22, UIX.Dim, TextAnchor.UpperCenter);
             }
+            else if (_tab == 3) PremiumUI.GoldTab(_body, anim);
             else
             {
                 if (p.Cars.Count < VehicleCatalog.All.Length) UI.L(_body, "shop.cars_hint", Anc.TL, 0, 0, 1200, 50, UI.FXB, 24, UIX.Dim, TextAnchor.MiddleLeft);
@@ -145,6 +148,7 @@ namespace LR.Game
             UI.FullDim(Root, 0.5f).raycastTarget = false;   // parlak garaj yazilari bogmasin
             var col = MetaLay.Mid(Root, 1840);
             UIX.Title(col, "league.title", 0, 104, 560);
+            Swipe.On(Root, d => { _track = (_track + d + _tabs.Count) % _tabs.Count; AudioSynth.I.Play(Sfx.Click, 0.5f); Refresh(); });
             for (int i = 0; i < Tracks.All.Length; i++)
             {
                 int k = i;
@@ -221,6 +225,7 @@ namespace LR.Game
             var pn = UIX.GlassPanel(MetaLay.Mid(Root, 1840), "Panel", Anc.TC, 0, 108, 1840, 950);
             _panel = pn.rectTransform;
             UIX.Title(pn.transform, "settings.title", 50, 26, 520);
+            Swipe.On(Root, d => { _tab = (_tab + d + _tabs.Count) % _tabs.Count; AudioSynth.I.Play(Sfx.Click, 0.5f); Refresh(); SlideIn.Play(_body, 90f * d, 0f, 0f, 0.28f); });
             UI.Label(pn.transform, "Ver", Anc.TR, 52, 34, 600, 36, UI.FBold, 18, UIX.Dim, TextAnchor.MiddleRight).text = Loc.T("settings.version", Application.version) + " \u00B7 by Lenstedreal";
             string[] t = { "settings.general", "settings.display", "settings.controls", "settings.sound", "settings.account", "settings.about" };
             for (int i = 0; i < t.Length; i++)
@@ -264,8 +269,8 @@ namespace LR.Game
                     Wide("set.defaults", UI.Btn.Dark, () => UIRoot.I.Confirm("set.defaults", Loc.T("set.defaults_body"), "set.defaults_yes", () => { GameSettings.Defaults(); Refresh(); UIRoot.I.Toast("set.defaults_done"); }));
                     break;
                 case 1:
-                    Options("set.gfx", "set.gfx.sub", new[] { "set.gfx.0", "set.gfx.1", "set.gfx.2" }, GameSettings.Preset, i => GameSettings.Preset = i);
-                    Options("set.fps", "set.fps.sub", new[] { "60", "90", "120" }, GameSettings.Fps == 120 ? 2 : (GameSettings.Fps == 90 ? 1 : 0), i => GameSettings.Fps = i == 2 ? 120 : (i == 1 ? 90 : 60), true);
+                    Options("set.gfx", GameSettings.StrongDevice ? "set.gfx.sub" : "set.gfx.nohdr", new[] { "set.gfx.0", "set.gfx.1", "set.gfx.2" }, GameSettings.Preset, i => GameSettings.Preset = i, false, null, false, GameSettings.StrongDevice ? 2 : 1);
+                    Options("set.fps", GameSettings.MaxHz >= 118 ? "set.fps.sub" : (GameSettings.MaxHz >= 88 ? "set.fps.90" : "set.fps.60"), new[] { "60", "90", "120" }, GameSettings.Fps == 120 ? 2 : (GameSettings.Fps == 90 ? 1 : 0), i => GameSettings.Fps = i == 2 ? 120 : (i == 1 ? 90 : 60), true, null, false, GameSettings.MaxHz >= 118 ? 2 : (GameSettings.MaxHz >= 88 ? 1 : 0));
                     Options("set.fx", GameSettings.Preset == 0 ? "set.fx.smooth" : "set.fx.sub", new[] { "set.off", "set.low", "set.normal" }, GameSettings.Preset == 0 ? -1 : GameSettings.Fx, i => GameSettings.Fx = i, false, null, GameSettings.Preset == 0);
                     Options("set.shake", "set.shake.sub", new[] { "set.off", "set.low", "set.normal" }, GameSettings.CameraShake, i => GameSettings.CameraShake = i);
                     break;
@@ -379,7 +384,7 @@ namespace LR.Game
             return c.transform;
         }
 
-        void Options(string key, string sub, string[] labels, int sel, System.Action<int> set, bool literal = false, string[] icons = null, bool off = false)
+        void Options(string key, string sub, string[] labels, int sel, System.Action<int> set, bool literal = false, string[] icons = null, bool off = false, int max = 99)
         {
             var c = Card(key, sub);
             bool full = _tab == 1;
@@ -398,10 +403,10 @@ namespace LR.Game
                     if (lb != null)
                     {
                         lb.sizeDelta = new Vector2(w - 30f, 40f);
-                        if (off) lb.GetComponent<Text>().color = Pal.A(UIX.Dim, 0.4f);
+                        if (off || i > max) lb.GetComponent<Text>().color = Pal.A(UIX.Dim, 0.4f);
                     }
                 }
-                b.interactable = !off;
+                b.interactable = !off && i <= max;
                 bool ic = icons != null && i < icons.Length && UI.Sprite(icons[i]) != null;
                 if (ic) UI.Img(b.transform, "Flag", Anc.ML, 22, 0, 54, 36, icons[i], false);   // bayrak
                 if (lit) UI.Label(b.transform, "Label", ic ? Anc.MR : Anc.C, ic ? 18 : 0, 0, ic ? w - 96 : w - 10, 50, UI.FBlack, 24, Color.white, TextAnchor.MiddleCenter).text = labels[i];
@@ -477,6 +482,7 @@ namespace LR.Game
             UI.FullDim(Root, 0.5f).raycastTarget = false;
             var col = MetaLay.Mid(Root, 1800);
             string[] t = { "profile.tab0", "profile.tab1", "profile.tab2", "profile.tab3", "profile.tab4", "profile.tab5" };
+            Swipe.On(Root, d => { _tab = (_tab + d + _tabs.Count) % _tabs.Count; _anim = true; AudioSynth.I.Play(Sfx.Click, 0.5f); Refresh(); });
             for (int i = 0; i < 6; i++)
             {
                 int k = i;
@@ -489,7 +495,7 @@ namespace LR.Game
         }
 
         bool _anim;
-        static readonly string[] StatIcons = { "yaris", "kupa", "xp", "ates", "sanziman", "kronometre", "bayrak", "garaj", "nakit" };
+        static readonly string[] StatIcons = { "yaris", "kupa", "eksi", "ates", "sanziman", "kronometre", "bayrak", "garaj", "nakit" };
         static readonly string[] ProfIcons = { "profil", "gunluk_odul", "kupa", "onay", "paylas", "kronometre" };
 
         public override void OnShow(object arg)
@@ -520,10 +526,10 @@ namespace LR.Game
                         string vpb = UIX.VipPath(Prog.VipLevel(p));
                         if (vpb != null && UIX.Has(vpb)) UI.Img(_body, "VipBadge", Anc.TR, bx, 22, 110, 110, vpb);
                         UI.Label(_body, "L", Anc.TL, 72, 88, 900, 40, UI.FXB, 24, UIX.Neon).text = Loc.T("profile.level", p.Level) + " · " + Loc.T("rank.short", Prog.VipLevel(p)) + " · " + Loc.T("league." + Prog.League(p));
-                        string[] k = { "profile.races", "profile.wins", "profile.winrate", "profile.perfect_launch", "profile.perfect_shift", "profile.best400", "profile.best800", "profile.cars", "profile.earned" };
+                        string[] k = { "profile.races", "profile.wins", "profile.losses", "profile.perfect_launch", "profile.perfect_shift", "profile.best400", "profile.best800", "profile.cars", "profile.earned" };
                         string[] v =
                         {
-                            p.Races.ToString(), p.Wins.ToString(), p.Races > 0 ? Loc.T("fmt.pct", Mathf.RoundToInt(p.Wins * 100f / p.Races)) : "-",
+                            p.Races.ToString(), p.Wins.ToString(), Mathf.Max(0, p.Races - p.Wins).ToString(),
                             p.PerfectLaunches.ToString(), p.PerfectShifts.ToString(),
                             p.BestTimeSec > 0f ? Loc.Sec(p.BestTimeSec, 3) + " " + Loc.T("unit.sec") : "-",
                             p.BestTime800 > 0f ? Loc.Sec(p.BestTime800, 3) + " " + Loc.T("unit.sec") : "-",
@@ -693,15 +699,30 @@ namespace LR.Game
             UI.FullDim(Root, 0.5f).raycastTarget = false;   // parlak garaj yazilari bogmasin
             var col = MetaLay.Mid(Root, 1840);
             UIX.Title(col, "pass.title", 0, 104, 640);
-            _head = UI.Label(col, "Head", Anc.TR, 0, 112, 1160, 44, UI.FXB, 22, UIX.Snow, TextAnchor.MiddleRight);
-            UI.L(col, "pass.sub", Anc.TL, 36, 164, 1600, 34, UI.FBold, 20, UIX.Dim, TextAnchor.MiddleLeft);
+            _head = UI.Label(col, "Head", Anc.TR, 0, 102, 1160, 40, UI.FXB, 22, UIX.Snow, TextAnchor.MiddleRight);
+            UI.L(col, "pass.sub", Anc.TL, 36, 164, 1240, 34, UI.FBold, 20, UIX.Dim, TextAnchor.MiddleLeft);
+            var prem = UI.Button(col, "premium.view", Anc.TR, 8, 146, 520, 56, UI.Btn.Gold, () => PremiumUI.Pass(), 23);
+            UIX.ButtonIcon(prem, "sezon_bileti");
             // sezon ilerlemesi: butun kademeler tek cizgide
             var bar = UI.Box(col, "Bar", Anc.TL, 0, 212, 1840, 8, new Color(1f, 1f, 1f, 0.12f));
             _bar = UI.Box(bar.transform, "F", Anc.ML, 0, 0, 0, 8, UIX.Neon);
             ScrollRect sr;
-            _strip = UI.HScroll(col, "Strip", Anc.TL, 0, 244, 1840, 780, out sr);
+            // sol sutun: sira adlari (kaymaz); ustte bedava, altta premium (yalniz onizleme)
+            Lane(col, "pass.lane.free", "hediye", 302, 414, UIX.Neon);
+            Lane(col, "pass.lane.premium", "sezon_bileti", 728, 300, UIX.Gold);
+            _strip = UI.HScroll(col, "Strip", Anc.TL, LaneW + 12f, 236, StripW, 800, out sr);
             Prog.Changed += () => { if (isActiveAndEnabled && Root.gameObject.activeInHierarchy) Refresh(); };
         }
+
+        const float LaneW = 190f, StripW = 1840f - LaneW - 12f;
+
+        static void Lane(Transform col, string key, string icon, float y, float h, Color c)
+        {
+            var s = UIX.GlassRow(col, "Lane", Anc.TL, 0, y, LaneW, h, c, 0.85f);
+            UI.Img(s.transform, "I", Anc.C, 0, -44, 92, 92, "Icons/set/" + icon);
+            UI.L(s.transform, key, Anc.C, 4, 40, LaneW - 20f, 50, UI.FBlack, 24, c, TextAnchor.MiddleCenter, true);
+        }
+
         public override void OnShow(object arg) { Stage.I.EnterGarage(); Stage.I.HideGarageCar(true); Prog.RollSeason(); _anim = true; Refresh(); }
         public override void OnHide() { Stage.I.HideGarageCar(false); }
 
@@ -720,29 +741,40 @@ namespace LR.Game
                 int tier = i;
                 var r = Prog.PassReward(i);
                 bool claimed = i <= p.PassClaimed, can = i == p.PassClaimed + 1 && i <= reached;
-                var c = UIX.GlassPanel(_strip, "P" + i, Anc.TL, (i - 1) * 236, 6, 222, 760, true, i <= reached ? 0.98f : 0.75f);
-                c.rectTransform.anchorMin = new Vector2(0, 1); c.rectTransform.anchorMax = new Vector2(0, 1);
+                float x = (i - 1) * 236f;
+                // kademe numarasi iki siranin ortak basligi
+                UI.Label(_strip, "N" + i, Anc.TL, x, 4, 222, 48, UI.FBlack, 38, i <= reached ? UIX.Neon : Pal.Grey, TextAnchor.MiddleCenter).text = i.ToString();
+                UI.Box(_strip, "Sep" + i, Anc.TL, x + 76f, 52, 70, 4, i <= reached ? UIX.Neon : new Color(1f, 1f, 1f, 0.18f), 5f);
+                // bedava sira
+                var c = UIX.GlassPanel(_strip, "P" + i, Anc.TL, x, 66, 222, 414, true, i <= reached ? 0.98f : 0.75f);
                 if (can) UIX.Highlight(c, 4f, UIX.Neon);
                 if (anim && i <= 8) SlideIn.Play(c.rectTransform, 0f, -110f, 0.05f * i);
-                UI.Label(c.transform, "N", Anc.TC, 0, 20, 180, 60, UI.FBlack, 44, i <= reached ? UIX.Neon : Pal.Grey2, TextAnchor.MiddleCenter).text = i.ToString();
-                UI.Box(c.transform, "Sep", Anc.TC, 0, 84, 70, 4, i <= reached ? UIX.Neon : new Color(1f, 1f, 1f, 0.18f), 5f);
-                var ico = UI.Img(c.transform, "I", Anc.TC, 0, 126, 176, 176, UIX.RewardIcon(r.Crate, r.ProCard, r.Gold));
+                var ico = UI.Img(c.transform, "I", Anc.TC, 0, 24, 136, 136, UIX.RewardIcon(r.Crate, r.ProCard, r.Gold));
                 // alinan soluk + onay, ulasilmayan koyu + kilit
                 if (ico.sprite != null && (claimed || i > reached)) ico.color = claimed ? new Color(1f, 1f, 1f, 0.35f) : new Color(0.5f, 0.5f, 0.55f, 0.8f);
-                if (claimed) UI.Img(c.transform, "Ok", Anc.TC, 0, 172, 84, 84, "Icons/set/onay");
-                else if (i > reached) UI.Img(c.transform, "Lock", Anc.TR, 20, 24, 30, 30, "Icons/set/kilit");
-                UI.Label(c.transform, "R", Anc.TC, 0, 336, 184, 260, UI.FXB, 22, i <= reached && !claimed ? UIX.Snow : UIX.Dim, TextAnchor.UpperCenter).text = r.Describe();
-                if (claimed) UI.L(c.transform, "common.claimed", Anc.BC, 0, 34, 180, 60, UI.FXB, 22, Pal.Green, TextAnchor.MiddleCenter, true);
+                if (claimed) UI.Img(c.transform, "Ok", Anc.TC, 0, 54, 76, 76, "Icons/set/onay");
+                else if (i > reached) UI.Img(c.transform, "Lock", Anc.TR, 18, 18, 30, 30, "Icons/set/kilit");
+                UI.Label(c.transform, "R", Anc.TC, 0, 172, 190, 132, UI.FXB, 22, i <= reached && !claimed ? UIX.Snow : UIX.Dim, TextAnchor.MiddleCenter).text = r.Describe();
+                if (claimed) UI.L(c.transform, "common.claimed", Anc.BC, 0, 28, 180, 60, UI.FXB, 22, Pal.Green, TextAnchor.MiddleCenter, true);
                 else
                 {
-                    var b = UI.Button(c.transform, "common.claim", Anc.BC, 0, 34, 176, 68, can ? UI.Btn.Gold : UI.Btn.Dark, () => { if (Prog.ClaimPass(tier)) AudioSynth.I.Play(Sfx.Cash); }, 22);
+                    var b = UI.Button(c.transform, "common.claim", Anc.BC, 0, 28, 176, 66, can ? UI.Btn.Gold : UI.Btn.Dark, () => { if (Prog.ClaimPass(tier)) AudioSynth.I.Play(Sfx.Cash); }, 22);
                     b.interactable = can;
                 }
+                // premium sira: kilitli onizleme, hicbir odul verilmez; dokununca tanitim acilir
+                var pr = PremiumUI.PreviewReward(i);
+                var v = UIX.GlassPanel(_strip, "V" + i, Anc.TL, x, 492, 222, 300);
+                UIX.Highlight(v, 2f, Pal.A(UIX.Gold, 0.7f));
+                if (anim && i <= 8) SlideIn.Play(v.rectTransform, 0f, -110f, 0.05f * i + 0.08f);
+                UI.Img(v.transform, "I", Anc.TC, 0, 26, 120, 120, UIX.RewardIcon(pr.Crate, pr.ProCard, pr.Gold)).color = new Color(0.82f, 0.82f, 0.85f, 1f);
+                UI.Img(v.transform, "Lock", Anc.TR, 18, 18, 34, 34, "Icons/set/kilit");
+                UI.Label(v.transform, "R", Anc.TC, 0, 156, 190, 122, UI.FXB, 22, UIX.Gold, TextAnchor.MiddleCenter).text = pr.Describe();
+                UI.Hit(v.rectTransform, () => PremiumUI.Pass());
             }
             float total = Prog.PassTiers * 236f - 14f;
             _strip.sizeDelta = new Vector2(total, 0);
             // ekran acilinca siradaki kademe gorunur
-            if (anim) _strip.anchoredPosition = new Vector2(-Mathf.Clamp(p.PassClaimed * 236f - 472f, 0f, total - 1840f), 0f);
+            if (anim) _strip.anchoredPosition = new Vector2(-Mathf.Clamp(p.PassClaimed * 236f - 472f, 0f, total - StripW), 0f);
         }
     }
 

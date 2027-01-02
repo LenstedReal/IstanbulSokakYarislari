@@ -1,5 +1,5 @@
 // LR / Istanbul Sokak Yarislari - YUKSELT: 8 parca (Lv 1-10) + PRO AYAR A/B/C; PERFORMANS / DETAYLAR sekmeleri,
-// yesil artis degerleri, parca ikonlari (Icons/set). KISISELLESTIR: BOYA, JANT, KALIPER, SPOILER/AERO, PLAKA.
+// yesil artis degerleri, parca ikonlari (Icons/set). KISISELLESTIR: boya, serit, cikartma, plaka, jant, kaliper, neon, duman...
 using System.Collections.Generic;
 using LR.Economy;
 using LR.SharedPhysics;
@@ -29,8 +29,9 @@ namespace LR.Game
             UI.FullDim(Root, 0.5f).raycastTarget = false;
             var col = MetaLay.Mid(Root, 1860);
             UI.Box(col, "Mark", Anc.TL, 16, 114, 12, 60, UIX.Neon, 18f);
-            _carName = UI.Label(col, "Car", Anc.TL, 50, 104, 760, 50, UI.FBlack, 42, UIX.Snow);
-            UI.L(col, "upgrade.title", Anc.TL, 50, 154, 600, 30, UI.FXB, 20, UIX.Neon, TextAnchor.MiddleLeft, true);
+            UI.L(col, "upgrade.title", Anc.TL, 50, 104, 760, 50, UI.FBlack, 42, UIX.Snow, TextAnchor.MiddleLeft, true);
+            _carName = UI.Label(col, "Car", Anc.TL, 50, 154, 600, 32, UI.FXB, 22, UIX.Neon);
+            Swipe.On(Root, d => Select((_sel + d + 8) % 8));
             bool icons = UIX.Has("Icons/set/" + PartIcons[0]);
             var list = UIX.GlassPanel(col, "Parts", Anc.TL, 0, 200, 820, 840);
             _listBox = list.rectTransform;
@@ -314,26 +315,48 @@ namespace LR.Game
         Text _hint;
         GameObject _hintBox;
         Button _buy;
+        Text _carName;
+        RectTransform _tabStrip, _row;
+        const float TabStep = 212f;
+        float _scrollX;            // genis renk seridinin yeri yenilemede korunur
+        string _plateTry;          // arac ustunde denenen plaka yazisi
         string _pend;   // onizlenen, henuz alinmamis secim
-        static readonly string[] Paints = { "", "#C4121F", "#7A0A12", "#E8E9EC", "#1B1E24", "#0F3D91", "#1E88E5", "#00B8D4", "#2C5E3A", "#7CB342", "#C8A13A", "#FF8A1F", "#FFD600", "#4A2B6B", "#9E9E9E", "#5D4037" };
-        static readonly string[] Rims = { "", "#C9CDD3", "#16181D", "#B8892E", "#C4121F", "#E8E9EC", "#1E88E5", "#3A3D44" };
-        static readonly string[] Calipers = { "", "#E6192E", "#FFD600", "#1E88E5", "#22E56A", "#FF8A1F", "#E8E9EC", "#16181D" };
-        static readonly string[] Aeros = { "", "#16181D", "#C4121F", "#E8E9EC", "#B8892E", "#1E88E5" };
-        public const long PaintCost = 15000, RimCost = 8000, CaliperCost = 5000, AeroCost = 10000, RideCost = 6000, StickerCost = 7000, TintCost = 5000, SeatCost = 6000, NeonCost = 12000, LightCost = 7000, FinishCost = 9000;
+        static readonly string[] Paints = { "", "#C4121F", "#7A0A12", "#E8E9EC", "#1B1E24", "#0F3D91", "#1E88E5", "#00B8D4", "#2C5E3A", "#7CB342", "#C8A13A", "#FF8A1F", "#FFD600", "#4A2B6B", "#9E9E9E", "#5D4037",
+            "#FF3D00", "#FF6A1A", "#F8BBD0", "#EC407A", "#00695C", "#26C6DA", "#AEEA00", "#263238", "#8D1B3D", "#3F51B5" };
+        static readonly string[] Rims = { "", "#C9CDD3", "#16181D", "#B8892E", "#C4121F", "#E8E9EC", "#1E88E5", "#3A3D44", "#FF6A1A", "#22E56A", "#B040FF", "#FFD600", "#00E5FF" };
+        static readonly string[] Calipers = { "", "#E6192E", "#FFD600", "#1E88E5", "#22E56A", "#FF8A1F", "#E8E9EC", "#16181D", "#FF4FC3", "#B040FF", "#00E5FF", "#C8A13A" };
+        static readonly string[] Aeros = { "", "#16181D", "#C4121F", "#E8E9EC", "#B8892E", "#1E88E5", "#FF6A1A", "#FFD600", "#22E56A", "#4A2B6B", "#5D4037" };
+        public const long PaintCost = 15000, RimCost = 8000, CaliperCost = 5000, AeroCost = 10000, RideCost = 6000, StickerCost = 7000, TintCost = 5000, SeatCost = 6000, NeonCost = 12000, LightCost = 7000, FinishCost = 9000, StripeCost = 9000, SmokeCost = 6000;
         static readonly string[] FinishKeys = { "custom.gloss", "custom.metallic", "custom.matte", "custom.pearl" };
         static readonly string[] Seats = { "", "#16181D", "#8B2A1E", "#C4121F", "#D8C7A8", "#E8E9EC", "#0F3D91", "#5D4037" };
-        static readonly string[] Neons = { "", "#FF1744", "#FF8A1F", "#FFD600", "#22E56A", "#00E5FF", "#2979FF", "#B040FF", "#FF4FC3", "#FFFFFF" };
+        static readonly string[] Neons = { "", "#FF1744", "#FF8A1F", "#FFD600", "#22E56A", "#00E5FF", "#2979FF", "#B040FF", "#FF4FC3", "#FFFFFF", "#AEEA00", "#00FFC8", "#FF3D00" };
+        static readonly string[] Stripes = { "", "#F4F5F8", "#16181D", "#FF6A1A", "#C4121F", "#FFD600", "#1E88E5", "#22E56A", "#B8892E", "#9E9E9E", "#B040FF", "#FF4FC3" };
+        static readonly string[] Smokes = { "", "#FFFFFF", "#FF6A1A", "#FF1744", "#FFD600", "#22E56A", "#00E5FF", "#2979FF", "#B040FF", "#FF4FC3", "#30343C" };
+        // sekmelerin ekrandaki sirasi (numaralar kayitta kullanilir, degismez)
+        static readonly int[] Order = { 0, 10, 12, 5, 11, 1, 2, 3, 4, 6, 7, 8, 9, 13 };
+        const int PlateTab = 11;
         static readonly string[] Lights = { "", "#FFD600", "#FF8A1F", "#FF4FC3", "#B040FF", "#2979FF", "#00E5FF", "#22E56A" };
 
         protected override void Build()
         {
-            // plaka sekmesi yok (plaka sabit: LENSTEDREAL); yerine surus yuksekligi ve cikartma
-            string[] t = { "custom.paint", "custom.rims", "custom.calipers", "custom.aero", "custom.ride", "custom.sticker", "custom.tint", "custom.seat", "custom.neon", "custom.light", "custom.finish" };
-            for (int i = 0; i < t.Length; i++)
+            string[] t = { "custom.paint", "custom.rims", "custom.calipers", "custom.aero", "custom.ride", "custom.sticker", "custom.tint", "custom.seat", "custom.neon", "custom.light", "custom.finish", "custom.plate", "custom.stripe", "custom.smoke" };
+            ScrollRect sr;
+            _tabStrip = UI.HScroll(Root, "Tabs", Anc.BC, 0, 198, 1860, 68, out sr);
+            _tabStrip.sizeDelta = new Vector2(t.Length * TabStep - 8f, 0f);
+            for (int i = 0; i < t.Length; i++) _tabs.Add(null);
+            for (int i = 0; i < Order.Length; i++)
             {
-                int k = i;
-                _tabs.Add(UI.Button(Root, t[i], Anc.BC, (i - (t.Length - 1) * 0.5f) * 170f, 200, 162, 62, UI.Btn.Tab, () => { CancelPreview(); _tab = k; Refresh(); }, 15));
+                int k = Order[i];
+                _tabs[k] = UI.Button(_tabStrip, t[k], Anc.ML, i * TabStep, 0, TabStep - 8f, 62, UI.Btn.Tab, () => Tab(System.Array.IndexOf(Order, k)), 20);
             }
+            // baslik: hangi ekran, hangi arac
+            var top = UIX.Center(Root);
+            var hd = UI.Box(top, "Head", Anc.TL, 40, 98, 620, 108, Color.white, 0f, 14f);
+            hd.SetGradient(Pal.A(UIX.Coal, 0.86f), Pal.A(UIX.Coal, 0.72f));
+            UIX.Title(top, "custom.title", 40, 104, 760);
+            _carName = UI.Label(top, "Car", Anc.TL, 76, 162, 700, 34, UI.FXB, 22, UIX.Neon);
+            UI.Shadow(_carName);
+            Flick.On(Root, d => Tab((System.Array.IndexOf(Order, _tab) + d + Order.Length) % Order.Length));
             var pn = UIX.GlassPanel(Root, "Swatches", Anc.BC, 0, 20, 1860, 170);
             _strip = pn.rectTransform;
             _grid = UI.Rect(pn.transform, "Grid");
@@ -349,7 +372,7 @@ namespace LR.Game
 
         public override void OnShow(object arg)
         {
-            _pend = null;
+            _pend = null; _plateTry = null; _scrollX = 0f;
             Stage.I.EnterGarage();
             Stage.I.GarageScreenShift = 0f; Stage.I.GarageLookY = 0.45f;   // alttaki renk paneli arabayi kapatmasin
             var p = SaveSystem.P;
@@ -363,10 +386,13 @@ namespace LR.Game
         void Refresh()
         {
             for (int i = 0; i < _tabs.Count; i++) UI.SetStyle(_tabs[i], i == _tab ? UI.Btn.TabOn : UI.Btn.Tab);
+            if (_row != null && _row != _grid) _scrollX = _row.anchoredPosition.x;
+            _row = null;
             UI.Clear(_grid);
             var p = SaveSystem.P;
             var own = p.Find(p.SelectedCarId);
             if (own == null) return;
+            _carName.text = VehicleCatalog.Get(own.Id).Name;
             _buy.gameObject.SetActive(_pend != null);
             _hintBox.SetActive(_pend == null);
             if (_pend != null)
@@ -374,24 +400,26 @@ namespace LR.Game
                 if (Owns(own, _tab, _pend)) UI.SetLabel(_buy, "custom.apply_free");
                 else UI.SetLabel(_buy, "custom.apply", Loc.Money(CostOf(_tab)));
             }
+            if (_tab == PlateTab) { PlateEditor(own); return; }
             if ((_tab >= 4 && _tab <= 6) || _tab == 10)
             {
                 bool tint = _tab == 6, fin = _tab == 10, ride = _tab == 4 || tint || fin;   // ikisi de kademe kutusu
                 int cnt = fin ? CarRig.FinishCount : tint ? CarRig.TintLevels : (ride ? CarRig.RideLevels : CarRig.StickerCount + 1);
                 long c2 = CostOf(_tab);
                 UI.SetKey(_hint, "custom.cost", Loc.T("cur.cash.n", Loc.Money(c2)));
+                float ox;
+                var row = Row(ride ? cnt * 232f - 12f : 132f + (cnt - 1) * 312f - 12f, out ox);
                 for (int i = 0; i < cnt; i++)
                 {
                     int v = i;
-                    float ox = (1810f - (ride ? cnt * 232f - 12f : 132f + (cnt - 1) * 272f - 12f)) * 0.5f;   // kutular panelde ortali
-                    float w = ride ? 220f : (i == 0 ? 120f : 260f);
-                    float x = ox + (ride ? i * 232f : (i == 0 ? 0f : 132f + (i - 1) * 272f));
-                    var sw = UI.Box(_grid, "V" + i, Anc.ML, x, 0, w, 100, Pal.Hex("1D2029"), 0f, 12f);
+                    float w = ride ? 220f : (i == 0 ? 120f : 300f);
+                    float x = ox + (ride ? i * 232f : (i == 0 ? 0f : 132f + (i - 1) * 312f));
+                    var sw = UI.Box(row, "V" + i, Anc.ML, x, 0, w, 100, Pal.Hex("1D2029"), 0f, 12f);
                     Frame(sw, own, v.ToString());
                     if (ride)
                     {
                         var lt = UI.Label(sw.transform, "T", Anc.C, 0, 0, w - 16, 90, UI.FXB, 24, Color.white, TextAnchor.MiddleCenter);
-                        lt.text = fin ? Loc.T(FinishKeys[i]) : i == 0 ? Loc.T("custom.factory") : tint ? Loc.T("fmt.pct", i == 1 ? 35 : i == 2 ? 60 : 85) : "-" + (i * 1.5f).ToString("0.#", Loc.Culture) + " cm";
+                        lt.text = fin ? Loc.T(FinishKeys[i]) : i == 0 ? Loc.T("custom.factory") : tint ? Loc.T("custom.tint." + i) : "-" + (i * 1.5f).ToString("0.#", Loc.Culture) + " cm";
                     }
                     else if (i == 0) UI.L(sw.transform, "custom.none", Anc.C, 0, 0, w - 12, 90, UI.FXB, 20, Color.white, TextAnchor.MiddleCenter, true);
                     else UI.Img(sw.transform, "I", Anc.C, 0, 0, w - 16, (w - 16) / 4f, "Brand/cikartma_" + i);
@@ -399,21 +427,102 @@ namespace LR.Game
                 }
                 return;
             }
-            string[] set = _tab == 0 ? Paints : (_tab == 1 ? Rims : (_tab == 2 ? Calipers : (_tab == 3 ? Aeros : (_tab == 7 ? Seats : (_tab == 8 ? Neons : Lights)))));
+            string[] set = _tab == 12 ? Stripes : _tab == 13 ? Smokes : _tab == 0 ? Paints : (_tab == 1 ? Rims : (_tab == 2 ? Calipers : (_tab == 3 ? Aeros : (_tab == 7 ? Seats : (_tab == 8 ? Neons : Lights)))));
             long cost = CostOf(_tab);
             UI.SetKey(_hint, "custom.cost", Loc.T("cur.cash.n", Loc.Money(cost)));
-            float sx = (1810f - (set.Length * 112f - 12f)) * 0.5f;   // kutular panelde ortali
+            float sx;
+            var line = Row(set.Length * 112f - 12f, out sx);
             for (int i = 0; i < set.Length; i++)
             {
                 string hex = set[i];
-                var sw = UI.Box(_grid, "S" + i, Anc.ML, sx + i * 112, 0, 100, 100, hex == "" ? Pal.Hex("1D2029") : Pal.Hex(hex), 0f, 12f);
+                var sw = UI.Box(line, "S" + i, Anc.ML, sx + i * 112, 0, 100, 100, hex == "" ? Pal.Hex("1D2029") : Pal.Hex(hex), 0f, 12f);
                 Frame(sw, own, hex);
                 if (hex == "")
                 {
-                    var t = UI.L(sw.transform, "custom.factory", Anc.C, 0, 0, 96, 96, UI.FXB, 16, Color.white, TextAnchor.MiddleCenter, true);
+                    var t = UI.L(sw.transform, _tab == 12 ? "custom.none" : "custom.factory", Anc.C, 0, 0, 94, 96, UI.FXB, 17, Color.white, TextAnchor.MiddleCenter, true);
                 }
                 UI.Hit(sw.rectTransform, () => Preview(hex));
             }
+        }
+
+        /// <summary>Bolume gecer ve sekmesini gorunur yere kaydirir.</summary>
+        void Tab(int place)
+        {
+            CancelPreview();
+            _tab = Order[place]; _row = null; _scrollX = 0f;
+            float view = 1860f, min = Mathf.Min(0f, view - _tabStrip.sizeDelta.x);
+            _tabStrip.anchoredPosition = new Vector2(Mathf.Clamp(view * 0.5f - (place + 0.5f) * TabStep, min, 0f), 0f);
+            Refresh();
+        }
+
+        /// <summary>Kutu sirasi: panele sigiyorsa ortali, sigmiyorsa yatay kayar.</summary>
+        RectTransform Row(float width, out float x0)
+        {
+            if (width <= 1810f) { x0 = (1810f - width) * 0.5f; _row = _grid; return _grid; }
+            ScrollRect sr;
+            var c = UI.HScroll(_grid, "Row", Anc.TL, 0, 0, 1810, 130, out sr);
+            c.sizeDelta = new Vector2(width + 8f, 0f);
+            c.anchoredPosition = new Vector2(Mathf.Clamp(_scrollX, 1810f - width - 8f, 0f), 0f);
+            x0 = 4f; _row = c;
+            return c;
+        }
+
+        // ---------- plaka: oyuncu yazar, aracta gorur; satin alma magazadan (Store)
+        void PlateEditor(OwnedCar own)
+        {
+            _buy.gameObject.SetActive(false);
+            _hintBox.SetActive(true);
+            _hint.text = Loc.T("plate.hint", PlateRules.Max);
+            string now = _plateTry ?? own.PlateText;
+            var box = UI.Box(_grid, "Plate", Anc.ML, 0, 0, 620, 126, Pal.Hex("111317"), 0f, 0f);
+            box.Border = 5f; box.BorderColor = Pal.Hex("E8ECF0"); box.raycastTarget = true;
+            var t = UI.Label(box.transform, "T", Anc.C, 0, 0, 580, 100, UI.FBlack, 62, Pal.Hex("E8ECF0"), TextAnchor.MiddleCenter);
+            t.supportRichText = false; t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            var ph = UI.L(box.transform, "plate.write", Anc.C, 0, 0, 580, 100, UI.FBlack, 34, new Color(1f, 1f, 1f, 0.45f), TextAnchor.MiddleCenter);
+            var f = box.gameObject.AddComponent<InputField>();
+            f.targetGraphic = box; f.textComponent = t; f.placeholder = ph;
+            f.characterLimit = PlateRules.Max;
+            f.text = now;
+            UI.Button(_grid, "plate.try", Anc.ML, 640, 0, 380, 100, UI.Btn.Dark, () => TryPlate(f.text), 24);
+            var b = UI.Button(_grid, "", Anc.ML, 1040, 0, 450, 100, UI.Btn.Gold, () => BuyPlate(f.text), 0);
+            UI.L(b.transform, "plate.buy", Anc.TC, 0, 12, 410, 42, UI.FBlack, 27, UIX.Coal, TextAnchor.MiddleCenter, true).raycastTarget = false;
+            UI.Label(b.transform, "P", Anc.BC, 0, 10, 410, 32, UI.FXB, 22, UIX.Coal, TextAnchor.MiddleCenter).text = Store.Price(Store.Plate);
+            var back = UI.Button(_grid, "plate.reset", Anc.ML, 1510, 0, 300, 100, UI.Btn.Dark, () =>
+            {
+                _plateTry = null;
+                if (own.PlateText != "") { own.PlateText = ""; Prog.Notify(); }
+                Show(own); Refresh();
+            }, 20);
+            back.interactable = now != "";
+        }
+
+        string TryPlate(string raw)
+        {
+            string s = PlateRules.Clean(raw, Loc.Lang == "tr");
+            if (s == null) { UIRoot.I.Toast("plate.bad"); return null; }
+            _plateTry = s;
+            var own = Own;
+            if (own != null) { var look = Copy(own); look.PlateText = s; Show(look); }
+            Refresh();
+            return s;
+        }
+
+        void BuyPlate(string raw)
+        {
+            string s = TryPlate(raw);
+            if (s == null) return;
+            Store.Buy(Store.Plate, "Icons/set/boya", s, () =>
+            {
+                var own = Own;
+                if (own == null) return;
+                own.PlateText = s; _plateTry = null;
+                Show(own); Prog.Notify(); Refresh();
+            });
+        }
+
+        static OwnedCar Copy(OwnedCar own)
+        {
+            return new OwnedCar { Id = own.Id, PaintHex = own.PaintHex, RimHex = own.RimHex, CaliperHex = own.CaliperHex, AeroHex = own.AeroHex, RideLevel = own.RideLevel, Sticker = own.Sticker, Tint = own.Tint, SeatHex = own.SeatHex, NeonHex = own.NeonHex, LightHex = own.LightHex, Finish = own.Finish, PlateText = own.PlateText, StripeHex = own.StripeHex, SmokeHex = own.SmokeHex };
         }
 
         // ---------- once onizleme, sonra UYGULA ile satin alma
@@ -433,6 +542,8 @@ namespace LR.Game
                 case 8: return o.NeonHex;
                 case 9: return o.LightHex;
                 case 10: return o.Finish.ToString();
+                case 12: return o.StripeHex;
+                case 13: return o.SmokeHex;
                 default: return o.Sticker.ToString();
             }
         }
@@ -451,6 +562,8 @@ namespace LR.Game
                 case 8: o.NeonHex = v; break;
                 case 9: o.LightHex = v; break;
                 case 10: o.Finish = int.Parse(v); break;
+                case 12: o.StripeHex = v; break;
+                case 13: o.SmokeHex = v; break;
                 default: o.Sticker = int.Parse(v); break;
             }
         }
@@ -469,6 +582,8 @@ namespace LR.Game
                 case 8: return NeonCost;
                 case 9: return LightCost;
                 case 10: return FinishCost;
+                case 12: return StripeCost;
+                case 13: return SmokeCost;
                 default: return StickerCost;
             }
         }
@@ -484,7 +599,7 @@ namespace LR.Game
             var own = Own;
             if (own == null) return;
             _pend = Get(own, _tab) == v ? null : v;
-            var look = new OwnedCar { Id = own.Id, PaintHex = own.PaintHex, RimHex = own.RimHex, CaliperHex = own.CaliperHex, AeroHex = own.AeroHex, RideLevel = own.RideLevel, Sticker = own.Sticker, Tint = own.Tint, SeatHex = own.SeatHex, NeonHex = own.NeonHex, LightHex = own.LightHex, Finish = own.Finish };
+            var look = Copy(own);
             if (_pend != null) Set(look, _tab, _pend);
             Show(look);
             Refresh();
@@ -493,8 +608,8 @@ namespace LR.Game
         /// <summary>Alinmamis onizlemeyi birakir, araci gercek gorunumune dondurur.</summary>
         void CancelPreview()
         {
-            if (_pend == null) return;
-            _pend = null;
+            if (_pend == null && _plateTry == null) return;
+            _pend = null; _plateTry = null;
             if (Own != null) Show(Own);
         }
 

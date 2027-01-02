@@ -24,6 +24,9 @@ namespace LR.Economy
         public string SeatHex = "";    // koltuk
         public string NeonHex = "";    // arac alti neon
         public string LightHex = "";   // gunduz fari rengi
+        public string PlateText = "";  // oyuncunun yazdirdigi plaka; bos = LENSTEDREAL
+        public string StripeHex = "";  // kaput-tavan seridi
+        public string SmokeHex = "";   // lastik dumani rengi
         public List<string> Unlocked = new List<string>();   // satin alinan gorunumler ("sekme:deger"): yeniden secmek ucretsiz
     }
 
@@ -141,6 +144,16 @@ namespace LR.Economy
             return name;
         }
 
+        /// <summary>Yazi uygunsuz bir soz iceriyor mu?</summary>
+        public static bool Dirty(string s)
+        {
+            var flat = new System.Text.StringBuilder();
+            foreach (char ch in s) if (char.IsLetter(ch)) flat.Append(Fold(ch));
+            string f = flat.ToString();
+            foreach (var b in Bad) if (f.IndexOf(b, StringComparison.Ordinal) >= 0) return true;
+            return false;
+        }
+
         static char Fold(char c)
         {
             switch (c)
@@ -153,6 +166,30 @@ namespace LR.Economy
                 case 'ü': case 'Ü': return 'u';
                 default: return char.ToLowerInvariant(c);
             }
+        }
+    }
+
+    /// <summary>Oyuncunun kendi yazdigi plaka: buyuk harf, rakam, bosluk, tire ve nokta.</summary>
+    public static class PlateRules
+    {
+        public const int Min = 2, Max = 11;
+        /// <summary>Brand/plaka_harf goruntusundeki harfler, ayni sirayla.</summary>
+        public const string Glyphs = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\u00C7\u011E\u0130\u00D6\u015E\u00DC\u00C4\u00D1-.";
+
+        /// <summary>Plakaya basilacak yazi; uygun degilse null.</summary>
+        public static string Clean(string raw, bool turkish)
+        {
+            if (raw == null) return null;
+            var sb = new System.Text.StringBuilder();
+            foreach (char ch in raw)
+            {
+                char c = ch == 'i' ? (turkish ? '\u0130' : 'I') : (ch == '\u0131' ? 'I' : char.ToUpperInvariant(ch));
+                if (c == ' ') { if (sb.Length > 0 && sb[sb.Length - 1] != ' ') sb.Append(c); }
+                else if (Glyphs.IndexOf(c) >= 0) sb.Append(c);
+            }
+            string s = sb.ToString().Trim();
+            if (s.Length > Max) s = s.Substring(0, Max).Trim();
+            return s.Length < Min || NameRules.Dirty(s) ? null : s;
         }
     }
 

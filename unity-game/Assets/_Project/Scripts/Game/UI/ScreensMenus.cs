@@ -221,6 +221,7 @@ namespace LR.Game
         }
 
         static readonly string[] Keys = { "mode.career", "mode.bet", "mode.fourp", "mode.quick", "mode.series", "mode.cup", "mode.daily" };
+        static readonly int[] Shown = { 0, 1, 2, 6, 5 };      // hizli yaris ve arac serisi menuden kaldirildi (kodu duruyor)
         static readonly string[] Icons = { "kariyer", "bahis", "yaris", "kronometre", "anahtar", "kupa", "gunluk_odul" };
         static readonly string[] Arts = { "Modes/mod_kariyer", "Modes/mod_bahis", "Modes/mod_4oyuncu", "Modes/mod_hizli", "Modes/mod_seri", "Modes/mod_turnuva", "Modes/mod_gunluk" };
 
@@ -236,15 +237,15 @@ namespace LR.Game
         {
             UI.Clear(_cards);
             var p = SaveSystem.P;
-            // solda buyuk kariyer karti, sagda 3 x 2 kucuk kart
-            for (int i = 0; i < Keys.Length; i++)
+            // solda buyuk kariyer karti, sagda 2 x 2: 1v1 bahis, 4'lu yaris, gunluk, turnuva
+            for (int n = 0; n < Shown.Length; n++)
             {
-                int k = i;
+                int i = Shown[n], k = i;
                 bool big = i == 0;
                 const float gap = 16f;
-                float w = big ? 580f : 404f, h = big ? 850f : 417f;
-                float x = big ? 0f : 580f + gap + ((i - 1) % 3) * (404f + gap), y = big ? 0f : ((i - 1) / 3) * (417f + gap);
-                bool closed = i == 6 && p.DailyTrialDay == SaveSystem.Today;
+                float w = big ? 580f : 614f, h = big ? 850f : 417f;
+                float x = big ? 0f : 580f + gap + (n - 1) % 2 * (614f + gap), y = big || n < 3 ? 0f : 417f + gap;
+                bool closed = i == 5 || (i == 6 && p.DailyTrialDay == SaveSystem.Today);      // turnuva sunucuyla acilir; gunluk, odulu alininca yarina kadar kilitli
                 var c = UIX.GlassPanel(_cards, "M" + i, Anc.TL, x, y, w, h, true);
                 var art = UIX.CoverArt(c.transform, Arts[i], w, h, 6f);
                 if (art != null)
@@ -259,11 +260,11 @@ namespace LR.Game
                 if (big) UIX.Highlight(c, 2.5f, UIX.Neon, true);
                 MenuFx.Chip(c.transform, Anc.TL, 24, 24, big ? 92f : 66f, UIX.Icon(Icons[i]));
                 if (closed) MenuFx.Chip(c.transform, Anc.TR, 24, 24, 66f, UIX.Icon("kilit"));
-                UI.L(c.transform, Keys[i], Anc.BL, 28, big ? 232 : 124, w - 50f, big ? 70 : 50, UI.FBlack, big ? 56 : 32, closed ? MenuFx.Soft : UIX.Snow, TextAnchor.MiddleLeft, true);
+                UI.L(c.transform, Keys[i], Anc.BL, 28, big ? 232 : 124, w - 50f, big ? 70 : 50, UI.FBlack, big ? 56 : 38, closed ? MenuFx.Soft : UIX.Snow, TextAnchor.MiddleLeft, true);
                 UI.Box(c.transform, "Accent", Anc.BL, 30, big ? 222 : 118, big ? 120 : 70, 4, UIX.Neon, 3f);
-                var ds = UI.L(c.transform, Keys[i] + ".desc", Anc.BL, 28, big ? 166 : 74, w - 56f, 44, UI.FBold, big ? 24 : 19, MenuFx.Soft, TextAnchor.MiddleLeft);
+                var ds = UI.L(c.transform, Keys[i] + ".desc", Anc.BL, 28, big ? 166 : 74, w - 56f, 44, UI.FBold, big ? 24 : 22, MenuFx.Soft, TextAnchor.MiddleLeft);
                 ds.horizontalOverflow = HorizontalWrapMode.Wrap;
-                var info = UI.Label(c.transform, "Info", Anc.BL, 28, big ? 122 : 24, w - 56f, 44, UI.FXB, big ? 24 : 20, closed ? MenuFx.Off : UIX.Neon);
+                var info = UI.Label(c.transform, "Info", Anc.BL, 28, big ? 122 : 24, w - 56f, 44, UI.FXB, big ? 24 : 23, closed ? MenuFx.Off : UIX.Neon);
                 info.text = Info(i, p);
                 if (big)
                 {
@@ -312,7 +313,7 @@ namespace LR.Game
                 case 2: return Loc.T("mode.fourp.fee", Loc.Money(GameFlow.FourPFee(car.Class)));
                 case 3: return Loc.T("mode.quick.info");
                 case 4: return p.SeriesStep >= Career.SeriesRaces ? Loc.T("mode.series.done") : VehicleCatalog.Get(GameFlow.SeriesCar()).Name + "  " + p.SeriesStep + "/" + Career.SeriesRaces;
-                case 5: return Loc.T(RuleKey(Career.CupRule(SaveSystem.Today))) + "  ·  " + p.CupWins + "/" + Career.CupGoals[Mathf.Min(p.CupClaimed, Career.CupGoals.Length - 1)];
+                case 5: return Loc.T("mode.cup.wait");
                 default: return Loc.T(p.DailyTrialDay == SaveSystem.Today ? "mode.daily.done" : "mode.daily.car", VehicleCatalog.Get(GameFlow.DailyTrialCar()).Name);
             }
         }
@@ -380,7 +381,7 @@ namespace LR.Game
                     }
                 case 3: UIRoot.I.Go("map", new MapRequest(RaceMode.Quick)); break;
                 case 4: if (p.SeriesStep >= Career.SeriesRaces) { UIRoot.I.Toast("mode.series.done"); return; } GameFlow.LaunchSeries(); break;
-                case 5: GameFlow.LaunchCup(); break;
+                case 5: UIRoot.I.Toast("mode.cup.soon"); break;      // sunucu baglaninca: GameFlow.LaunchCup()
                 default:
                     if (p.DailyTrialDay == SaveSystem.Today) { UIRoot.I.Toast("mode.daily.locked"); return; }      // odul alindi: yarin yeniden acilir
                     UIRoot.I.Go("map", new MapRequest(RaceMode.Daily) { TestCarId = GameFlow.DailyTrialCar() }); break;
@@ -418,6 +419,7 @@ namespace LR.Game
             UI.FullDim(Root, 0.58f);
             var col = UIX.Center(Root);
             UIX.Title(col, "map.title", 40, 104, 900);
+            Swipe.On(Root, d => { _track = (_track + d + Tracks.All.Length) % Tracks.All.Length; AudioSynth.I.Play(Sfx.Click, 0.5f); Refresh(); });
             _modeT = UI.Label(col, "Mode", Anc.TR, 40, 112, 900, 50, UI.FXB, 24, UIX.Neon, TextAnchor.MiddleRight);
             var blk = MenuFx.Block(col);
             for (int i = 0; i < Tracks.All.Length; i++)

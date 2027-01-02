@@ -95,6 +95,9 @@ namespace LR.Game
                 if (c.SeatHex == null) c.SeatHex = "";
                 if (c.NeonHex == null) c.NeonHex = "";
                 if (c.LightHex == null) c.LightHex = "";
+                if (c.StripeHex == null) c.StripeHex = "";
+                if (c.SmokeHex == null) c.SmokeHex = "";
+                c.PlateText = string.IsNullOrEmpty(c.PlateText) ? "" : (PlateRules.Clean(c.PlateText, true) ?? "");
                 if (c.Unlocked == null) c.Unlocked = new System.Collections.Generic.List<string>();
             }
             if (p.Cars.Count == 0) p.Cars.Add(new OwnedCar { Id = "kivilcim_88" });

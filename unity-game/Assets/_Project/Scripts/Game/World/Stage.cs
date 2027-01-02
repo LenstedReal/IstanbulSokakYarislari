@@ -327,8 +327,8 @@ namespace LR.Game
             // kamera: gelisi genisten karsilar, araclar dururken yaklasip yerine oturur
             float k = Mathf.SmoothStep(0f, 1f, _betT / (BetTime + BetLag + 0.3f));
             float breath = Mathf.Sin(_betT * 0.55f) * 0.05f * k;
-            Cam.transform.position = new Vector3(breath, Mathf.Lerp(0.62f, 1.0f, k), Mathf.Lerp(-10.2f, -8.4f, k));
-            Cam.transform.LookAt(new Vector3(0f, Mathf.Lerp(0.95f, 0.85f, k), -2.0f));
+            Cam.transform.position = new Vector3(breath, Mathf.Lerp(0.62f, 1.0f, k), Mathf.Lerp(-10.6f, -9.1f, k));
+            Cam.transform.LookAt(new Vector3(0f, Mathf.Lerp(0.70f, 0.42f, k), -2.0f));      // araclar kumandalarin ustunde, onleri acik
             Cam.fieldOfView = Fov(Mathf.Lerp(38f, 44f, k));
         }
 

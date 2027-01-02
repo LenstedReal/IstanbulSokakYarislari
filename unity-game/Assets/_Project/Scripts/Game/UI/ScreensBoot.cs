@@ -167,11 +167,10 @@ namespace LR.Game
         readonly Shape[] _seg = new Shape[Seg];
         readonly Color[] _on = new Color[Seg];
         int _lit;
-        Text _pct, _status, _tip;
+        Text _status, _tip;
         float _shown, _target;
         float _tipT;
         int _tipI;
-        int _lastPct = -1;
         int _step = -1, _gearN = -1;
         RaceSession _race;
         GameObject _track, _dark;
@@ -363,7 +362,6 @@ namespace LR.Game
                 _seg[i].raycastTarget = false;
             }
             UI.Box(bar, "Rail", Anc.BL, 0, -10, BarW, 2, new Color(1f, 1f, 1f, 0.25f)).raycastTarget = false;
-            _pct = UI.Label(hud, "Pct", Anc.BC, BarW * 0.5f - 130f, 206, 260, 80, UI.FBlack, 62, Color.white, TextAnchor.MiddleRight);
             // durum yazisi cubugun sol kenarina hizali (cubuk ortada; genis ekranda sola kaymaz)
             _status = UI.Label(hud, "Status", Anc.BC, 534f - BarW * 0.5f, 198, 900, 50, UI.FXB, 30, UIX.Snow);
             // vites elmasi: yukleme ilerledikce 1'den 6'ya cikar
@@ -398,7 +396,7 @@ namespace LR.Game
 
         public override void OnShow(object arg)
         {
-            _shown = 0f; _target = 0f; _lastPct = -1; _step = -1;
+            _shown = 0f; _target = 0f; _step = -1;
             _race = (arg as string) == "load.track" && RaceController.I != null ? RaceController.I.S : null;
             _track.SetActive(_race != null);
             _dark.SetActive(_race == null);
@@ -433,7 +431,7 @@ namespace LR.Game
 
         void Apply()
         {
-            if (_pct == null) return;
+            if (_status == null) return;
             // durum yazisi gercek ilerlemeyi izler: garaja giderken garaj, yarisa giderken yaris adimlari
             int step = _shown >= 1f ? 3 : Mathf.Clamp(Mathf.FloorToInt(_shown * 3f), 0, 2);
             int gear = Mathf.Min(6, 1 + Mathf.FloorToInt(_shown * 6f));
@@ -443,8 +441,6 @@ namespace LR.Game
             int lit = Mathf.Clamp(Mathf.CeilToInt(_shown * Seg - 0.001f), 0, Seg);
             while (_lit < lit) { _seg[_lit].SetFill(_on[_lit]); _lit++; }        // yalniz degisen dilim yenilenir
             while (_lit > lit) { _lit--; _seg[_lit].SetFill(Off); }
-            int pct = _shown >= 1f ? 100 : Mathf.Min(99, Mathf.FloorToInt(_shown * 100f));
-            if (pct != _lastPct) { _lastPct = pct; _pct.text = Loc.T("fmt.pct", pct); }   // her karede yeni dize olusmasin
         }
     }
 }

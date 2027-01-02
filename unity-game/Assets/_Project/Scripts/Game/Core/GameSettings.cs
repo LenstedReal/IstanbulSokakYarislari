@@ -60,7 +60,10 @@ namespace LR.Game
             // bozuk/eski kayit degerleri gecerli araliga
             if (Array.IndexOf(Loc.Languages, Language) < 0) Language = DetectLanguage();
             Preset = Mathf.Clamp(Preset, 0, 2); Fx = Mathf.Clamp(Fx, 0, 2);
+            if (Preset == 2 && !StrongDevice) Preset = 1;
             if (Fps != 60 && Fps != 90 && Fps != 120) Fps = 60;
+            if (Fps == 120 && MaxHz < 118) Fps = MaxHz >= 88 ? 90 : 60;
+            if (Fps == 90 && MaxHz < 88) Fps = 60;
             Derive();
             CameraShake = Mathf.Clamp(CameraShake, 0, 2);
             Master = Clamp01(Master); Music = Clamp01(Music); Sfx = Clamp01(Sfx); Engine = Clamp01(Engine); UiVol = Clamp01(UiVol);
@@ -191,12 +194,45 @@ namespace LR.Game
             return WeakDevice || SystemInfo.systemMemorySize < 5000 ? 0 : 1;
         }
 
+        /// <summary>HDR secenegini kaldirabilecek cihaz: 6 GB ve ustu bellek, guncel ekran karti, sekiz cekirdek.</summary>
+        public static bool StrongDevice
+        {
+            get { return !Application.isMobilePlatform || (!WeakDevice && SystemInfo.systemMemorySize >= 5500 && SystemInfo.processorCount >= 8 && SystemInfo.graphicsShaderLevel >= 45); }
+        }
+
+        static int _maxHz;
+        /// <summary>Ekranin destekledigi en yuksek yenileme hizi (Hz).</summary>
+        public static int MaxHz
+        {
+            get
+            {
+                if (_maxHz > 0) return _maxHz;
+                _maxHz = ScreenHz;
+#if UNITY_ANDROID && !UNITY_EDITOR
+                try
+                {
+                    using (var up = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                    using (var act = up.GetStatic<AndroidJavaObject>("currentActivity"))
+                    using (var wm = act.Call<AndroidJavaObject>("getWindowManager"))
+                    using (var disp = wm.Call<AndroidJavaObject>("getDefaultDisplay"))
+                        foreach (var m in disp.Call<AndroidJavaObject[]>("getSupportedModes"))
+                        {
+                            _maxHz = Mathf.Max(_maxHz, Mathf.RoundToInt(m.Call<float>("getRefreshRate")));
+                            m.Dispose();
+                        }
+                }
+                catch (System.Exception e) { Debug.LogWarning("[Ayar] ekran hizi okunamadi: " + e.Message); }
+#endif
+                return _maxHz;
+            }
+        }
+
         /// <summary>Ekranin su anki yenileme hizi (Hz).</summary>
         public static int ScreenHz { get { return Mathf.Max(30, (int)(Screen.currentResolution.refreshRateRatio.value + 0.5)); } }
 
         static int DefaultFps()
         {
-            return WeakDevice ? 60 : 120;      // ekran 60 Hz ise kendiliginden 60'ta kalir
+            return WeakDevice || MaxHz < 88 ? 60 : (MaxHz < 118 ? 90 : 120);
         }
 
         static string DetectLanguage()

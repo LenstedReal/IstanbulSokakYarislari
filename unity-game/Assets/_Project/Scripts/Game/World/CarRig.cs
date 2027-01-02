@@ -589,6 +589,9 @@ namespace LR.Game
             SetMatColor("drl", look.LightHex);
             SetTint(look.Tint);
             SetNeon(look.NeonHex);
+            SetStripe(look.StripeHex);
+            SetPlate(look.PlateText);
+            SetSmoke(look.SmokeHex);
         }
 
         public const int FinishCount = 4;
@@ -616,7 +619,7 @@ namespace LR.Game
             }
         }
 
-        public const int RideLevels = 4, StickerCount = 6, TintLevels = 4;
+        public const int RideLevels = 4, StickerCount = 12, TintLevels = 4;
         static readonly float[] TintAlpha = { 0f, 0.18f, 0.32f, 0.48f };   // en koyuda bile surucu secilir
 
         /// <summary>On ve yan cam filmi. 0 = fabrika.</summary>
@@ -706,16 +709,35 @@ namespace LR.Game
             _pivot.localPosition = new Vector3(0f, _rideY, 0f);
         }
 
-        /// <summary>Yan cikartma: govdenin iki yanina (kapi hizasi) LR cikartma dokusu. 0 = yok.</summary>
-        public void SetSticker(int id)
+        /// <summary>Kapidaki kesintisiz boya alani (olculmus): z ortasi, yerden yukseklik, en. Kapi kolu, cam ve hava girisi disarida kalir.</summary>
+        static readonly Dictionary<string, Vector3> StickerSpot = new Dictionary<string, Vector3>
         {
-            foreach (var old in GetComponentsInChildren<Transform>(true))
-                if (old != null && old.name.StartsWith("Sticker_")) Destroy(old.gameObject);
-            if (id <= 0 || id > StickerCount || _pivot == null) return;
-            var mat = CarBranding.StickerMat(id);
-            if (mat == null) return;
-            // boyali govde ucgenleri, govde (pivot) uzayinda
-            var pos = new List<Vector3>(); var nor = new List<Vector3>(); var tri = new List<int>();
+            { "ada_rs", new Vector3(0.013f, 0.568f, 1.36f) },
+            { "alaz_x1", new Vector3(0.113f, 0.532f, 1.44f) },
+            { "ayaz_gt", new Vector3(0.04f, 0.555f, 2f) },
+            { "bozkurt_x", new Vector3(0.003f, 0.787f, 1.8f) },
+            { "doruk_20t", new Vector3(0.01f, 0.61f, 2.12f) },
+            { "kivilcim_88", new Vector3(0.052f, 0.557f, 1.64f) },
+            { "koray_v8", new Vector3(0.03f, 0.6f, 2f) },
+            { "kordon_6", new Vector3(0.022f, 0.527f, 1.8f) },
+            { "kuzgun_s9", new Vector3(0.253f, 0.588f, 1.64f) },
+            { "pars_400", new Vector3(0.015f, 0.55f, 2f) },
+            { "poyraz_zr", new Vector3(0.403f, 0.432f, 1.08f) },
+            { "ruzgar_s", new Vector3(0.013f, 0.552f, 1.6f) },
+            { "safak_v10", new Vector3(0.352f, 0.508f, 1.2f) },
+            { "sarnic_16", new Vector3(0.292f, 0.652f, 1.16f) },
+            { "simsek_r", new Vector3(0.033f, 0.448f, 1.2f) },
+            { "tufan_k8", new Vector3(0.022f, 0.508f, 1.64f) },
+            { "volkan_8", new Vector3(0.072f, 0.568f, 1.76f) },
+            { "yakamoz_gt", new Vector3(0.02f, 0.53f, 1.84f) },
+            { "yanki_q", new Vector3(0.02f, 0.585f, 1.92f) },
+            { "yildirim_hb", new Vector3(0.003f, 0.527f, 1.8f) },
+            { "zumrut_r", new Vector3(0.033f, 0.508f, 1.6f) },
+        };
+
+        /// <summary>Boyali govde ucgenleri, govde (pivot) uzayinda.</summary>
+        bool PaintMesh(List<Vector3> pos, List<Vector3> nor, List<int> tri)
+        {
             var inv = _pivot.worldToLocalMatrix;
             foreach (var r in _pivot.GetComponentsInChildren<MeshRenderer>(true))
             {
@@ -737,17 +759,34 @@ namespace LR.Game
                     foreach (int t in mf.sharedMesh.GetTriangles(sm)) tri.Add(b0 + t);
                 }
             }
-            if (tri.Count == 0 || _wheels[0] == null || _wheels[2] == null) return;
-            // alan: iki camurluk arasi, camin alti (doku 4:1)
+            return tri.Count > 0;
+        }
+
+        /// <summary>Yan cikartma: govdenin iki yanina (kapi hizasi) LR cikartma dokusu. 0 = yok.</summary>
+        public void SetSticker(int id)
+        {
+            foreach (var old in GetComponentsInChildren<Transform>(true))
+                if (old != null && old.name.StartsWith("Sticker_")) Destroy(old.gameObject);
+            if (id <= 0 || id > StickerCount || _pivot == null) return;
+            var mat = CarBranding.StickerMat(id);
+            if (mat == null) return;
+            var pos = new List<Vector3>(); var nor = new List<Vector3>(); var tri = new List<int>();
+            var inv = _pivot.worldToLocalMatrix;
+            if (!PaintMesh(pos, nor, tri) || _wheels[0] == null || _wheels[2] == null) return;
+            // alan: olculmus yer; yoksa iki camurluk arasi, camin alti (doku 4:1)
             float zf = inv.MultiplyPoint3x4(_wheels[0].position).z, zr = inv.MultiplyPoint3x4(_wheels[2].position).z;
             const float Arch = 0.40f;
-            float z0 = zr + Arch, z1 = zf - Arch, zc = (z0 + z1) * 0.5f, w = Mathf.Min(z1 - z0, 2.30f), h = w * 0.25f;
+            float z0 = zr + Arch, z1 = zf - Arch, zc = (z0 + z1) * 0.5f, w = Mathf.Min(z1 - z0, 2.30f);
+            Vector3 spot;
+            bool known = StickerSpot.TryGetValue(CarId ?? "", out spot);
+            if (known) { zc = spot.x; w = spot.z; }
+            float h = w * 0.25f;
             if (w < 0.6f) return;
             z0 = zc - w * 0.5f; z1 = zc + w * 0.5f;
             float yLo = float.MaxValue, yHi = float.MinValue;
             for (int k = 0; k < pos.Count; k++)
                 if (pos[k].z > z0 && pos[k].z < z1) { yLo = Mathf.Min(yLo, pos[k].y); yHi = Mathf.Max(yHi, pos[k].y); }
-            float yc = yLo + (yHi - yLo) * 0.41f, y0 = yc - h * 0.5f, y1 = yc + h * 0.5f;
+            float yc = known ? spot.y - 0.36f : yLo + (yHi - yLo) * 0.41f, y0 = yc - h * 0.5f, y1 = yc + h * 0.5f;
             var poly = new List<Vector3>(12); var pn = new List<Vector3>(12);
             var poly2 = new List<Vector3>(12); var pn2 = new List<Vector3>(12);
             for (int s = -1; s <= 1; s += 2)
@@ -797,6 +836,126 @@ namespace LR.Game
                     mr.shadowCastingMode = ShadowCastingMode.Off;
                 }
             }
+        }
+
+        /// <summary>Kaput, tavan ve bagajdan gecen cift yaris seridi. Bos = yok.</summary>
+        public void SetStripe(string hex)
+        {
+            foreach (var old in GetComponentsInChildren<Transform>(true))
+                if (old != null && old.name == "Stripe") Destroy(old.gameObject);
+            if (string.IsNullOrEmpty(hex) || _pivot == null) return;
+            var mat = CarBranding.StripeMat(hex);
+            if (mat == null) return;
+            var pos = new List<Vector3>(); var nor = new List<Vector3>(); var tri = new List<int>();
+            if (!PaintMesh(pos, nor, tri)) return;
+            var ov = new List<Vector3>(); var on = new List<Vector3>(); var ou = new List<Vector2>(); var ot = new List<int>();
+            var poly = new List<Vector3>(12); var pn = new List<Vector3>(12);
+            var poly2 = new List<Vector3>(12); var pn2 = new List<Vector3>(12);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                float x0 = s < 0 ? -0.27f : 0.07f, x1 = s < 0 ? -0.07f : 0.27f;
+                for (int k = 0; k + 2 < tri.Count; k += 3)
+                {
+                    Vector3 a = pos[tri[k]], b = pos[tri[k + 1]], c = pos[tri[k + 2]];
+                    if (a.x < x0 && b.x < x0 && c.x < x0 || a.x > x1 && b.x > x1 && c.x > x1) continue;
+                    if (a.y < 0.12f || b.y < 0.12f || c.y < 0.12f) continue;              // alt kisimlar degil
+                    Vector3 na = nor[tri[k]], nb = nor[tri[k + 1]], nc = nor[tri[k + 2]];
+                    if (na.y + nb.y + nc.y < 1.05f) continue;                              // yukari bakan yuzler
+                    poly.Clear(); pn.Clear();
+                    poly.Add(a); poly.Add(b); poly.Add(c); pn.Add(na); pn.Add(nb); pn.Add(nc);
+                    ClipPoly(poly, pn, poly2, pn2, 0, x0, 1f); ClipPoly(poly2, pn2, poly, pn, 0, x1, -1f);
+                    if (poly.Count < 3) continue;
+                    int o = ov.Count;
+                    for (int q = 0; q < poly.Count; q++)
+                    {
+                        var n = pn[q].normalized;
+                        ov.Add(poly[q] + n * 0.0025f); on.Add(n); ou.Add(new Vector2(poly[q].x, poly[q].z));
+                    }
+                    for (int q = 1; q + 1 < poly.Count; q++) { ot.Add(o); ot.Add(o + q); ot.Add(o + q + 1); }
+                }
+            }
+            if (ot.Count == 0) return;
+            Attach("Stripe", ov, on, ou, ot, mat);
+        }
+
+        void Attach(string name, List<Vector3> v, List<Vector3> n, List<Vector2> uv, List<int> t, Material mat)
+        {
+            var mesh = new Mesh { name = name };
+            if (v.Count > 65000) mesh.indexFormat = IndexFormat.UInt32;
+            mesh.SetVertices(v); mesh.SetNormals(n); mesh.SetUVs(0, uv); mesh.SetTriangles(t, 0);
+            mesh.RecalculateTangents(); mesh.RecalculateBounds();
+            var go = new GameObject(name);
+            go.transform.SetParent(_pivot, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<OwnMesh>().Mesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        string _plateNow = "";
+
+        /// <summary>Oyuncunun yazdirdigi plaka: on ve arka plakanin kavisine oturan yeni yuz. Bos = LENSTEDREAL.</summary>
+        public void SetPlate(string text)
+        {
+            if (text == null) text = "";
+            if (_pivot == null || text == _plateNow) return;
+            _plateNow = text;
+            foreach (var old in GetComponentsInChildren<Transform>(true))
+                if (old != null && old.name == "PlateFace") Destroy(old.gameObject);
+            var mat = text == "" ? null : CarBranding.PlateMat(text);
+            var inv = _pivot.worldToLocalMatrix;
+            foreach (var r in GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (r.name != "Plate_Front" && r.name != "Plate_Rear") continue;
+                r.enabled = mat == null;
+                var mf = r.GetComponent<MeshFilter>();
+                if (mat == null || mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) { r.enabled = true; continue; }
+                var mtx = inv * r.transform.localToWorldMatrix;
+                var vs = mf.sharedMesh.vertices;
+                Vector3 lo = Vector3.one * 999f, hi = Vector3.one * -999f;
+                for (int i = 0; i < vs.Length; i++) { vs[i] = mtx.MultiplyPoint3x4(vs[i]); lo = Vector3.Min(lo, vs[i]); hi = Vector3.Max(hi, vs[i]); }
+                float side = lo.z + hi.z > 0f ? 1f : -1f, xc = (lo.x + hi.x) * 0.5f, yc = (lo.y + hi.y) * 0.5f;
+                // yuzey: z = a + b x^2 + c y (en kucuk kareler), sonra en cikintili noktanin ustune alinir
+                double n0 = vs.Length, sp = 0, sq = 0, spp = 0, sqq = 0, spq = 0, sz = 0, spz = 0, sqz = 0;
+                foreach (var v in vs)
+                {
+                    double p = (v.x - xc) * (v.x - xc), q = v.y - yc, z = v.z;
+                    sp += p; sq += q; spp += p * p; sqq += q * q; spq += p * q; sz += z; spz += p * z; sqz += q * z;
+                }
+                double det = n0 * (spp * sqq - spq * spq) - sp * (sp * sqq - spq * sq) + sq * (sp * spq - spp * sq);
+                if (System.Math.Abs(det) < 1e-12) { r.enabled = true; continue; }
+                float fa = (float)((sz * (spp * sqq - spq * spq) - sp * (spz * sqq - spq * sqz) + sq * (spz * spq - spp * sqz)) / det);
+                float fb = (float)((n0 * (spz * sqq - spq * sqz) - sz * (sp * sqq - spq * sq) + sq * (sp * sqz - spz * sq)) / det);
+                float fc = (float)((n0 * (spp * sqz - spz * spq) - sp * (sp * sqz - spz * sq) + sz * (sp * spq - spp * sq)) / det);
+                float lift = 0f;
+                foreach (var v in vs) lift = Mathf.Max(lift, side * (v.z - (fa + fb * (v.x - xc) * (v.x - xc) + fc * (v.y - yc))));
+                const int N = 24;
+                float hw = (hi.x - lo.x) * 0.5f, hh = (hi.y - lo.y) * 0.5f;
+                var ov = new List<Vector3>(); var on = new List<Vector3>(); var ou = new List<Vector2>(); var ot = new List<int>();
+                for (int i = 0; i <= N; i++)
+                    for (int j = 0; j < 2; j++)
+                    {
+                        float u = i / (float)N, x = -side * (u * 2f - 1f) * hw, y = (j * 2f - 1f) * hh;      // u, plakaya bakana gore soldan saga
+                        ov.Add(new Vector3(xc + x, yc + y, fa + fb * x * x + fc * y + side * lift));
+                        on.Add(new Vector3(-2f * fb * x * side, -fc * side, side).normalized);
+                        ou.Add(new Vector2(u, j));
+                    }
+                for (int i = 0; i < N; i++) { int a = i * 2; ot.Add(a); ot.Add(a + 1); ot.Add(a + 2); ot.Add(a + 1); ot.Add(a + 3); ot.Add(a + 2); }
+                Attach("PlateFace", ov, on, ou, ot, mat);
+            }
+        }
+
+        /// <summary>Lastik dumani rengi. Bos = gri.</summary>
+        public void SetSmoke(string hex)
+        {
+            if (_smoke == null) return;
+            Color c = Color.white;
+            bool on = !string.IsNullOrEmpty(hex) && ColorUtility.TryParseHtmlString(hex.StartsWith("#") ? hex : "#" + hex, out c);
+            if (!on) c = new Color(0.62f, 0.63f, 0.66f);
+            c.a = on ? 0.42f : 0.30f;
+            var main = _smoke.main;
+            main.startColor = c;
         }
 
         /// <summary>Cokgeni bir eksen sinirinda keser (dir 1: buyuk taraf kalir, -1: kucuk taraf).</summary>
