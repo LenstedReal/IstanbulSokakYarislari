@@ -239,11 +239,11 @@ namespace LR.Game
                     case RaceStage.Racing:
                     case RaceStage.Finishing:
                         pass = 1f;
-                        if (_line) { want = 0.72f; speed = 2f; }
+                        if (_line) { want = rc.StageNow == RaceStage.Finishing ? 1f : 0.72f; speed = 2f; }      // cizgi gecilince butun sokak ayaga kalkar
                         else if (_finish) want = Mathf.Abs(cp.z - transform.position.z) < 70f ? 1f : 0.35f;                  // arabalar yaklasinca ayaga kalkar
                         else { want = since < 4f ? 1f : 0.72f; speed = 6f; }                                              // GO: patlama
                         break;
-                    case RaceStage.Done: want = _finish ? 1f : 0.3f; break;
+                    case RaceStage.Done: want = _finish || _line ? 1f : 0.3f; break;      // arac durdugunda yanindaki seyirci de sevinir
                 }
                 if (_finish) speed = 2.5f;
             }

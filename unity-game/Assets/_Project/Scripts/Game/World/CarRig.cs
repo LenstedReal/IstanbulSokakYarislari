@@ -936,10 +936,10 @@ namespace LR.Game
                 float w = (front ? frontDriven : rearDriven) ? omDrive : omFree;
                 // donus yolla birebir. Cok hizlida kare basina adim sinirlanir: jant geri donuyor gibi gorunmez, yerini bulaniklik alir
                 float stepDeg = w * _spinK * dt * Mathf.Rad2Deg;
-                _wheelAng[i] = Mathf.Repeat(_wheelAng[i] + Mathf.Clamp(stepDeg, -27f, 27f), 360f);
+                _wheelAng[i] = Mathf.Repeat(_wheelAng[i] + Mathf.Clamp(stepDeg, -14f, 14f), 360f);
                 if (_rimBlur[i] != null)
                 {
-                    float fade = Mathf.Clamp01((Mathf.Abs(w) - 32f) / 70f);
+                    float fade = Mathf.Clamp01((Mathf.Abs(w) - 14f) / 60f);
                     bool show = fade > 0.01f;
                     if (_rimBlur[i].enabled != show) _rimBlur[i].enabled = show;
                     if (show && Mathf.Abs(fade - _rimFade[i]) > 0.01f)
