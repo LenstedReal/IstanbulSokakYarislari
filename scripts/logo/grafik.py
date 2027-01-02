@@ -39,16 +39,16 @@ def koy(im,q,w,cx,alt):
     z[y:y+q.height,x:x+w]=(p[...,None]*np.array([225,235,255]))[:H-y]
     for sg,kk in((5*s,.9),(20*s,.9),(60*s,.8)):a=255-(255-a)*(1-np.clip(cv2.GaussianBlur(z,(0,0),sg)*kk,0,255)/255)
     return Image.fromarray(a.clip(0,255).astype('u1')).convert('RGBA')
-def baslik(t2,tr):
-    e=f"<polygon points='316,-10 384,48 292,106 224,48' fill='{TU}'/>" if tr else ''
-    sz=126 if tr else 138
+def baslik(t2,dil):
+    e=f"<polygon points='316,-10 384,48 292,106 224,48' fill='{TU}'/>"
+    sz=126 if dil=='tr' else 138
     return svg(f"<g transform='translate(0 30)'>{e}<text x='1000' y='352' {F} font-size='300' text-anchor='middle' letter-spacing='-6' fill='{KR}'>ISTANBUL</text><polygon points='222,392 1826,392 1786,572 182,572' fill='{TU}'/><text x='1003' y='{482+sz*.36:.0f}' {F} font-size='{sz}' text-anchor='middle' letter-spacing='6' fill='{MUR}'>{t2}</text></g>",2000,640)
 if __name__=='__main__':
     C=car();W,H=2048,1000;o=[]
     for d,t in(('tr','SOKAK YARIŞLARI'),('en','STREET RACING')):
         yol=600;cx=1480;im=svg(zemin(W,H,yol,cx,820)+kopru(cx,46,yol,1.02)+yol_(W,H,yol,cx,620),W,H)
         im=koy(im,C,1090,1478,938)
-        b=baslik(t,d=='tr');b=b.crop(b.getbbox());w=925;b=b.resize((w,round(b.height*w/b.width)),Image.LANCZOS);y=420-b.height//2-(20 if d=='tr' else 0)
+        b=baslik(t,d);b=b.crop(b.getbbox());w=925;b=b.resize((w,round(b.height*w/b.width)),Image.LANCZOS);y=420-b.height//2-20
         g=Image.new('RGBA',im.size);g.paste((5,8,22,255),(52,y+10),b.getchannel('A'));g.putalpha(g.getchannel('A').filter(ImageFilter.GaussianBlur(9)).point(lambda v:int(v*.75)));im.alpha_composite(g);im.alpha_composite(b,(52,y))
         r=im.convert('RGB').resize((1024,500),Image.LANCZOS).filter(ImageFilter.UnsharpMask(.7,45,1));r.save(f'/tmp/feature_graphic_1024x500_{d}.png',optimize=True);o.append(r)
     S=Image.new('RGB',(1024,1010));S.paste(o[0],(0,0));S.paste(o[1],(0,510));S.save('/tmp/o.png')
