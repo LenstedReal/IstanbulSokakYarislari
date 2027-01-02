@@ -83,6 +83,6 @@ Oyun → Yarış. Etiketler: Drag yarışı, Araba, Sokak yarışı, Çevrimdı�
 
 ## Görseller
 - Uygulama simgesi: `play_icon_512.png` (512×512, `Assets/_Project/Art/Icon/app_icon.png`'den)
-- Öne çıkan görsel: `feature_graphic_1024x500.png` (açılış resmi + oyun logosu)
-- İkisi de `python3 scripts/sitepages_isy.py` ile yeniden üretilir.
+- Özellik grafiği: Türkçe sayfaya `feature_graphic_1024x500_tr.png`, İngilizce sayfaya `feature_graphic_1024x500_en.png`
+- Çizim dosyaları: `scripts/logo/grafik.py` ve `scripts/logo/simge.py`.
 - Telefon ekran görüntüleri: oyundan en az 2 adet (yatay, 16:9). Garaj, Boğaz'da kalkış anı, bahis ekranı ve ruhsat yarışı sonucu önerilir.

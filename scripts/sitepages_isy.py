@@ -254,38 +254,15 @@ def store_privacy():
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# store art: play_icon_512.png (app icon resized) and feature_graphic_1024x500.png (title panel + loading picture)
+# store art: play_icon_512.png (app icon resized) (feature graphics tr/en: scripts/logo/grafik.py)
 ICON_SRC = os.path.join(PROJ, 'Art', 'Icon', 'app_icon.png')
-BG_SRC = os.path.join(PROJ, 'Resources', 'UI', 'Brand', 'loading_bg.png')
-LOGO_SRC = os.path.join(PROJ, 'Resources', 'UI', 'Brand', 'game_logo_en.png')
 
 
 def store_art():
-    from PIL import Image, ImageDraw, ImageFilter
+    from PIL import Image
     os.makedirs(STORE, exist_ok=True)
     icon = Image.open(ICON_SRC).convert('RGB').resize((512, 512), Image.LANCZOS)
     icon.save(os.path.join(STORE, 'play_icon_512.png'), optimize=True)
-
-    # solda baslik (egik koyu panel), sagda arac: logo araci kapatmaz
-    W, H = 1024, 500
-    bg = Image.open(BG_SRC).convert('RGB')
-    bg = bg.resize((round(bg.width * H / bg.height), H), Image.LANCZOS)
-    out = Image.new('RGB', (W, H), (8, 8, 11))
-    out.paste(bg, (W - bg.width + 150, 0))
-    panel = Image.new('L', (W * 2, H * 2), 0)
-    ImageDraw.Draw(panel).polygon([(0, 0), (1000, 0), (870, H * 2), (0, H * 2)], fill=255)
-    panel = panel.resize((W, H), Image.LANCZOS)
-    out.paste(Image.new('RGB', (W, H), (8, 8, 11)), (0, 0), panel)
-    line = Image.new('L', (W * 2, H * 2), 0)
-    ImageDraw.Draw(line).line([(1002, 0), (872, H * 2)], fill=255, width=8)
-    out.paste(Image.new('RGB', (W, H), (232, 74, 32)), (0, 0), line.resize((W, H), Image.LANCZOS))
-    logo = Image.open(LOGO_SRC).convert('RGBA')
-    lw = 440; lh = round(logo.height * lw / logo.width)
-    logo = logo.resize((lw, lh), Image.LANCZOS)
-    fade = Image.new('L', (lw, lh), 0)
-    ImageDraw.Draw(fade).rectangle((10, 10, lw - 10, lh - 10), fill=255)
-    out.paste(logo.convert('RGB'), (14, (H - lh) // 2), fade.filter(ImageFilter.GaussianBlur(6)))
-    out.save(os.path.join(STORE, 'feature_graphic_1024x500.png'), optimize=True)
 
 
 INDEX_BODY = ('<img class="icon" src="store/play-icon-512.png" alt="%s" width="160" height="160"><h1>%s</h1>'
