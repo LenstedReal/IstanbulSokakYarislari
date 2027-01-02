@@ -1284,6 +1284,7 @@ namespace UnityEngine
             public Vector3 velocity { get => throw null; set { } }
             public float startLifetime { get => throw null; set { } }
             public float startSize { get => throw null; set { } }
+            public float rotation { get => throw null; set { } }
             public Color32 startColor { get => throw null; set { } }
         }
         public MainModule main => throw null;
