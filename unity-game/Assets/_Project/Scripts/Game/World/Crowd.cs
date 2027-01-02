@@ -106,7 +106,7 @@ namespace LR.Game
             var r = new System.Random(seed);
             Func<float, float, float> rnd = (x, y) => x + (y - x) * (float)r.NextDouble();
             int q = GameSettings.QualityLevel;
-            int rows = q == 0 ? 1 : (q == 1 ? 2 : 3);
+            int rows = q == 0 ? 1 : 2;      // boylar ve sira sayisi: arkadaki binalari kapatmasin
             float step = q == 0 ? 0.85f : 0.66f;
             int heads = _parts[Head].Count, bodies = _parts[Body].Count;
             int[] styles = { 0, 0, 0, 1, 1, 2, 2, 3, 3, 4 };
@@ -126,7 +126,7 @@ namespace LR.Game
                     float ph = (float)r.NextDouble();
                     var led = Leds[r.Next(Leds.Length)];
                     var pal = new[] { Wear[w], Wear[w2], Dark, Masks[r.Next(Masks.Length)], Glass, led, Steel, r.NextDouble() < 0.6 ? Jean : Black };
-                    var who = new Vector4(x0 + rnd(-0.08f, 0.08f), z + rnd(-0.10f, 0.10f), Mathf.PI * 0.5f, rnd(0.93f, 1.06f) * (1f + 0.02f * row));
+                    var who = new Vector4(x0 + rnd(-0.08f, 0.08f), z + rnd(-0.10f, 0.10f), Mathf.PI * 0.5f, rnd(0.78f, 0.86f));
                     Add(_parts[Body][r.Next(bodies)], 0f, 1f, ph, st, who, pal);
                     Add(_parts[Legs][0], 1f, 1f, ph, st, who, pal);
                     Add(_parts[Head][m], 4f, 1f, ph, st, who, pal);
