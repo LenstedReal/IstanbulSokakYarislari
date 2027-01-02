@@ -12,7 +12,7 @@ namespace LR.Game
         sealed class Part { public Vector3[] V, N; public byte[] C; public ushort[] T; }
 
         const int Body = 0, Legs = 1, UpArm = 2, LowArm = 3, Head = 4, Phone = 5, Flag = 6, Fence = 7;
-        const float FenceX = -6.42f, FirstRow = -7.05f, RowStep = 0.65f;
+        const float FenceX = -6.42f, FirstRow = -6.95f, RowStep = 0.65f;
 
         static List<Part>[] _parts;                 // ture gore; bir kez okunur
 
@@ -31,7 +31,8 @@ namespace LR.Game
         MeshRenderer _mr;
         MaterialPropertyBlock _pb;
         float _cheer = 0.2f;
-        bool _finish;
+        bool _finish, _line;
+        readonly List<MeshRenderer> _more = new List<MeshRenderer>();
         static readonly int IdCheer = Shader.PropertyToID("_Cheer"), IdPass = Shader.PropertyToID("_Pass"), IdCar = Shader.PropertyToID("_LRCrowdCar"), IdLight = Shader.PropertyToID("_LRCrowdLight");
 
         /// <summary>Kaldirima (x eksi taraf) bir seyirci grubu kurar. gapA..gapB arasinda ilk sira bos kalir (start kulesi).</summary>
@@ -44,6 +45,35 @@ namespace LR.Game
             var c = go.AddComponent<Crowd>();
             c._finish = finish;
             c.Fill(from, to, gapA, gapB, seed);
+            return c;
+        }
+
+        /// <summary>Yaris boyunca kesintisiz seyirci: tek sira, ayni mesh pesi sira dizilir (kadraj disi parcalar cizilmez).</summary>
+        public static Crowd BuildLine(Transform parent, string name, float from, float to, int seed)
+        {
+            const float Part = 24f;
+            int n = Mathf.FloorToInt((to - from) / Part);
+            if (n < 1 || !Read()) return null;
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0f, 0f, from);
+            var c = go.AddComponent<Crowd>();
+            c._line = true;
+            float span = (to - from) / n;
+            c.Fill(0.3f, span - 0.3f, 0f, 0f, seed);
+            var mesh = go.GetComponent<MeshFilter>().sharedMesh;
+            for (int i = 1; i < n; i++)
+            {
+                var k = new GameObject(name + i);
+                k.transform.SetParent(go.transform, false);
+                k.transform.localPosition = new Vector3(0f, 0f, i * span);
+                k.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var r = k.AddComponent<MeshRenderer>();
+                r.sharedMaterial = c._mr.sharedMaterial;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                r.lightProbeUsage = LightProbeUsage.Off;
+                c._more.Add(r);
+            }
             return c;
         }
 
@@ -106,8 +136,8 @@ namespace LR.Game
             var r = new System.Random(seed);
             Func<float, float, float> rnd = (x, y) => x + (y - x) * (float)r.NextDouble();
             int q = GameSettings.QualityLevel;
-            int rows = q == 0 ? 1 : 2;      // boylar ve sira sayisi: arkadaki binalari kapatmasin
-            float step = q == 0 ? 0.85f : 0.66f;
+            int rows = q == 0 || _line ? 1 : 2;      // boylar ve sira sayisi: arkadaki binalari kapatmasin
+            float step = _line ? (q == 0 ? 1.3f : 0.84f) : (q == 0 ? 0.85f : 0.66f);
             int heads = _parts[Head].Count, bodies = _parts[Body].Count;
             int[] styles = { 0, 0, 0, 1, 1, 2, 2, 3, 3, 4 };
             for (int row = 0; row < rows; row++)
@@ -146,7 +176,7 @@ namespace LR.Game
             // bariyer: parcanin onu +z, yola (+x) cevrilir
             var fp = new[] { Wear[0], Wear[0], new Color32(36, 36, 40, 0), Dark, Dark, Amber, Steel, Dark };
             var src = _parts[Fence][0];
-            for (float z = from; z <= to + 0.5f; z += 2f)
+            for (float z = from; z <= to + 0.5f && !_line; z += 2f)     // yaris boyunca onlerinde LED serit var
             {
                 int o = _v.Count;
                 for (int i = 0; i < src.V.Length; i++)
@@ -195,7 +225,8 @@ namespace LR.Game
                     case RaceStage.Racing:
                     case RaceStage.Finishing:
                         pass = 1f;
-                        if (_finish) want = Mathf.Abs(cp.z - transform.position.z) < 70f ? 1f : 0.35f;                  // arabalar yaklasinca ayaga kalkar
+                        if (_line) { want = 0.45f; speed = 2f; }
+                        else if (_finish) want = Mathf.Abs(cp.z - transform.position.z) < 70f ? 1f : 0.35f;                  // arabalar yaklasinca ayaga kalkar
                         else { want = since < 4f ? 1f : 0.4f; speed = 6f; }                                              // GO: patlama
                         break;
                     case RaceStage.Done: want = _finish ? 1f : 0.3f; break;
@@ -208,6 +239,7 @@ namespace LR.Game
             _pb.SetFloat(IdCheer, _cheer);
             _pb.SetFloat(IdPass, pass);
             _mr.SetPropertyBlock(_pb);
+            for (int i = 0; i < _more.Count; i++) _more[i].SetPropertyBlock(_pb);
         }
     }
 }

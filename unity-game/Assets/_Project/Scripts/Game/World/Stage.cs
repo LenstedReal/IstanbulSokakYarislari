@@ -502,10 +502,10 @@ namespace LR.Game
             // kamera kaldirimin icinde (yakin bina cephesi x = 9.2): arac yolda, sehir arkada
             // hizlandikca kamera yere yaklasir ve gorus acisi genisler: zemin daha hizli akar
             float fast = Mathf.Clamp01(speed / 75f); fast = fast * fast * (3f - 2f * fast);
-            float camY = Mathf.Lerp(1.55f, 1.20f, fast);
+            float camY = Mathf.Lerp(2.15f, 1.80f, fast);   // aracin ustunden karsi kaldirimdaki LED serit ve seyirci de gorunur
             Vector3 pos = new Vector3(8.4f, camY, _followX - 0.8f);
             // bakis yuksekligi, arac hizasinda (x = -1.75) hep 1.55 m kalacak sekilde: arac devir saatinin ustunde durur
-            Vector3 look = new Vector3(-3.0f, camY + (1.55f - camY) / 0.89f, _followX);
+            Vector3 look = new Vector3(-3.0f, camY + (1.50f - camY) / 0.89f, _followX);
             Cam.transform.position = pos;
             Cam.transform.LookAt(look);
             ApplyShake(dt, 0.05f * Mathf.Clamp01((speed - 45f) / 45f));

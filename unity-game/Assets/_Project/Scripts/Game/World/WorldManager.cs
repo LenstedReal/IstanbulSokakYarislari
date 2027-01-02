@@ -474,6 +474,7 @@ namespace LR.Game
             _finish = new GameObject("Finish");
             _finish.transform.SetParent(_root.transform, false);
             StreetBoards.Build(_finish.transform, distance);
+            Crowd.BuildLine(_finish.transform, "ExtrasYolSeyirci", 15.5f, distance - 14.5f, 77);
             Crowd.Build(_finish.transform, "ExtrasBitisSeyirci", distance, -14f, 14f, -0.8f, 0.8f, 61, true);   // bitiste ikinci grup
             var line = Quad("FinishLine", new Vector3(0f, 0.012f, distance), new Vector2(10.5f, 1.2f), LRMaterials.Checker, new Vector2(30f, 4f));
             line.transform.SetParent(_finish.transform, true);

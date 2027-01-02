@@ -127,7 +127,7 @@ namespace LR.Game
             mats["oda_tabla"] = Baked(sh, a, b, 3f, null, 0f, new Color(0.030f, 0.031f, 0.035f));
             mats["manzara"] = Glow(Tex("manzara"), new Color(0.80f, 0.80f, 0.86f));
             mats["ekran"] = Glow(Tex("ekran"), new Color(2.2f, 2.2f, 2.2f));
-            _sign = Glow(Tex("tabela"), new Color(2.2f, 2.2f, 2.2f));   // neon tup dokusu dogrusal deger / 2.2 tasir; fazlasi turuncuyu sariya kaydirir
+            _sign = Glow(Tex("tabela"), new Color(5.4f, 5.4f, 5.4f));
             mats["tabela"] = _sign;
             _ring = Glow(RingTexture(), new Color(2.6f, 2.6f, 2.6f));
             mats["halka"] = _ring;
@@ -450,7 +450,7 @@ namespace LR.Game
             float t = Time.unscaledTime;
             Neon = NeonAt(t);
             Shader.SetGlobalFloat("_LRGaraj", Neon);
-            float e = 2.2f * Neon + 0.01f;
+            float e = 5.4f * Neon + 0.02f;
             _sign.SetColor("_EmissionColor", new Color(e, e, e));
             _neonLight.intensity = 2.4f * Neon;
             _ring.SetTextureOffset("_EmissionMap", new Vector2(-Mathf.Repeat(t * RingSpeed, 1f), 0f));
