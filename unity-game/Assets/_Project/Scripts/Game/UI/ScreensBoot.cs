@@ -340,7 +340,7 @@ namespace LR.Game
             if (_race != null)
             {
                 _place.text = Loc.Upper(Loc.T(Tracks.Get(_race.TrackId).NameKey));
-                _detail.text = Mathf.RoundToInt(_race.Distance) + " M \u00B7 " + Loc.Upper(Loc.T(Weather.Key(_race.Weather)));
+                _detail.text = Mathf.RoundToInt(_race.Distance) + " M \u00B7 " + Loc.Upper(Loc.T(Weather.PartKey(_race.Part)) + " \u00B7 " + Loc.T(Weather.Key(_race.Weather, _race.Part)));
             }
             else { _place.text = Loc.T("load.place.garage"); _detail.text = Loc.T("load.place.sub"); }
             _tipI = Random.Range(0, Tips.Length);

@@ -13,6 +13,7 @@ namespace LR.Game
         public RaceRule Rule;
         public Tyre Tyre;
         public int WeatherPick = -1;     // test surusunde oyuncunun sectigi hava
+        public int PartPick = -1;        // ve saat
         public string TestCarId;
         public bool Tutorial;
         public MapRequest(RaceMode m) { Mode = m; }
@@ -39,6 +40,7 @@ namespace LR.Game
             if (needTrack) UIRoot.I.Go("loading", "load.garage", false);
             yield return UIRoot.I.FadeTo(0f, 0.15f);
             Weather.Now = Weather.Default(Tracks.Get(GarageTrack));
+            Weather.Part = DayPart.Night;
             yield return WorldManager.LoadTrack(GarageTrack, 400f, p => loading.SetProgress(p * 0.8f));
             var p0 = SaveSystem.P;
             yield return Stage.I.ShowGarageCar(p0.SelectedCarId, p0.Find(p0.SelectedCarId));
@@ -60,7 +62,8 @@ namespace LR.Game
             var p = SaveSystem.P;
             if (req.Mode == RaceMode.Daily && p.DailyTrialDay == SaveSystem.Today) { ReturnToGarage("modes"); return; }
             var s = new RaceSession { Mode = req.Mode, TrackId = trackId, Distance = distance, CareerIndex = req.CareerIndex, CareerStep = req.CareerStep, Rule = req.Rule, Tyre = req.Tyre, Tutorial = req.Tutorial,
-                Weather = req.Tutorial ? WeatherKind.Clear : (req.WeatherPick >= 0 ? (WeatherKind)req.WeatherPick : Weather.ForRule(req.Rule, Weather.For(req.Mode, Tracks.Get(trackId)))) };
+                Weather = req.Tutorial ? WeatherKind.Clear : (req.WeatherPick >= 0 ? (WeatherKind)req.WeatherPick : Weather.ForRule(req.Rule, Weather.For(req.Mode, Tracks.Get(trackId)))),
+                Part = req.Tutorial ? DayPart.Night : (req.PartPick >= 0 ? (DayPart)req.PartPick : Weather.PartFor(req.Mode, Tracks.Get(trackId), req.CareerIndex, req.CareerStep)) };
             var me = RaceController.PlayerEntry(req.TestCarId, req.Mode == RaceMode.Series);
             s.Entries.Add(me);
             var car = VehicleCatalog.Get(me.CarId);

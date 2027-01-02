@@ -150,6 +150,7 @@ namespace LR.Game
             next.EnsureBuilt(root);
             root.gameObject.SetActive(true);
             CurrentId = id; Current = next;
+            _openedAt = Time.unscaledTime;
             TopLayer.gameObject.SetActive(next.ShowTopBar);
             if (next.ShowTopBar) Top.Refresh(next.ShowBack);
             next.OnShow(arg);
@@ -173,11 +174,28 @@ namespace LR.Game
         public void Back()
         {
             // ekran gecisi (karartma) sirasinda geri tusu yok sayilir: cift gecis / cift coroutine olmasin
-            if (_fade != null && _fade.raycastTarget) return;
+            if (_shutter || (_fade != null && _fade.raycastTarget)) return;
             _popups.RemoveAll(p => p == null);
             if (_popups.Count > 0) { ClosePopup(_popups[_popups.Count - 1]); return; }
             if (Current != null && Current.ShowBack) { if (AudioSynth.I != null) AudioSynth.I.Play(Sfx.Back); Current.OnBack(); }
             else if (CurrentId == "garage") Confirm("quit.title", Loc.T("quit.body"), "quit.yes", () => { SaveSystem.SaveNow(); GameSettings.Save(); Application.Quit(); }, UI.Btn.Red);
+        }
+
+        // ---------- dokunma kapisi: gecis, film ya da yukleme surerken hicbir dugme calismaz
+        float _openedAt = -1f;
+        bool _shutter;
+        static int _tapFrame = -1;
+
+        /// <summary>Dokunma su an gecerli mi? Ekran gecisinde, panjurda ve ekran yeni acilirken hayir; ayni karede iki dugme calismaz.</summary>
+        public static bool TapOk()
+        {
+            var r = I;
+            if (r == null) return true;
+            if (r._shutter || (r._fade != null && r._fade.raycastTarget)) return false;
+            if (Time.unscaledTime - r._openedAt < 0.20f) return false;      // onceki ekrana yapilan dokunus yeni ekrandaki dugmeye gecmez
+            if (_tapFrame == Time.frameCount) return false;
+            _tapFrame = Time.frameCount;
+            return true;
         }
 
         void Update()
@@ -213,6 +231,7 @@ namespace LR.Game
                 _slat[i].gameObject.SetActive(true);
                 _slat[i].sizeDelta = new Vector2(step + 3f, h);
             }
+            _shutter = true;
             if (close) AudioSynth.I.Play(Sfx.Whoosh, 0.6f);
             const float dur = 0.24f, lag = 0.022f;
             float t = 0f, end = dur + lag * Slats;
@@ -229,7 +248,7 @@ namespace LR.Game
                 t += Mathf.Min(Time.unscaledDeltaTime, 0.05f);   // agir karede ziplamaz
                 yield return null;
             }
-            if (!close) for (int i = 0; i < Slats; i++) _slat[i].gameObject.SetActive(false);
+            if (!close) { for (int i = 0; i < Slats; i++) _slat[i].gameObject.SetActive(false); _shutter = false; }
         }
 
         public IEnumerator FadeTo(float a, float dur)

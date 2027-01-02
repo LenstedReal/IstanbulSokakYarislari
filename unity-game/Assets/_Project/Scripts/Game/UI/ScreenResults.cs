@@ -114,7 +114,7 @@ namespace LR.Game
             var me = s.PlayerEntry; var rv = s.MainRival;
             // basliklar kendi sutunlarinin ustunde: solda yaris bilgisi, sonra oyuncu ve rakip
             UI.Label(_table, "Trk", Anc.TL, 32, 22, 256, 34, UI.FBlack, 24, UIX.Snow).text = Loc.Upper(Loc.T(Tracks.Get(s.TrackId).NameKey));
-            UI.Label(_table, "Dst", Anc.TL, 32, 54, 256, 26, UI.FBold, 17, UIX.Dim).text = Mathf.RoundToInt(s.Distance) + " m · " + Loc.T(Weather.Key(s.Weather));
+            UI.Label(_table, "Dst", Anc.TL, 32, 54, 256, 26, UI.FBold, 17, UIX.Dim).text = Mathf.RoundToInt(s.Distance) + " m · " + Loc.T(Weather.Key(s.Weather, s.Part));
             var tab1 = UI.Box(_table, "Tab1", Anc.TL, 306, 22, 300, 58, UIX.Neon, 14f);
             var t1 = UI.Label(tab1.transform, "T", Anc.C, 0, 0, 264, 52, UI.FBlack, 24, UIX.Coal, TextAnchor.MiddleCenter);
             t1.text = me.Name;

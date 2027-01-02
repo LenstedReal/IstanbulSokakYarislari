@@ -132,6 +132,7 @@ namespace LR.Game
                 if (emisTex != null) usedImages.Add(emisTex);
                 var mat = LRMaterials.Create(kind, name, baseCol, baseTex, metal, 1f - rough, emis, emisTex, clear);
                 if (name == "su") mat.SetFloat("_WetBoost", 1.6f);
+                if (opt.World) mat.SetFloat("_DayOff", 1f);      // gunduz isimasi soner
                 mats[i] = mat;
                 tick();
             }

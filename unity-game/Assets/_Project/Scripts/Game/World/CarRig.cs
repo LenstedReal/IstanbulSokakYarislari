@@ -128,6 +128,87 @@ namespace LR.Game
         readonly Transform[] _wheels = new Transform[4];   // FL FR RL RR
         readonly Quaternion[] _wheelBase = new Quaternion[4];
         readonly float[] _wheelAng = new float[4];
+        readonly MeshRenderer[] _rimBlur = new MeshRenderer[4];
+        readonly float[] _rimFade = new float[4];
+        static MaterialPropertyBlock _rimPb;
+        static Material _rimMat;
+
+        /// <summary>Hizli donen jantin bulanik hali: tekerin dis yuzunde, donmeyen yari saydam disk.</summary>
+        void BuildRimBlur()
+        {
+            if (Lod || GameSettings.QualityLevel == 0) return;
+            if (_rimMat == null)
+            {
+                const int n = 128;
+                var tex = new Texture2D(n, n, TextureFormat.RGBA32, true) { name = "JantBulanik", wrapMode = TextureWrapMode.Clamp };
+                var px = new Color32[n * n];
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f, r = Mathf.Sqrt(dx * dx + dy * dy);
+                        float ring = 0.5f + 0.5f * Mathf.Sin(r * 46f);
+                        float edge = Mathf.Clamp01((1f - r) / 0.05f) * Mathf.Clamp01((r - 0.16f) / 0.06f);      // gobek kapagi acik kalir
+                        byte v = (byte)(34f + 26f * ring + 50f * Mathf.Clamp01((r - 0.90f) / 0.06f));
+                        px[y * n + x] = new Color32(v, v, (byte)Mathf.Min(255, v + 4), (byte)(255f * edge));
+                    }
+                tex.SetPixels32(px);
+                tex.Apply(true, true);
+                _rimMat = new Material(LRMaterials.FadeS) { name = "JantBulanik" };
+                _rimMat.SetTexture("_MainTex", tex);
+                _rimMat.SetFloat("_Metallic", 0.5f); _rimMat.SetFloat("_Glossiness", 0.45f);
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                if (_wheels[i] == null) continue;
+                Bounds b = new Bounds(); bool any = false;
+                foreach (var r in _wheels[i].GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+                }
+                if (!any) continue;
+                Vector3 c = transform.InverseTransformPoint(b.center), e = b.extents;
+                float rad = Mathf.Min(e.y, Mathf.Max(e.x, e.z)) * 0.70f, half = Mathf.Min(e.x, e.z), side = c.x < 0f ? -1f : 1f;
+                var q = new GameObject("RimBlur");
+                q.transform.SetParent(_wheels[i].parent, false);
+                q.transform.position = transform.TransformPoint(c + new Vector3(side * (half * 0.86f), 0f, 0f));
+                q.transform.rotation = transform.rotation * Quaternion.Euler(0f, side > 0f ? -90f : 90f, 0f);
+                q.transform.localScale = new Vector3(rad * 2f, rad * 2f, 1f);
+                q.AddComponent<MeshFilter>().sharedMesh = WorldManager.SharedQuad;
+                _rimBlur[i] = q.AddComponent<MeshRenderer>();
+                _rimBlur[i].sharedMaterial = _rimMat;
+                _rimBlur[i].shadowCastingMode = ShadowCastingMode.Off;
+                _rimBlur[i].enabled = false;
+            }
+        }
+
+        float _slideA, _slideV, _slideT, _slideSeed = -1f;
+
+        public float SlideYaw { get { return _slideA; } }
+
+        /// <summary>Havaya ozel kayma: kalkista ve patinajda arka savrulur, ruzgarda hizla hafif itilir. Yalniz gorsel; sureyi degistirmez.</summary>
+        void Slide(float spin, float speed, float dt)
+        {
+            if (Sim == null || Shown) return;
+            if (_slideSeed < 0f) _slideSeed = Mathf.Repeat(Mathf.Abs(transform.position.x) * 1.7f, 6f);
+            var k = Weather.Slide(Weather.Now);
+            _slideT += dt;
+            float want = 0f;
+            if (Sim.Phase == RacePhase.Racing)
+            {
+                float push = Mathf.Clamp01(spin * 1.3f) * Mathf.Clamp01(speed / 4f) * (1f - Mathf.Clamp01((speed - 24f) / 22f));
+                want = k.x * push * Mathf.Sin(_slideT * k.y * 2f * Mathf.PI * 0.5f + _slideSeed);
+                want += k.z * Mathf.Clamp01((speed - 18f) / 30f) * (Mathf.PerlinNoise(Time.time * 0.9f, _slideSeed) - 0.35f) * 2f;
+            }
+            float left = Mathf.Min(dt, 0.05f);
+            while (left > 0f)
+            {
+                float h = Mathf.Min(left, 0.0084f); left -= h;
+                _slideV += (70f * (want - _slideA) - 11f * _slideV) * h; _slideA += _slideV * h;
+            }
+            _slideA = Mathf.Clamp(_slideA, -4f, 4f);
+            transform.rotation = Quaternion.Euler(0f, _slideA, 0f);
+        }
+
         float _spinK = 1f;               // fizik tekeri (0,355 m) / modeldeki teker capi: donus yolla uyumlu kalir
         /// <summary>Burnun arac merkezine uzakligi (m): start ve bitis cizgisi burna gore hizalanir.</summary>
         public float NoseZ { get; private set; } = 2.35f;
@@ -206,6 +287,7 @@ namespace LR.Game
             _bodyMin = Mathf.Max(_bodyMin, 0.02f);
             float hub = _wheels[0] != null ? t.InverseTransformPoint(_wheels[0].position).y : 0f;
             if (hub > 0.2f && hub < 0.6f) _spinK = 0.355f / hub;
+            BuildRimBlur();
             Vector3 size = MeasureBody(t);
 
             _head = WorldManager.FindDeep(t, "Driver_Head");
@@ -852,7 +934,22 @@ namespace LR.Game
                 if (_wheels[i] == null) continue;
                 bool front = i < 2;
                 float w = (front ? frontDriven : rearDriven) ? omDrive : omFree;
-                _wheelAng[i] = Mathf.Repeat(_wheelAng[i] + w * _spinK * dt * Mathf.Rad2Deg, 360f);
+                // donus yolla birebir. Cok hizlida kare basina adim sinirlanir: jant geri donuyor gibi gorunmez, yerini bulaniklik alir
+                float stepDeg = w * _spinK * dt * Mathf.Rad2Deg;
+                _wheelAng[i] = Mathf.Repeat(_wheelAng[i] + Mathf.Clamp(stepDeg, -27f, 27f), 360f);
+                if (_rimBlur[i] != null)
+                {
+                    float fade = Mathf.Clamp01((Mathf.Abs(w) - 32f) / 70f);
+                    bool show = fade > 0.01f;
+                    if (_rimBlur[i].enabled != show) _rimBlur[i].enabled = show;
+                    if (show && Mathf.Abs(fade - _rimFade[i]) > 0.01f)
+                    {
+                        _rimFade[i] = fade;
+                        if (_rimPb == null) _rimPb = new MaterialPropertyBlock();
+                        _rimPb.SetColor("_Color", new Color(1f, 1f, 1f, 0.82f * fade));
+                        _rimBlur[i].SetPropertyBlock(_rimPb);
+                    }
+                }
                 var turn = _wheelBase[i] * Quaternion.Euler(_wheelAng[i], 0f, 0f);
                 _wheels[i].localRotation = front && (Sim == null || Shown) && IdleSteer != 0f ? Quaternion.Euler(0f, IdleSteer, 0f) * turn : turn;
             }
@@ -936,6 +1033,7 @@ namespace LR.Game
             // guclu kalkista ilk metrelerde lastik kavrarken kisa duman ve ciglik (yalniz gorsel; sureyi degistirmez)
             if (Sim != null && Sim.Phase == RacePhase.Racing && speed > 0.2f && speed < 11f && !Sim.Braking)
                 spin = Mathf.Max(spin, 0.6f * Mathf.Clamp01((accel - 5f) / 7f) * (1f - speed / 11f));
+            Slide(spin, speed, dt);
             // lastik dumani: patinaj
             if (_smoke != null)
             {

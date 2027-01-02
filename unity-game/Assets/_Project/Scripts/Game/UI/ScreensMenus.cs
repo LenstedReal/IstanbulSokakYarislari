@@ -306,7 +306,8 @@ namespace LR.Game
         readonly List<Button> _distBtns = new List<Button>();
         readonly List<Button> _tyreBtns = new List<Button>();
         Button _airBtn;
-        int _tyre, _air;
+        int _tyre, _air, _hour;
+        Button _hourBtn;
         Text _weather, _modeT, _carT;
         // kariyerden gelindiyse kariyere, koleksiyondaki test surusunden gelindiyse koleksiyona doner
         public override string BackTo
@@ -356,7 +357,8 @@ namespace LR.Game
                 _tyreBtns.Add(UI.Button(Root, "tyre." + i, Anc.BL, 600 + i * 240, 130, 226, 70, UI.Btn.Tab, () => { _tyre = k; Refresh(); }, 22));
             }
             _weather = UI.Label(Root, "Weather", Anc.BL, 600, 46, 700, 60, UI.FXB, 22, Pal.Grey);   // BASLA butonuyla (sag alt) cakismaz
-            _airBtn = UI.Button(Root, "", Anc.BR, 40, 150, 520, 64, UI.Btn.Dark, () => { _air = (_air + 1) % 5; Refresh(); }, 22);
+            _airBtn = UI.Button(Root, "", Anc.BR, 40, 150, 254, 64, UI.Btn.Dark, () => { _air = (_air + 1) % Weather.Kinds; Refresh(); }, 20);
+            _hourBtn = UI.Button(Root, "", Anc.BR, 306, 150, 254, 64, UI.Btn.Dark, () => { _hour = (_hour + 1) % 4; Refresh(); }, 20);
             if (_airBtn.transform.Find("Label") == null) UI.Label(_airBtn.transform, "Label", Anc.C, 0, 0, 500, 60, UI.FXB, 22, Color.white, TextAnchor.MiddleCenter);
             _carT = UI.Label(Root, "Car", Anc.BL, 40, 46, 540, 60, UI.FXB, 24, Color.white);
             UI.Button(Root, "map.start", Anc.BR, 40, 36, 520, 100, UI.Btn.Red, Go, 46);
@@ -369,6 +371,7 @@ namespace LR.Game
             Stage.I.HideGarageCar(true);
             _tyre = 0;
             _airBtn.gameObject.SetActive(_req.Mode == RaceMode.Test);
+            _hourBtn.gameObject.SetActive(_req.Mode == RaceMode.Test);
             Refresh();
         }
         public override void OnHide() { Stage.I.HideGarageCar(false); }
@@ -382,18 +385,21 @@ namespace LR.Game
                 var kind = Kind(Tracks.All[i]);
                 float grip = Weather.Grip(Tracks.All[i], kind, (Tyre)_tyre);
                 _grips[i].color = grip >= 0.95f ? Pal.Green : (grip >= 0.8f ? Pal.Gold2 : Pal.Orange);
-                _grips[i].text = Loc.T("map.grip", Mathf.RoundToInt(grip * 100f)) + " · " + Loc.T(Weather.Key(kind));
+                _grips[i].text = Loc.T(Weather.PartKey(Hour(Tracks.All[i]))) + " · " + Loc.T(Weather.Key(kind, Hour(Tracks.All[i])));
             }
             var t = Tracks.All[_track];
-            _weather.text = Loc.T("map.weather_line", Loc.T(t.NameKey), Mathf.RoundToInt(Weather.Grip(t, Kind(t), (Tyre)_tyre) * 100f));
+            _weather.text = Loc.T("map.weather_line", Loc.T(t.NameKey), Loc.T(Weather.PartKey(Hour(t))), Loc.T(Weather.GripKey(Weather.Grip(t, Kind(t), (Tyre)_tyre))));
             for (int i = 0; i < 3; i++) UI.SetStyle(_tyreBtns[i], i == _tyre ? UI.Btn.TabOn : UI.Btn.Tab);
-            UI.SetLabel(_airBtn, "map.air", Loc.T(Weather.Key((WeatherKind)_air)));
+            UI.SetLabel(_airBtn, "map.air", Loc.T(Weather.Key((WeatherKind)_air, (DayPart)_hour)));
+            UI.SetLabel(_hourBtn, "map.hour", Loc.T(Weather.PartKey((DayPart)_hour)));
             _modeT.text = Loc.Upper(Loc.T("mode." + ModeKey(_req.Mode)));
             var p = SaveSystem.P;
             string carId = string.IsNullOrEmpty(_req.TestCarId) ? p.SelectedCarId : _req.TestCarId;
             var c = VehicleCatalog.Get(carId);
             _carT.text = Loc.T("map.car", c.Name, string.IsNullOrEmpty(_req.TestCarId) ? Ledger.CarPR(p, carId) : c.StockPR);
         }
+
+        DayPart Hour(TrackInfo t) { return _req.Mode == RaceMode.Test ? (DayPart)_hour : Weather.PartFor(_req.Mode, t, _req.CareerIndex, _req.CareerStep); }
 
         /// <summary>Gecerli hava: test surusunde oyuncu secer, digerlerinde bolgenin havasi.</summary>
         WeatherKind Kind(TrackInfo t) { return _req.Mode == RaceMode.Test ? (WeatherKind)_air : Weather.For(_req.Mode, t); }
@@ -418,7 +424,7 @@ namespace LR.Game
         {
             var t = Tracks.All[_track];
             _req.Tyre = (Tyre)_tyre;
-            if (_req.Mode == RaceMode.Test) _req.WeatherPick = _air;
+            if (_req.Mode == RaceMode.Test) { _req.WeatherPick = _air; _req.PartPick = _hour; }
             GameFlow.Launch(_req, t.Id, _dist == 0 ? 400f : 800f);
         }
     }

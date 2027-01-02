@@ -492,7 +492,7 @@ namespace LR.Game
             cb.disabledColor = new Color(0.45f, 0.45f, 0.45f, 0.8f); cb.fadeDuration = 0.06f;
             b.colors = cb;
             var nav = b.navigation; nav.mode = Navigation.Mode.None; b.navigation = nav;
-            if (onClick != null) b.onClick.AddListener(() => onClick());
+            if (onClick != null) b.onClick.AddListener(() => { if (UIRoot.TapOk()) onClick(); });
             var fx = rt.gameObject.AddComponent<PressFx>();
             if (style == Btn.Gold || style == Btn.Green) fx.Sound = Sfx.Confirm;
             if (!string.IsNullOrEmpty(key))
@@ -556,7 +556,7 @@ namespace LR.Game
             var b = rt.gameObject.AddComponent<UnityEngine.UI.Button>();
             b.transition = Selectable.Transition.None;
             var nav = b.navigation; nav.mode = Navigation.Mode.None; b.navigation = nav;
-            if (onClick != null) b.onClick.AddListener(() => onClick());
+            if (onClick != null) b.onClick.AddListener(() => { if (UIRoot.TapOk()) onClick(); });
             var fx = rt.gameObject.AddComponent<PressFx>(); fx.Sound = sound; fx.Scale = 0.97f;
             return b;
         }

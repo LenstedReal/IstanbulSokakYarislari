@@ -10,6 +10,7 @@ Shader "LR/Unlit"
         _Metallic ("Metalik", Range(0,1)) = 0
         _Glossiness ("Puruzsuzluk", Range(0,1)) = 0
         _Clearcoat ("Vernik", Range(0,1)) = 0
+        _HazeColor ("Pus (a = miktar)", Color) = (0,0,0,0)
     }
     SubShader
     {
@@ -25,6 +26,7 @@ Shader "LR/Unlit"
             sampler2D _EmissionMap;
             float4 _EmissionMap_ST;
             half4 _EmissionColor;
+            half4 _HazeColor;
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; UNITY_FOG_COORDS(1) };
             v2f vert (appdata_base v)
             {
@@ -38,6 +40,7 @@ Shader "LR/Unlit"
             {
                 half4 c = tex2D(_EmissionMap, i.uv);
                 c.rgb *= _EmissionColor.rgb;
+                c.rgb = lerp(c.rgb, _HazeColor.rgb, _HazeColor.a);
                 c.a = 1;
                 return c;
             }

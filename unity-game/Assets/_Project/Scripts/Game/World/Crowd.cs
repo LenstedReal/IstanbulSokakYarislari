@@ -209,7 +209,14 @@ namespace LR.Game
             _mr.shadowCastingMode = ShadowCastingMode.Off;
             _mr.lightProbeUsage = LightProbeUsage.Off;
             _pb = new MaterialPropertyBlock();
-            Shader.SetGlobalVector(IdLight, StageLight);
+            Shader.SetGlobalVector(IdLight, DayLight(StageLight));
+        }
+
+        /// <summary>Seyirciyi aydinlatan isik gunun saatine uyar: gunduz beyaza yakin ve parlak.</summary>
+        public static Vector4 DayLight(Vector4 v)
+        {
+            if (Weather.Part == DayPart.Night) return v;
+            return Vector4.Lerp(v, Weather.Part == DayPart.Evening ? new Vector4(1.35f, 1.02f, 0.88f, 0f) : new Vector4(1.75f, 1.72f, 1.66f, 0f), 0.75f);
         }
 
         public static readonly Vector4 StageLight = new Vector4(1.15f, 1.08f, 1.0f, 0f), GoLight = new Vector4(0.85f, 1.45f, 0.95f, 0f);

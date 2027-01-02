@@ -272,6 +272,13 @@ namespace LR.EditorTools
                 b.textureCompression = TextureImporterCompression.CompressedHQ;
                 return;
             }
+            if (assetPath.StartsWith("Assets/_Project/Resources/World/ufuk_"))   // sabah / ogle / aksam ufku
+            {
+                var uf = (TextureImporter)assetImporter;
+                uf.mipmapEnabled = false; uf.maxTextureSize = 2048; uf.wrapMode = TextureWrapMode.Clamp; uf.filterMode = FilterMode.Bilinear;
+                uf.npotScale = TextureImporterNPOTScale.None; uf.textureCompression = TextureImporterCompression.CompressedHQ;
+                return;
+            }
             if (assetPath.StartsWith("Assets/_Project/Resources/World/led_") || assetPath.StartsWith("Assets/_Project/Resources/World/start_"))   // yol kenari panolari: egik bakista okunsun
             {
                 var led = (TextureImporter)assetImporter;

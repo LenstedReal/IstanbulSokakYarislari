@@ -12,6 +12,7 @@ Shader "LR/Lit"
         [HDR] _EmissionColor ("Isima", Color) = (0,0,0,1)
         _EmissionMap ("Isima Dokusu", 2D) = "white" {}
         _Clearcoat ("Vernik", Range(0,1)) = 0
+        _DayOff ("Gunduz soner", Range(0,1)) = 0
     }
     SubShader
     {
@@ -30,6 +31,8 @@ Shader "LR/Lit"
         half _Glossiness;
         half4 _EmissionColor;
         half _Clearcoat;
+        half _DayOff;
+        float _LRDay;              // global: 0 gece .. 1 gunduz
 
         // global (WorldManager): yansima probu merkezi ve sokak olcusunde kutu (w > 0.5 ise acik)
         float4 _LRProbeCenter;
@@ -190,7 +193,7 @@ Shader "LR/Lit"
             }
             o.Albedo = alb;
 
-            half3 e = tex2D(_EmissionMap, IN.uv_MainTex).rgb * _EmissionColor.rgb;
+            half3 e = tex2D(_EmissionMap, IN.uv_MainTex).rgb * _EmissionColor.rgb * (1.0 - 0.88 * _LRDay * _DayOff);
             // vernik ortam yansimasi: kendi fresneli, keskin mip, kutu projeksiyonu
             if (_Clearcoat > 0.001)
             {

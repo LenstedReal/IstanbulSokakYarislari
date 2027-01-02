@@ -276,9 +276,33 @@ namespace LR.Game
         {
             // notr gece: gok lacivert, ufuk pist rengi, zemin koyu ve notr (turuncu sekme yok)
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.34f, 0.40f, 0.56f);
-            RenderSettings.ambientEquatorColor = new Color(0.22f, 0.25f, 0.34f);
-            RenderSettings.ambientGroundColor = t.Ambient * 0.38f;
+            var part = Weather.Part;
+            bool night = part == DayPart.Night;
+            float grey = Weather.Overcast(Weather.Now);
+            if (night)
+            {
+                RenderSettings.ambientSkyColor = new Color(0.34f, 0.40f, 0.56f);
+                RenderSettings.ambientEquatorColor = new Color(0.22f, 0.25f, 0.34f);
+                RenderSettings.ambientGroundColor = t.Ambient * 0.38f;
+            }
+            else if (part == DayPart.Evening)
+            {
+                RenderSettings.ambientSkyColor = new Color(0.44f, 0.42f, 0.56f);
+                RenderSettings.ambientEquatorColor = new Color(0.46f, 0.34f, 0.32f);
+                RenderSettings.ambientGroundColor = new Color(0.16f, 0.13f, 0.14f);
+            }
+            else
+            {
+                float m = part == DayPart.Noon ? 1f : 0.88f;
+                RenderSettings.ambientSkyColor = Color.Lerp(new Color(0.60f, 0.70f, 0.84f), new Color(0.68f, 0.70f, 0.74f), grey) * m;
+                RenderSettings.ambientEquatorColor = new Color(0.52f, 0.54f, 0.56f) * m;
+                RenderSettings.ambientGroundColor = new Color(0.26f, 0.25f, 0.24f) * m;
+            }
+            // gunduz: pencere ve tabela isimalari soner (yalniz dunya malzemeleri)
+            _lampsOn = night || part == DayPart.Evening;
+            Shader.SetGlobalFloat("_LRDay", night ? 0f : (part == DayPart.Evening ? 0.45f : 1f));
+            if (_poolMat != null) _poolMat.SetColor("_TintColor", new Color(1f, 0.74f, 0.48f, 0.16f) * (night ? 1f : (part == DayPart.Evening ? 0.55f : 0f)));
+            ApplySky(t, grey);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = Weather.FogColor(t, Weather.Now);
@@ -295,11 +319,13 @@ namespace LR.Game
                 _moon = mg.AddComponent<Light>();
                 _moon.type = LightType.Directional;
             }
-            _moon.color = new Color(0.76f, 0.86f, 1f);
-            _moon.intensity = 0.72f;   // govde hatlarini belirginlestiren serin ana isik
-            _moon.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
+            // gece: govde hatlarini belirginlestiren serin ay. Gunduz: kameranin arkasindan gelen gunes; kapali havada yumusar.
+            float sun = 1f - 0.72f * grey;
+            _moon.color = night ? new Color(0.76f, 0.86f, 1f) : (part == DayPart.Morning ? new Color(1f, 0.87f, 0.70f) : (part == DayPart.Noon ? new Color(1f, 0.97f, 0.91f) : new Color(1f, 0.62f, 0.40f)));
+            _moon.intensity = night ? 0.72f : (part == DayPart.Noon ? 1.12f : (part == DayPart.Morning ? 1.0f : 0.85f)) * sun;
+            _moon.transform.rotation = night ? Quaternion.Euler(48f, -35f, 0f) : (part == DayPart.Morning ? Quaternion.Euler(30f, -58f, 0f) : (part == DayPart.Noon ? Quaternion.Euler(58f, -48f, 0f) : Quaternion.Euler(20f, -28f, 0f)));
             _moon.shadows = GameSettings.QualityLevel >= 2 ? LightShadows.Soft : (GameSettings.QualityLevel == 1 ? LightShadows.Hard : LightShadows.None);
-            _moon.shadowStrength = 0.75f;
+            _moon.shadowStrength = night ? 0.75f : 0.82f * (1f - 0.65f * grey);
 
             if (_probe == null)
             {
@@ -321,7 +347,7 @@ namespace LR.Game
                 _probe.intensity = 1f;
             }
             ApplyProbeQuality();
-            _probe.backgroundColor = Weather.FogColor(t, Weather.Now);
+            _probe.backgroundColor = night ? Weather.FogColor(t, Weather.Now) : _skyTop;
             _probe.transform.position = new Vector3(0f, 1.2f, 0f);
             PushProbeBox();
 
@@ -330,6 +356,14 @@ namespace LR.Game
             bool raining = Weather.Now == WeatherKind.Rain, snowing = Weather.Now == WeatherKind.Snow;
             em.enabled = raining;
             if (raining) _rain.Play(); else _rain.Stop();
+            bool windy = Weather.Now == WeatherKind.Wind;
+            if (windy && _wind == null) _wind = CreateWind();
+            if (_wind != null)
+            {
+                var we = _wind.emission;
+                we.enabled = windy;
+                if (windy) _wind.Play(); else _wind.Stop();
+            }
             if (snowing && _snow == null) _snow = CreateSnow();
             if (_snow != null)
             {
@@ -337,6 +371,90 @@ namespace LR.Game
                 se.enabled = snowing;
                 if (snowing) _snow.Play(); else _snow.Stop();
             }
+        }
+
+        // ---------- gokyuzu: ayni sehrin sabah / ogle / aksam ufku. Gece bolgenin kendi fotografi kalir.
+        bool _lampsOn = true;
+        Color _skyTop = new Color(0.02f, 0.025f, 0.04f);
+        MeshRenderer _skyR;
+        Material _skyNight, _skyDay;
+        string _skyName;
+
+        void ApplySky(TrackInfo t, float grey)
+        {
+            var part = Weather.Part;
+            bool night = part == DayPart.Night;
+            _skyTop = night ? new Color(0.02f, 0.025f, 0.04f) : (part == DayPart.Morning ? new Color(0.525f, 0.663f, 0.800f) : (part == DayPart.Noon ? new Color(0.361f, 0.608f, 0.839f) : new Color(0.255f, 0.298f, 0.494f)));
+            Color haze = Weather.FogColor(t, Weather.Now);
+            if (!night) _skyTop = Color.Lerp(_skyTop, haze, grey);
+            if (Stage.I != null && Stage.I.Cam != null) Stage.I.Cam.backgroundColor = _skyTop;
+            if (_skyR == null && _backdrop != null)
+            {
+                float best = 0f;
+                foreach (var r in _backdrop.GetComponentsInChildren<MeshRenderer>(true))      // en genis duzlem ufuktur
+                    if (r.bounds.size.z > best) { best = r.bounds.size.z; _skyR = r; }
+                _skyNight = _skyR != null ? _skyR.sharedMaterial : null;
+            }
+            if (_skyR == null || _skyNight == null) return;
+            if (night) { _skyR.sharedMaterial = _skyNight; return; }
+            string name = "World/ufuk_" + (t.Id == "bogaz" || t.Id == "beyoglu" ? "bogaz" : "kadikoy") + (part == DayPart.Morning ? "_sabah" : (part == DayPart.Noon ? "_ogle" : "_aksam"));
+            if (_skyDay == null) _skyDay = new Material(_skyNight) { name = "ufuk" };
+            if (_skyName != name)
+            {
+                var tex = Resources.Load<Texture2D>(name);
+                if (tex == null) { Debug.LogError("[World] ufuk yok: " + name); _skyR.sharedMaterial = _skyNight; return; }
+                _skyDay.SetTexture("_EmissionMap", tex);
+                _skyDay.SetColor("_EmissionColor", Color.white);
+                _skyName = name;
+            }
+            _skyDay.SetColor("_HazeColor", new Color(haze.r, haze.g, haze.b, grey));
+            _skyR.sharedMaterial = _skyDay;
+        }
+
+        ParticleSystem _wind;
+        static Material _windMat;
+
+        /// <summary>Ruzgar: yol boyunca savrulan kuru yapraklar.</summary>
+        ParticleSystem CreateWind()
+        {
+            var go = new GameObject("Wind");
+            go.transform.SetParent(transform, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.loop = true;
+            main.startLifetime = 2.6f;
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.12f);
+            main.maxParticles = GameSettings.QualityLevel == 0 ? 90 : 220;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.World;
+            vel.x = new ParticleSystem.MinMaxCurve(-3.4f);
+            vel.y = new ParticleSystem.MinMaxCurve(-0.5f);
+            vel.z = new ParticleSystem.MinMaxCurve(-5.2f);
+            var em = ps.emission;
+            em.rateOverTime = GameSettings.QualityLevel == 0 ? 30 : 80;
+            var sh = ps.shape;
+            sh.enabled = true;
+            sh.shapeType = ParticleSystemShapeType.Box;
+            sh.scale = new Vector3(26f, 3.2f, 90f);
+            sh.position = new Vector3(4f, 2.3f, 24f);
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Billboard;
+            r.alignment = ParticleSystemRenderSpace.View;
+            if (_windMat == null)
+            {
+                _windMat = new Material(LRMaterials.FadeS) { name = "Yaprak" };
+                _windMat.SetTexture("_MainTex", LRMaterials.Radial);
+                _windMat.SetColor("_Color", new Color(0.46f, 0.28f, 0.10f, 1f));
+                _windMat.SetFloat("_Glossiness", 0.1f); _windMat.SetFloat("_Metallic", 0f);
+            }
+            r.sharedMaterial = _windMat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            return ps;
         }
 
         /// <summary>Kar: yavas inen yumusak taneler; yol boyunca uzun kutu (arac hizlaninca kar bitmesin).</summary>
@@ -620,12 +738,13 @@ namespace LR.Game
             if (_backdrop != null) _backdrop.position = new Vector3(_backdrop.position.x, _backdrop.position.y, f.z * 0.88f);
             if (_rain != null) _rain.transform.position = new Vector3(f.x * 0.5f, 0f, f.z + 6f);
             if (_snow != null) _snow.transform.position = new Vector3(f.x * 0.5f, 0f, f.z);
+            if (_wind != null) _wind.transform.position = new Vector3(f.x * 0.5f, 0f, f.z);
 
             _cullTimer -= Time.unscaledDeltaTime;
             if (_cullTimer <= 0f)
             {
                 _cullTimer = 0.15f;
-                int maxOn = GameSettings.QualityLevel == 0 ? 10 : (GameSettings.QualityLevel == 1 ? 18 : 28);
+                int maxOn = !_lampsOn ? 0 : GameSettings.QualityLevel == 0 ? 10 : (GameSettings.QualityLevel == 1 ? 18 : 28);
                 float radius = 70f;
                 // en yakin isiklari ac
                 _tmp.Clear();
@@ -675,7 +794,7 @@ namespace LR.Game
                     }
                 Destroy(_root);
             }
-            _root = null; _baseTile = null; _backdrop = null; _finish = null; Current = null; _tiles = 0; _poolMat = null;
+            _root = null; _baseTile = null; _backdrop = null; _skyR = null; _skyNight = null; _finish = null; Current = null; _tiles = 0; _poolMat = null;
         }
 
         /// <summary>Baslangic cizgisinin -18..+4 m cevresindeki agaclari (yaprak/govde ucgenleri) suslemeler meshinden cikarir.
@@ -734,6 +853,7 @@ namespace LR.Game
                 if (_root != null) _root.SetActive(false);
                 if (_rain != null) _rain.gameObject.SetActive(false);
                 if (_snow != null) _snow.gameObject.SetActive(false);
+                if (_wind != null) _wind.gameObject.SetActive(false);
                 GarageRoom.Show(true);
                 GarageEnvironment();
                 if (first) RefreshProbe(false);
@@ -744,6 +864,7 @@ namespace LR.Game
             GarageRoom.Show(false);
             if (_rain != null) _rain.gameObject.SetActive(true);
             if (_snow != null) _snow.gameObject.SetActive(true);
+            if (_wind != null) _wind.gameObject.SetActive(true);
             if (_root != null)
             {
                 _root.SetActive(true);

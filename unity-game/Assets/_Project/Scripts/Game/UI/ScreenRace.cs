@@ -204,7 +204,7 @@ namespace LR.Game
             var s = _rc.S;
             var t = Tracks.Get(s.TrackId);
             UI.SetKey(_city, t.NameKey);
-            _sub.text = Loc.T("race.sub", Mathf.RoundToInt(s.Distance), Loc.T(Weather.Key(s.Weather)), Mathf.RoundToInt(Weather.Grip(t, s.Weather) * 100f));
+            _sub.text = Loc.T("race.sub", Mathf.RoundToInt(s.Distance), Loc.T(Weather.PartKey(s.Part)), Loc.T(Weather.Key(s.Weather, s.Part)));
             var dist = Root.Find("Prog/Dist");
             if (dist != null) dist.GetComponent<Text>().text = Mathf.RoundToInt(s.Distance) + " m";
             _fb.text = ""; _fb2.text = "";

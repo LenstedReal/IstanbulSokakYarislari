@@ -130,6 +130,7 @@ namespace LR.Game
             Stage.I.HideGarageCar(true);
             float trackPart = 0.7f;
             Weather.Now = s.Weather;
+            Weather.Part = s.Part;
             yield return WorldManager.LoadTrack(s.TrackId, s.Distance, p => loading.SetProgress(p * trackPart));
             // araclar
             int n = s.Entries.Count;

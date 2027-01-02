@@ -39,6 +39,7 @@ namespace LR.Game
         public float Distance = 400f;
         public long Bet;
         public WeatherKind Weather;
+        public DayPart Part;            // gunun dilimi
         public bool Tutorial;           // egitim: kolay rakip, adim adim yonlendirme, vites aninda yavaslama
         public int CareerIndex = -1;
         public int CareerStep = -1;     // 0..3 (3 = patron)

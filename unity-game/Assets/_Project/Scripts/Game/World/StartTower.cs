@@ -124,7 +124,7 @@ namespace LR.Game
             _num.SetColor("_EmissionColor", new Color(e, e, e));
             _light.color = go ? new Color(0.35f, 1f, 0.45f) : new Color(1f, 0.55f, 0.2f);
             _light.intensity = go ? 3f : (n == 4 ? 0.8f : 1.8f);
-            Shader.SetGlobalVector("_LRCrowdLight", go ? Crowd.GoLight : Crowd.StageLight);
+            Shader.SetGlobalVector("_LRCrowdLight", Crowd.DayLight(go ? Crowd.GoLight : Crowd.StageLight));
         }
     }
 }
