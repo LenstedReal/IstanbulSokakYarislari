@@ -32,6 +32,7 @@ namespace LR.Game
             if (P.LastDailyDay > d) { P.LastDailyDay = d; _dirty = true; }
             if (P.DailyTaskDay > d) { P.DailyTaskDay = d; _dirty = true; }
             if (P.DailyTrialDay > d) { P.DailyTrialDay = d; _dirty = true; }
+            if (P.BuyBackDay > d) { P.BuyBackDay = d; _dirty = true; }
             if (P.BonusLastUnixMs > n) { P.BonusLastUnixMs = n; _dirty = true; }
         }
 

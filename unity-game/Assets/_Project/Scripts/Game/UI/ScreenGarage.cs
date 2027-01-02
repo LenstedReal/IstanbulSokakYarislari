@@ -80,7 +80,7 @@ namespace LR.Game
 
         // liftteki ikinci arac
         RectTransform _liftHit;
-        Shape _liftBox, _liftBarBg, _liftBar;
+        Shape _liftBox;
         Text _liftHead, _liftName, _liftLeft;
         string _liftTagId;
         bool _liftAsk;                             // ekrana giriste lift bir kez tazelenir
@@ -150,14 +150,12 @@ namespace LR.Game
             var hit = UI.Place(UI.Rect(Root, "LiftHit"), Anc.C, 0, 0, 430, 220);
             UI.Hit(hit, OnLift);
             _liftHit = hit;
-            _liftBox = UI.Box(Root, "LiftTag", Anc.C, 0, 0, 280, 108, Pal.A(UIX.Coal, 0.80f), 0f, 12f);
+            _liftBox = UI.Box(Root, "LiftTag", Anc.C, 0, 0, 340, 100, Pal.A(UIX.Coal, 0.80f), 0f, 12f);
             _liftBox.rectTransform.pivot = new Vector2(0.5f, 0f);
             var t = _liftBox.transform;
-            _liftHead = UI.Label(t, "H", Anc.TL, 16, 7, 248, 22, UI.FBold, 15, UIX.Neon);
-            _liftName = UI.Label(t, "N", Anc.TL, 16, 28, 248, 32, UI.FBlack, 24, UIX.Snow);
-            _liftBarBg = UI.Box(t, "BarBg", Anc.TL, 16, 65, 248, 5, new Color(1, 1, 1, 0.19f));
-            _liftBar = UI.Box(_liftBarBg.transform, "Fill", Anc.ML, 0, 0, 0, 5, UIX.Neon);
-            _liftLeft = UI.Label(t, "L", Anc.TL, 16, 75, 248, 26, UI.FMed, 17, UIX.Snow);
+            _liftHead = UI.Label(t, "H", Anc.TL, 16, 7, 308, 22, UI.FBold, 15, UIX.Neon);
+            _liftName = UI.Label(t, "N", Anc.TL, 16, 28, 308, 32, UI.FBlack, 24, UIX.Snow);
+            _liftLeft = UI.Label(t, "L", Anc.TL, 16, 63, 308, 28, UI.FBold, 18, UIX.Snow);
             UI.Hit(_liftBox.rectTransform, OnLift);
             _liftHit.gameObject.SetActive(false);
             _liftBox.gameObject.SetActive(false);
@@ -167,9 +165,23 @@ namespace LR.Game
         {
             var room = GarageRoom.I;
             if (room == null || !room.LiftParked) return;
-            string id = room.LiftCarId;
-            if (!_order.Contains(id)) { _filter = 0; RefreshAll(); }   // suzgec disindaki karta da gecilir
-            View(id);
+            var p = SaveSystem.P;
+            var lost = Ledger.LostCar(p);
+            if (lost == null || lost.Id != room.LiftCarId) return;
+            int wait = Ledger.BuyBackWait(p, SaveSystem.Today);
+            if (wait > 0) { UIRoot.I.Toast("buyback.wait", wait); return; }
+            string id = lost.Id, name = VehicleCatalog.Get(id).Name;
+            UIRoot.I.Confirm("buyback.title", Loc.T("buyback.body", name, Loc.Money(Ledger.BuyBackPrice(p))), "buyback.yes", () =>
+            {
+                var r = Ledger.BuyBack(p, SaveSystem.Today);
+                if (r != TxResult.Ok) { UIRoot.I.TxError(r); return; }
+                AudioSynth.I.Play(Sfx.Cash);
+                Prog.Notify();
+                SaveSystem.SaveNow();
+                _filter = 0; RefreshAll();
+                View(id);                       // arac liftten iner, tablaya cikar
+                UIRoot.I.ToastAchievement(Loc.T("buyback.done", name));
+            });
         }
 
         void LateUpdate()
@@ -188,7 +200,7 @@ namespace LR.Game
             Vector2 a, b;
             if (!ToScreen(room.LiftTagPoint, out a) || !ToScreen(room.LiftCarPoint, out b)) return;
             _liftHit.anchoredPosition = b;
-            float hw = Root.rect.width * 0.5f - M - 140f, top = Root.rect.height * 0.5f - 194f - _liftBox.rectTransform.sizeDelta.y;
+            float hw = Root.rect.width * 0.5f - M - 170f, top = Root.rect.height * 0.5f - 194f - _liftBox.rectTransform.sizeDelta.y;
             _liftBox.rectTransform.anchoredPosition = new Vector2(Mathf.Clamp(a.x, -hw, hw), Mathf.Min(a.y, top));
         }
 
@@ -205,17 +217,11 @@ namespace LR.Game
             var c = VehicleCatalog.Get(id);
             if (c == null) return;
             var p = SaveSystem.P;
-            bool own = p.Find(id) != null;
-            _liftHead.text = Loc.T(own ? "lift.last" : "lift.goal");
+            int wait = Ledger.BuyBackWait(p, SaveSystem.Today);
+            _liftHead.text = Loc.T("lift.lost");
             _liftName.text = ShortName(c);
-            _liftBarBg.gameObject.SetActive(!own);
-            _liftLeft.gameObject.SetActive(!own);
-            _liftBox.rectTransform.sizeDelta = new Vector2(280f, own ? 66f : 108f);
-            if (own) return;
-            bool gold = c.PriceCurrency == Currency.Gold;
-            long have = gold ? p.Gold : p.Cash, left = System.Math.Max(0L, c.Price - have);
-            _liftBar.rectTransform.sizeDelta = new Vector2(248f * Mathf.Clamp01(have / (float)System.Math.Max(1L, c.Price)), 5f);
-            _liftLeft.text = left > 0 ? Loc.T("lift.left", Loc.T(gold ? "cur.gold.n" : "cur.cash.n", Loc.Money(left))) : Loc.T("lift.ready");
+            _liftLeft.text = wait > 0 ? Loc.T("lift.wait", wait) : Loc.T("lift.back", Loc.Money(Ledger.BuyBackPrice(p)));
+            _liftLeft.color = wait > 0 ? UIX.Dim : UIX.Snow;
         }
 
         // ---------- sag ust: kisayollar

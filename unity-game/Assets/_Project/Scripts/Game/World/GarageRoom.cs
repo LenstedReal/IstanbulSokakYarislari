@@ -242,30 +242,18 @@ namespace LR.Game
             if (_ramp != null) _ramp.gameObject.SetActive(open > 0.001f);
         }
 
-        /// <summary>Lifte konacak arac: oyuncunun secili olmayan son araci, yoksa satin alinabilecek en ucuz arac. Hicbiri yoksa null.</summary>
+        /// <summary>Lifte yalniz bahiste kaybedilen ve geri alinabilecek arac konur. Oyle bir arac yoksa lift bostur (null).</summary>
         public static string PickLiftCar(LR.Economy.PlayerProfile p, string viewed)
         {
-            if (p == null) return null;
-            if (LiftOk(p, p.LastCarId, viewed)) return p.LastCarId;
-            if (p.History != null)                            // eski kayit: gecmisteki en yeni yaris
-                foreach (var h in p.History) if (h != null && LiftOk(p, h.CarId, viewed)) return h.CarId;
-            for (int i = p.Cars.Count - 1; i >= 0; i--) if (LiftOk(p, p.Cars[i].Id, viewed)) return p.Cars[i].Id;
-            LR.Economy.CarInfo best = null;
-            foreach (var c in LR.Economy.VehicleCatalog.All)
-            {
-                if (c.PriceCurrency == LR.Economy.Currency.Event || c.Id == viewed || p.Find(c.Id) != null) continue;
-                if (best == null || Cost(c) < Cost(best)) best = c;
-            }
-            return best != null ? best.Id : null;
+            var lost = p == null ? null : LR.Economy.Ledger.LostCar(p);
+            return lost != null && lost.Id != viewed ? lost.Id : null;
         }
 
-        static bool LiftOk(LR.Economy.PlayerProfile p, string id, string viewed)
+        static LR.Economy.OwnedCar LiftLook(string id)
         {
-            return !string.IsNullOrEmpty(id) && id != p.SelectedCarId && id != viewed && p.Find(id) != null;
+            var lost = LR.Economy.Ledger.LostCar(SaveSystem.P);
+            return lost != null && lost.Id == id ? lost : SaveSystem.P.Find(id);
         }
-
-        // altinla satilan araclar yalniz jetonla satilan kalmayinca hedef olur
-        static long Cost(LR.Economy.CarInfo c) { return c.PriceCurrency == LR.Economy.Currency.Gold ? 1000000000L + c.Price : c.Price; }
 
         /// <summary>Garaj ekranina her giriste cagrilir: lift dogru aracla doldurulur.</summary>
         public void RefreshLift()
@@ -283,14 +271,14 @@ namespace LR.Game
             string id = PickLiftCar(SaveSystem.P, Stage.I.GarageWantId);
             if (id != null && LiftCarId == id && _state != LiftState.Out)
             {
-                _liftLook = SaveSystem.P.Find(id);
+                _liftLook = LiftLook(id);
                 if (_liftLook != null) { _liftCar.ApplyLook(_liftLook); Dress(_state == LiftState.Arriving); }   // ApplyLook neonu yeniden yakar
                 _liftBusy = false;
                 yield break;
             }
             if (_liftCar != null) { Destroy(_liftCar.gameObject); _liftCar = null; _state = LiftState.Empty; }
             if (id == null) { PoseLift(LiftLow, 0f); _liftBusy = false; yield break; }
-            var look = SaveSystem.P.Find(id);
+            var look = LiftLook(id);
             CarRig rig = null;
             yield return CarRig.Spawn(id, look, GameSettings.QualityLevel < 2, r => rig = r);
             if (this == null) { if (rig != null) Destroy(rig.gameObject); yield break; }

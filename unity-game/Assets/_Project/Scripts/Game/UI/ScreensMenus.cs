@@ -213,17 +213,17 @@ namespace LR.Game
                 }
                 UI.Hit(c.rectTransform, () => Pick(k));
             }
-            // ruhsatla kaybedilen arac: sure siniri olmadan geri alinabilir
+            // bahiste kaybedilen arac: haftada bir, yari fiyatina geri alinabilir
             var lost = Ledger.LostCar(p);
             if (lost != null)
             {
                 var row = UIX.GlassRow(_cards, "Lost", Anc.TR, 0, -84, 860, 74, UIX.Neon, 0.92f);
                 UI.Img(row.transform, "Car", Anc.ML, 16, 0, 110, 64, UI.CarSprite(lost.Id));
                 UI.Label(row.transform, "N", Anc.TL, 138, 8, 330, 32, UI.FBlack, 22, UIX.Snow).text = VehicleCatalog.Get(lost.Id).Name;
-                UI.Label(row.transform, "L", Anc.BL, 138, 8, 330, 26, UI.FBold, 17, UIX.Dim).text = Loc.T("buyback.left");
+                UI.Label(row.transform, "L", Anc.BL, 138, 8, 330, 26, UI.FBold, 17, UIX.Dim).text = BackNote(p);
                 var b = UI.Button(row.transform, "", Anc.MR, 12, 0, 370, 54, UI.Btn.Red, () =>
                 {
-                    var r = Ledger.BuyBack(p);
+                    var r = Ledger.BuyBack(p, SaveSystem.Today);
                     if (r != TxResult.Ok) { UIRoot.I.TxError(r); return; }
                     AudioSynth.I.Play(Sfx.Cash);
                     Prog.Notify();
@@ -233,6 +233,12 @@ namespace LR.Game
                 var t = lb != null ? lb.GetComponent<Text>() : UI.Label(b.transform, "Label", Anc.C, 0, 0, 356, 50, UI.FBlack, 19, Color.white, TextAnchor.MiddleCenter);
                 UI.SetKey(t, "buyback.button", Loc.Money(Ledger.BuyBackPrice(p)));
             }
+        }
+
+        static string BackNote(PlayerProfile p)
+        {
+            int wait = Ledger.BuyBackWait(p, SaveSystem.Today);
+            return wait > 0 ? Loc.T("buyback.wait", wait) : Loc.T("buyback.left");
         }
 
         static string Info(int i, PlayerProfile p)

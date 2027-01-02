@@ -63,7 +63,8 @@ namespace LR.Economy
         public int SeriesStep;
         public long CupNo = -1;              // turnuva
         public int CupWins, CupClaimed;
-        public List<OwnedCar> LostCars = new List<OwnedCar>();   // ruhsatla kaybedilen araclar, en yenisi basta (sure siniri olmadan geri alinabilir)
+        public List<OwnedCar> LostCars = new List<OwnedCar>();   // ruhsatla kaybedilen araclar, en yenisi basta (garajda liftte bekler)
+        public long BuyBackDay = -1;         // son geri alma gunu; haftada bir hak
         public long LastDailyDay = -1;       // Unix gun numarasi
         public int DailyStreak;
         public int Races, Wins, PerfectLaunches, PerfectShifts;
@@ -153,7 +154,7 @@ namespace LR.Economy
         }
     }
 
-    public enum TxResult { Ok, NotEnoughCash, NotEnoughGold, MaxLevel, NotOwned, AlreadyOwned, NeedProCard, UnknownCar, NotForSale, LastCar }
+    public enum TxResult { Ok, NotEnoughCash, NotEnoughGold, MaxLevel, NotOwned, AlreadyOwned, NeedProCard, UnknownCar, NotForSale, LastCar, Wait }
 
     /// <summary>Profil uzerinde tum para islemleri. Saf C#; istemci ve sunucu ayni kurallari uygular.</summary>
     public static class Ledger
@@ -248,7 +249,7 @@ namespace LR.Economy
             return TxResult.Ok;
         }
 
-        /// <summary>Geri alinabilecek arac: ruhsatla en son kaybedilen ve su an garajda olmayan. Sure siniri yoktur; yoksa null.</summary>
+        /// <summary>Geri alinabilecek arac: bahiste en son kaybedilen ve su an garajda olmayan. Yoksa null.</summary>
         public static OwnedCar LostCar(PlayerProfile p)
         {
             if (p.LostCars == null) return null;
@@ -260,26 +261,35 @@ namespace LR.Economy
             return null;
         }
 
-        /// <summary>Geri alma bedeli: aracin yaklasik yari degeri + yukseltmelerin dortte biri.</summary>
+        public const int BuyBackEvery = 7;   // gun
+
+        /// <summary>Yeni geri alma hakkina kalan gun; 0 ise hak acik.</summary>
+        public static int BuyBackWait(PlayerProfile p, long today)
+        {
+            if (p.BuyBackDay < 0) return 0;
+            long left = p.BuyBackDay + BuyBackEvery - today;
+            return left <= 0 ? 0 : (int)Math.Min(left, BuyBackEvery);
+        }
+
+        /// <summary>Geri alma bedeli: arac fiyatinin yarisi. Yukseltmeler aracla birlikte geri gelir.</summary>
         public static long BuyBackPrice(PlayerProfile p)
         {
             var o = LostCar(p);
             if (o == null) return 0;
-            var c = VehicleCatalog.Get(o.Id);
-            long up = 0;
-            for (int i = 0; i < o.Levels.Length; i++) for (int l = 1; l < o.Levels[i] && l < UpgradeMath.MaxLevel; l++) up += UpgradeMath.LevelCost(c.Class, l);
-            return (Rewards.PinkDuplicateCash(c) + up / 4) / 1000 * 1000;
+            return Rewards.PinkDuplicateCash(VehicleCatalog.Get(o.Id));
         }
 
-        public static TxResult BuyBack(PlayerProfile p)
+        public static TxResult BuyBack(PlayerProfile p, long today)
         {
             var o = LostCar(p);
             if (o == null) return TxResult.NotForSale;
+            if (BuyBackWait(p, today) > 0) return TxResult.Wait;
             long price = BuyBackPrice(p);
             if (p.Cash < price) return TxResult.NotEnoughCash;
             p.Cash -= price;
             p.Cars.Add(o);
             p.LostCars.Remove(o);
+            p.BuyBackDay = today;
             return TxResult.Ok;
         }
 

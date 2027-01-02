@@ -323,7 +323,7 @@ Ruhsatına yarış, bahsin en yüksek basamağından sonra gelen son seçenektir
 - Yarıştan önce hangi aracı kaybedebileceğin gösterilir ve ayrıca onayın istenir. Onaylamazsan araç ortaya konmaz.
 - Yalnızca aynı sınıftaki ve gücü yakın araçlar arasında yapılır. Garajındaki son aracı ortaya koyamazsın.
 - Kazanırsan rakibin aracı senin olur; o araç sende zaten varsa karşılığında jeton alırsın.
-- Kaybedersen aracın garajından çıkar. Onu istediğin zaman oyun içi jetonla geri alabilirsin; süre sınırı yoktur. Birden çok araç kaybettiysen sıra en son kaybettiğinden başlar.
+- Kaybedersen aracın garajından çıkar. Onu garajdaki liftten, fiyatının yarısı kadar oyun içi jetonla geri alabilirsin; bu hak haftada bir kez kullanılır. Birden çok araç kaybettiysen sıra en son kaybettiğinden başlar.
 - Yarış başladıktan sonra oyunu kapatırsan yarış kaybedilmiş sayılır.
 
 ## Kutular ve olasılıklar
@@ -418,7 +418,7 @@ The pink-slip race is the last option, after the highest step of the bet. A pink
 - Before the race you are shown which car you could lose and asked for a separate confirmation. Without it, no car is staked.
 - It is only possible between cars of the same class and similar performance. You cannot stake the last car in your garage.
 - If you win, the rival's car is yours; if you already own that car you receive tokens instead.
-- If you lose, the car leaves your garage. You can buy it back with in-game tokens whenever you like; there is no time limit. If you have lost several cars, they come back starting with the most recent.
+- If you lose, the car leaves your garage. You can buy it back from the lift in your garage for half its price in in-game tokens, once a week. If you have lost several cars, they come back starting with the most recent.
 - If you close the game after the race has started, the race counts as lost.
 
 ## Crates and odds

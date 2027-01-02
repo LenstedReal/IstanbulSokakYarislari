@@ -387,6 +387,7 @@ namespace LR.Game
                 case TxResult.MaxLevel: Toast("err.max"); break;
                 case TxResult.NeedProCard: Toast("err.procard"); break;
                 case TxResult.LastCar: Toast("err.lastcar"); break;
+                case TxResult.Wait: Toast("buyback.wait", Ledger.BuyBackWait(SaveSystem.P, SaveSystem.Today)); break;
                 case TxResult.AlreadyOwned: Toast("err.owned"); break;
                 default: Toast("err.generic"); break;
             }

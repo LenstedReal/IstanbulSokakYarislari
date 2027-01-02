@@ -73,7 +73,7 @@ namespace LR.Game
                 UIRoot.I.Info("career.complete_title", Loc.T("career.complete"));
         }
 
-        /// <summary>Ruhsat kaybi: aracin adi ve (sure dolmadiysa) jetonla geri alma dugmesi.</summary>
+        /// <summary>Ruhsat kaybi: aracin adi ve (haftalik hak aciksa) yari fiyatina geri alma dugmesi.</summary>
         void BuildLost()
         {
             UI.Clear(_lost);
@@ -86,7 +86,7 @@ namespace LR.Game
             UI.Label(row.transform, "B", Anc.TL, 192, 50, 760, 36, UI.FBold, 20, UIX.Dim).text = Loc.T("res.car_lost", car.Name);
             var p = SaveSystem.P;
             var lost = Ledger.LostCar(p);
-            if (lost != null && lost.Id == _r.LostCarId)
+            if (lost != null && lost.Id == _r.LostCarId && Ledger.BuyBackWait(p, SaveSystem.Today) == 0)
             {
                 var b = UI.Button(row.transform, "", Anc.MR, 24, 0, 600, 72, UI.Btn.Gold, BuyBack, 0);
                 UIX.PriceLabel(b, "Icons/set/nakit", Loc.T("buyback.button", Loc.Money(Ledger.BuyBackPrice(p))), 24);
@@ -97,7 +97,7 @@ namespace LR.Game
         void BuyBack()
         {
             var p = SaveSystem.P;
-            var res = Ledger.BuyBack(p);
+            var res = Ledger.BuyBack(p, SaveSystem.Today);
             if (res != TxResult.Ok) { UIRoot.I.TxError(res); return; }
             string name = VehicleCatalog.Get(_r.LostCarId).Name;
             _r.LostCarId = null;                 // arac geri geldi: serit kapanir
