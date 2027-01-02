@@ -498,21 +498,21 @@ namespace LR.Game
             lead -= Mathf.Clamp(_acc * 0.10f, 0f, 1.3f);
             _frameOff = Mathf.Lerp(_frameOff, lead + frame, 1f - Mathf.Exp(-dt * 4f));
             _gapZoom = Mathf.Lerp(_gapZoom, Mathf.Clamp(Mathf.Abs(gap) * 0.55f, 0f, 16f), 1f - Mathf.Exp(-dt * 3f));
-            _followX = _follow.position.z + _frameOff;
+            _followX = _follow.position.z + _frameOff + 1.2f;   // arac kadrajin biraz solunda: onundeki yol ve serit gorunur
             // kamera kaldirimin icinde (yakin bina cephesi x = 9.2): arac yolda, sehir arkada
             // hizlandikca kamera yere yaklasir ve gorus acisi genisler: zemin daha hizli akar
             float fast = Mathf.Clamp01(speed / 75f); fast = fast * fast * (3f - 2f * fast);
             float camY = Mathf.Lerp(2.15f, 1.80f, fast);   // aracin ustunden karsi kaldirimdaki LED serit ve seyirci de gorunur
             Vector3 pos = new Vector3(8.4f, camY, _followX - 0.8f);
-            // bakis yuksekligi, arac hizasinda (x = -1.75) hep 1.55 m kalacak sekilde: arac devir saatinin ustunde durur
-            Vector3 look = new Vector3(-3.0f, camY + (1.50f - camY) / 0.89f, _followX);
+            // bakis yuksekligi, arac hizasinda (x = -1.75) hep 0.95 m kalacak sekilde: arac devir saatinin ustunde durur
+            Vector3 look = new Vector3(-3.0f, camY + (0.95f - camY) / 0.89f, _followX);
             Cam.transform.position = pos;
             Cam.transform.LookAt(look);
             ApplyShake(dt, 0.05f * Mathf.Clamp01((speed - 45f) / 45f));
-            float fovTarget = 54f + 10f * fast + _gapZoom;   // rakip uzaklasinca ikisini de kadraja al
-            if (rig != null && rig.Sim != null && rig.Sim.NitroActive) fovTarget += 5f;
+            float fovTarget = 39f + 7f * fast + _gapZoom;   // rakip uzaklasinca ikisini de kadraja al
+            if (rig != null && rig.Sim != null && rig.Sim.NitroActive) fovTarget += 3.5f;
             _kick = Mathf.Lerp(_kick, 0f, 1f - Mathf.Exp(-dt * 7f));
-            Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, Fov(Mathf.Min(fovTarget, 76f) + _kick), 1f - Mathf.Exp(-dt * (_kick > 0.3f ? 12f : 4f)));
+            Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, Fov(Mathf.Min(fovTarget, 64f) + _kick), 1f - Mathf.Exp(-dt * (_kick > 0.3f ? 12f : 4f)));
             if (Post != null) Post.SpeedBlur = GameSettings.MotionBlur ? Mathf.Clamp01((speed - 30f) / 70f) * 0.22f : 0f;   // eskisinin ~%20'si: goz yormaz
         }
 

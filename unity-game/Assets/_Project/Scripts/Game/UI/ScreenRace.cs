@@ -16,10 +16,10 @@ namespace LR.Game
         RaceController _rc;
         Text _gapLbl, _coach;
         string _cCoach;
-        Text _city, _sub, _t1, _t2, _fb, _fb2, _count, _gear, _speed, _unit, _leftLbl, _leftSub, _rightLbl, _skip, _rpmLbl;
+        Text _city, _sub, _t1, _t2, _fb, _fb2, _gear, _speed, _unit, _leftLbl, _leftSub, _rightLbl, _skip, _rpmLbl;
         Shape _progFill, _pMark, _rMark, _needle;
-        RectTransform _banner, _countRing, _needlePivot;
-        Arc _ring, _greenArc, _redArc, _nitroRing, _rpmArc;
+        RectTransform _banner, _needlePivot;
+        Arc _greenArc, _redArc, _nitroRing, _rpmArc;
         Shape _leftBg, _rightBg;
         float _gearPunch;
         int _cShiftNow = -1;
@@ -33,7 +33,7 @@ namespace LR.Game
         static readonly string[] IntStr = BuildIntStr(1000);
         static string[] BuildIntStr(int n) { var a = new string[n]; for (int i = 0; i < n; i++) a[i] = i.ToString(); return a; }
         static string Int(int v) { return v >= 0 && v < IntStr.Length ? IntStr[v] : v.ToString(); }
-        int _cT1 = -1, _cT2 = -1, _cSpd = -1, _cGear = -99, _cCount = -99, _cGap = int.MinValue, _cNitroPct = -1, _cLeftState = -1, _cRightState = -1;
+        int _cT1 = -1, _cT2 = -1, _cSpd = -1, _cGear = -99, _cGap = int.MinValue, _cNitroPct = -1, _cLeftState = -1, _cRightState = -1;
         int _cArc = -1, _cLimiter = -1;
         float _cPMin = -1f;   // yesil yayin son cizilen alt siniri
         string _cLang, _cLeftLbl, _cLeftSub;
@@ -54,7 +54,7 @@ namespace LR.Game
         {
             _cShiftNow = -1; _gearPunch = 0f; _gear.rectTransform.localScale = Vector3.one;
             _cT1 = _cT2 = _cSpd = _cNitroPct = _cLeftState = _cRightState = _cArc = _cLimiter = -1;
-            _cGear = _cCount = -99; _cGap = int.MinValue;
+            _cGear = -99; _cGap = int.MinValue;
             _cLeftLbl = null; _cLeftSub = null; _cCoach = null; _coach.text = "";
             if (_cLang != Loc.Lang) { _cLang = Loc.Lang; _secCache = new string[10000]; }
             _cMph = GameSettings.Mph;
@@ -91,24 +91,12 @@ namespace LR.Game
             // ilk yarislarda adim adim yonlendirme (nitro yazisiyla ayni satir; ayni anda gorunmezler)
             _coach = UI.Label(Root, "Coach", Anc.TC, 0, 280, 1000, 44, UI.FBlack, 30, Pal.Gold2, TextAnchor.MiddleCenter);
             UI.Shadow(_coach, 2f, 0.9f);
-            // kalkis afisi + geri sayim halkasi
-            _banner = UI.Rect(Root, "Banner"); UI.Place(_banner, Anc.TC, 0, 96, 900, 110);
+            // kalkis afisi (geri sayim start tabelasindadir: StartTower)
+            _banner = UI.Rect(Root, "Banner"); UI.Place(_banner, Anc.TC, 0, 84, 900, 110);
             var bb = UI.Box(_banner, "Bg", Anc.TC, 0, 0, 640, 58, new Color(0, 0, 0, 0.62f));
             bb.Border = 2f; bb.BorderColor = Pal.Gold;
             UI.L(bb.transform, "race.keep_green", Anc.C, 0, 0, 620, 54, UI.FBlack, 28, Pal.Gold, TextAnchor.MiddleCenter, true);
             UI.L(_banner, "race.release_hint", Anc.TC, 0, 66, 900, 36, UI.FBold, 19, Color.white, TextAnchor.MiddleCenter);
-            _countRing = UI.Rect(Root, "CountRing"); UI.Place(_countRing, Anc.C, 0, -90, 230, 230);
-            var cbg = UI.Box(_countRing, "Bg", Anc.C, 0, 0, 200, 200, new Color(0, 0, 0, 0.45f)); cbg.Circle = true;
-            _ring = UI.Ring(_countRing, "Ring", Anc.C, 0, 0, 228, 12, UIX.Neon);
-            _count = UI.Label(_countRing, "N", Anc.C, 0, 0, 230, 200, UI.FBlack, 120, Color.white, TextAnchor.MiddleCenter);
-            UI.Shadow(_count, 3f, 0.9f);
-            // GO!: ekranin ortasina carpan dev yazi, arkasinda egik serit
-            _go = UI.Rect(Root, "Go"); UI.Place(_go, Anc.C, 0, -60, 1400, 380);
-            _goBand = UI.Box(_go, "Band", Anc.C, 0, 0, 1400, 150, Pal.Green); _goBand.Skew = 40f;
-            _goText = UI.Label(_go, "T", Anc.C, 0, 0, 1400, 380, UI.FBlack, 300, Color.white, TextAnchor.MiddleCenter);
-            UI.Shadow(_goText, 6f, 0.75f);
-            _goText.text = Loc.T("race.go");
-            _go.gameObject.SetActive(false);
             _skip = UI.L(Root, "race.tap_skip", Anc.BC, 0, 424, 700, 40, UI.FXB, 22, new Color(1, 1, 1, 0.7f), TextAnchor.MiddleCenter, true);
 
             // devir saati
@@ -240,27 +228,6 @@ namespace LR.Game
         }
 
 
-        RectTransform _go;
-        Shape _goBand;
-        Text _goText;
-        float _punch;
-
-        /// <summary>GO!: 0,12 sn'de carparak gelir, kisa durur, hizlanarak sola kacip kaybolur (toplam 1,1 sn).</summary>
-        void AnimateGo(RaceStage st)
-        {
-            float t = _rc.Clock - RaceController.GoAt;
-            bool on = st == RaceStage.Racing && t >= 0f && t < 1.1f;
-            if (_go.gameObject.activeSelf != on) _go.gameObject.SetActive(on);
-            if (!on) return;
-            float slam = Mathf.Clamp01(t / 0.12f), hold = Mathf.Clamp01((t - 0.12f) / 0.6f), exit = Mathf.Clamp01((t - 0.72f) / 0.38f);
-            float s = Mathf.Lerp(2.6f, 1f, 1f - (1f - slam) * (1f - slam)) + 0.06f * hold;
-            _goText.rectTransform.localScale = Vector3.one * s;
-            _goText.rectTransform.anchoredPosition = new Vector2(-1500f * exit * exit, 0f);
-            _goBand.rectTransform.localScale = new Vector3(Mathf.Clamp01(t / 0.16f), 1f - 0.9f * exit, 1f);
-            _goBand.rectTransform.anchoredPosition = new Vector2(-900f * exit * exit, 0f);
-            var c = Color.white; c.a = Mathf.Clamp01(slam * 1.5f) * (1f - exit * exit); _goText.color = c;
-            var b = Pal.Green; b.a = 0.88f * (1f - exit); _goBand.color = b;
-        }
 
         void Update()
         {
@@ -273,33 +240,11 @@ namespace LR.Game
             _skip.gameObject.SetActive(intro);
             bool pre = st == RaceStage.Countdown;
             _banner.gameObject.SetActive(pre && sim.Phase == RacePhase.Staging);
-            _countRing.gameObject.SetActive(pre);
-            AnimateGo(st);
             // pist adi ve hava: kalkistan sonra isi biter, yavasca cekilir (yarista gerekmeyen yazi kalmaz)
             float info = pre || intro ? 1f : Mathf.Clamp01(1f - (_rc.Clock - RaceController.GoAt - 1.2f) / 0.8f);
             _city.canvasRenderer.SetAlpha(info); _sub.canvasRenderer.SetAlpha(info);
             _left.gameObject.SetActive(!intro);
             _right.gameObject.SetActive(!intro);
-
-            // geri sayim
-            int n = _rc.CountNumber;
-            bool countChanged = n != _cCount;
-            _cCount = n;
-            if (n >= 4)
-            {
-                if (countChanged) { _count.text = Loc.T("race.ready"); _count.fontSize = 46; _ring.ColorA = _ring.ColorB = Pal.Grey; _ring.SetFill(1f); _ring.SetVerticesDirty(); }
-            }
-            else if (n > 0)
-            {
-                if (countChanged) { _count.text = Int(n); _count.fontSize = 120; _ring.ColorA = _ring.ColorB = UIX.Neon; _ring.SetVerticesDirty(); }
-                float frac = 1f - (_rc.Clock - (RaceController.GoAt - n)) % 1f;
-                _ring.SetFill(Mathf.Clamp01(frac));
-            }
-            else if (countChanged) { _count.text = Loc.T("race.go"); _count.fontSize = 84; _count.color = Pal.Green; _ring.ColorA = _ring.ColorB = Pal.Green; _ring.SetFill(1f); _ring.SetVerticesDirty(); }
-            if (n > 0) _count.color = Color.white;
-            if (countChanged) _punch = 1f;                         // her sayi buyuk gelip yerine oturur
-            _punch = Mathf.Max(0f, _punch - Time.unscaledDeltaTime * 4.5f);
-            _count.rectTransform.localScale = Vector3.one * (1f + 0.85f * _punch * _punch);
 
             // ilerleme ve sureler
             var rv = _rc.S.MainRival;

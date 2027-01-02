@@ -272,7 +272,7 @@ namespace LR.EditorTools
                 b.textureCompression = TextureImporterCompression.CompressedHQ;
                 return;
             }
-            if (assetPath.StartsWith("Assets/_Project/Resources/World/led_"))   // yol kenari panolari: egik bakista okunsun
+            if (assetPath.StartsWith("Assets/_Project/Resources/World/led_") || assetPath.StartsWith("Assets/_Project/Resources/World/start_"))   // yol kenari panolari: egik bakista okunsun
             {
                 var led = (TextureImporter)assetImporter;
                 led.mipmapEnabled = true; led.wrapMode = TextureWrapMode.Clamp; led.filterMode = FilterMode.Trilinear; led.anisoLevel = 8;
