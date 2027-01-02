@@ -36,6 +36,15 @@ namespace LR.Game
         }
 
         /// <summary>Ortalanmis icerik sutunu: genis ekranda ekranin ortasinda, 16:9 ve 4:3'te kenardan kenara ayni yerde kalir.</summary>
+        /// <summary>Genis ekranda ortalanan, boyu ekrani dolduran 1920'lik calisma alani: icerik sola yapisik kalmaz.</summary>
+        public static RectTransform Center(Transform root, float w = 1920f)
+        {
+            var rt = UI.Rect(root, "Center");
+            rt.anchorMin = new Vector2(0.5f, 0f); rt.anchorMax = new Vector2(0.5f, 1f); rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(w, 0f); rt.anchoredPosition = Vector2.zero;
+            return rt;
+        }
+
         public static RectTransform Column(Transform root, float w)
         {
             return UI.Place(UI.Rect(root, "Col"), Anc.TC, 0, 0, w, 1080);

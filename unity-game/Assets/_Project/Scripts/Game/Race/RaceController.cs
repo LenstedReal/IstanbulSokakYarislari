@@ -174,6 +174,7 @@ namespace LR.Game
                 Stage.I.EnterBet(me.Rig != null ? me.Rig.transform : null, rv.Rig != null ? rv.Rig.transform : null);
                 if (WorldManager.I != null) WorldManager.I.Follow = Stage.I.Cam.transform;
                 UIRoot.I.Go("bet", s, false);
+                yield return Settle();
                 UIRoot.I.WipeOpen();
                 yield break;   // bahis ekrani StartRace ya da Abort cagirir
             }
@@ -338,6 +339,7 @@ namespace LR.Game
             UIRoot.I.Go("race", this, false);
             var pt = me.Rig.transform;
             Stage.I.Cinematic(pt, new Vector3(-2.6f, 0.45f, 6.2f), new Vector3(-1.2f, 0.6f, 4.6f), new Vector3(0, 0.7f, 0), new Vector3(0, 0.8f, 0.4f), 1.9f, 34f, 30f);
+            yield return Settle();
             UIRoot.I.WipeOpen();
             yield return WaitShot(1.9f);
             if (!IntroSkip && rv != null && rv.Rig != null)
@@ -445,6 +447,14 @@ namespace LR.Game
                 e.Rig.transform.position = new Vector3(e.LaneX, 0f, e.CoastZ + e.CoastM);
                 e.Rig.Coast(v, v > 0.05f ? acc : 0f);
             }
+        }
+
+        /// <summary>Yeni sahnenin ortam isigi ve ilk kareleri panjur arkasinda oturur: sahne bir an simsiyah gorunmez.</summary>
+        static IEnumerator Settle()
+        {
+            DynamicGI.UpdateEnvironment();
+            float t = 0f;
+            for (int i = 0; i < 6 || t < 0.30f; i++) { t += Mathf.Min(Time.unscaledDeltaTime, 0.05f); yield return null; }
         }
 
         IEnumerator WaitShot(float dur)

@@ -53,6 +53,7 @@ namespace LR.Game
 
             _countdown = UI.Label(Root, "Count", Anc.TC, 0, 276, 620, 46,   // alt yazinin altinda: SIRA yazisiyla cakismaz
                 UI.FBlack, 30, UIX.Neon, TextAnchor.MiddleCenter);
+            UI.Shadow(_countdown);
             _turn = UI.Label(Root, "Turn", Anc.TC, 0, 54, 640, 50, UI.FBlack, 36, UIX.Neon, TextAnchor.MiddleCenter);
             _totalCap = UI.L(Root, "bet.total", Anc.TC, 0, 108, 500, 30, UI.FBold, 19, UIX.Dim, TextAnchor.MiddleCenter, true);
             _total = UI.Label(Root, "Total", Anc.TC, 0, 136, 600, 76, UI.FBlack, 64, UIX.Snow, TextAnchor.MiddleCenter);
@@ -65,7 +66,7 @@ namespace LR.Game
             _rail = UI.Rect(Root, "Rail"); UI.Place(_rail, Anc.BC, 0, 224, 1500, 86);
             var rb = UI.Box(_rail, "Bg", Anc.C, 0, 0, 1460, 76, Pal.A(UIX.Coal, 0.78f), 20f);
             UI.Box(rb.transform, "Line", Anc.BC, -10f, 0, 1460, 3, Pal.A(UIX.Neon, 0.7f));
-            _rail0 = RailText(-520, 0.45f); _rail1 = RailText(-300, 0.75f); _rail3 = RailText(300, 0.75f); _rail4 = RailText(520, 0.45f);
+            _rail0 = RailText(-520, 0.5f); _rail1 = RailText(-310, 0.75f); _rail3 = RailText(310, 0.75f); _rail4 = RailText(520, 0.5f);
             var sel = UI.Box(_rail, "Sel", Anc.C, 0, 0, 380, 86, UIX.Coal, 22f);
             sel.Border = 4f; sel.BorderColor = UIX.Neon;
             sel.SetGradient(Pal.Hex("1D2029", 0.98f), Pal.A(UIX.Coal, 0.98f));
@@ -74,11 +75,13 @@ namespace LR.Game
             var lt = UI.Label(l.transform, "A", Anc.C, 0, -2, 56, 76, UI.FBlack, 48, UIX.Neon, TextAnchor.MiddleCenter); lt.text = "‹";
             var r = UI.Button(sel.transform, "", Anc.MR, 14, 0, 56, 70, UI.Btn.Ghost, () => Step(1), 0, 0f);
             var rt = UI.Label(r.transform, "A", Anc.C, 0, -2, 56, 76, UI.FBlack, 48, UIX.Neon, TextAnchor.MiddleCenter); rt.text = "›";
-            _win = UI.Label(Root, "Win", Anc.BC, 0, 178, 1000, 34, UI.FBold, 20, UIX.Snow, TextAnchor.MiddleCenter);
+            _win = UI.Label(Root, "Win", Anc.BC, 0, 178, 960, 34, UI.FBold, 22, UIX.Snow, TextAnchor.MiddleCenter);
+            UI.Shadow(_win);
             _pinkInfo = UI.L(Root, "bet.pink_info", Anc.BC, 0, 220, 1300, 80, UI.FBlack, 30, Pal.Red2, TextAnchor.MiddleCenter, true).gameObject;
+            UI.Shadow(_pinkInfo.GetComponent<Text>());
 
             // butonlar
-            _flee = UI.Button(Root, "bet.flee", Anc.BL, 40, 44, 330, 84, UI.Btn.Dark, Flee, 30);
+            _flee = UI.Button(Root, "bet.flee", Anc.BL, 40, 44, 420, 84, UI.Btn.Dark, Flee, 30);
             _raise = UI.Button(Root, "bet.raise", Anc.BC, 0, 44, 380, 84, UI.Btn.Gold, Raise, 34);
             _race = UI.Button(Root, "bet.race", Anc.BR, 40, 44, 420, 84, UI.Btn.Gold, Race, 44);
             // rakip yukseltince: YARIS dugmesinin ustunde GOR VE YARIS + tutar
@@ -86,16 +89,17 @@ namespace LR.Game
             UI.L(cb.transform, "bet.call", Anc.ML, 22, 0, 240, 40, UI.FXB, 19, UIX.Neon, TextAnchor.MiddleLeft, true);
             _callAmt = UI.Label(cb.transform, "A", Anc.MR, 22, 0, 160, 40, UI.FBlack, 24, UIX.Snow, TextAnchor.MiddleRight);
             _callBar = cb.gameObject;
-            _note = UI.L(Root, "bet.note", Anc.BC, 0, 8, 1300, 28, UI.FBold, 16, UIX.Dim, TextAnchor.MiddleCenter);
+            _note = UI.L(Root, "bet.note", Anc.BC, 0, 8, 1300, 28, UI.FBold, 17, UIX.Snow, TextAnchor.MiddleCenter);
+            UI.Shadow(_note);
             // rakip secimi: orta plakada MEYDAN OKU, altta rakip seridi
-            _challenge = UI.Button(Root, "bet.challenge", Anc.TC, 0, 192, 460, 96, UI.Btn.Gold, Challenge, 38);
+            _challenge = UI.Button(Root, "bet.challenge", Anc.TC, 0, 142, 460, 96, UI.Btn.Gold, Challenge, 38);
             _leave = UI.Button(Root, "bet.leave", Anc.BL, 40, 194, 260, 64, UI.Btn.Dark, Leave, 24);
             _strip = RivalStrip.Create(Root, PickRival);
         }
 
         Text RailText(float x, float alpha)
         {
-            var t = UI.Label(_rail, "R", Anc.C, x, 0, 200, 80, UI.FXB, 30, new Color(1, 1, 1, alpha), TextAnchor.MiddleCenter);
+            var t = UI.Label(_rail, "R", Anc.C, x, 0, 190, 80, UI.FXB, 30, new Color(1, 1, 1, alpha), TextAnchor.MiddleCenter);
             return t;
         }
 

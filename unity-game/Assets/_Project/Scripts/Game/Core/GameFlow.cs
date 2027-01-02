@@ -67,7 +67,7 @@ namespace LR.Game
             AudioSynth.I.Music(true);
             bool newSeason = Prog.RollSeason();
             UIRoot.I.Go(screen, arg, false);
-            yield return null;      // yeni ekran panjur acilmadan bir kare cizilir
+            for (int i = 0; i < 4; i++) yield return null;      // yeni ekran ve garaj isigi panjur acilmadan oturur
             UIRoot.I.WipeOpen();
             if (newSeason) UIRoot.I.ToastAchievement(Loc.T("pass.new_season", SaveSystem.P.SeasonNo));
         }

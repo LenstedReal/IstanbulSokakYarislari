@@ -111,6 +111,7 @@ namespace LR.Game
             w._baseTile = tile;
             w._tiles = 1;
             w._backdrop = FindDeep(tile.transform, "Backdrop");
+            TagLayers(tile.transform, w._backdrop);      // kopyalardan once: katman kopyalara gecer
             TrimTreesNearStart(tile.transform, t.TileLength);   // bahis/kalkis kamerasinin onunde agac kalmasin
 
             // isiklar
@@ -245,6 +246,30 @@ namespace LR.Game
             mr.receiveShadows = false;
         }
 
+        // uzaklik ayiklama katmanlari: kamera bunlari motor icinde eler (nesne acip kapatma takilmasi yok)
+        const int LayerTile = 8, LayerDetail = 9;
+
+        static void TagLayers(Transform tile, Transform backdrop)
+        {
+            foreach (var r in tile.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (backdrop != null && r.transform.IsChildOf(backdrop)) continue;
+                if (r.bounds.size.z > 60f) continue;      // deniz ve ufuk gibi dev yuzeyler her zaman cizilir
+                bool small = r.name.StartsWith("Extras", StringComparison.Ordinal) || r.name.StartsWith("Props", StringComparison.Ordinal);
+                r.gameObject.layer = small ? LayerDetail : LayerTile;
+            }
+        }
+
+        /// <summary>Sisin tamamen yuttugu uzaklik (gecirgenlik binde 1) otesindeki bolumler cizilmez; en az 260 m.</summary>
+        static void ApplyCullDistance(float fogDensity)
+        {
+            if (Stage.I == null || Stage.I.Cam == null) return;
+            float far = Mathf.Max(260f, 2.7f / Mathf.Max(0.0005f, fogDensity));
+            var dist = new float[32];      // 0: kameranin kendi uzak duzlemi
+            dist[LayerTile] = far; dist[LayerDetail] = far;
+            Stage.I.Cam.layerCullDistances = dist;
+        }
+
         void EnsureTiles(float raceLengthM)
         {
             if (_baseTile == null) return;
@@ -308,6 +333,7 @@ namespace LR.Game
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = Weather.FogColor(t, Weather.Now);
             RenderSettings.fogDensity = Weather.FogDensity(t, Weather.Now);
+            ApplyCullDistance(RenderSettings.fogDensity);
             RenderSettings.reflectionIntensity = 1f;
             float wet = Weather.Wet(t, Weather.Now);
             Shader.SetGlobalFloat("_LRWet", GameSettings.Reflections ? wet : wet * 0.6f);
@@ -324,7 +350,7 @@ namespace LR.Game
             float sun = 1f - 0.72f * grey;
             _moon.color = night ? new Color(0.76f, 0.86f, 1f) : (part == DayPart.Morning ? new Color(1f, 0.87f, 0.70f) : (part == DayPart.Noon ? new Color(1f, 0.97f, 0.91f) : new Color(1f, 0.62f, 0.40f)));
             _moon.intensity = night ? 0.72f : (part == DayPart.Noon ? 0.95f : (part == DayPart.Morning ? 0.88f : 0.75f)) * sun;
-            _moon.transform.rotation = night ? Quaternion.Euler(48f, -35f, 0f) : (part == DayPart.Morning ? Quaternion.Euler(30f, -58f, 0f) : (part == DayPart.Noon ? Quaternion.Euler(58f, -48f, 0f) : Quaternion.Euler(20f, -28f, 0f)));
+            _moon.transform.rotation = night ? Quaternion.Euler(48f, -35f, 0f) : (part == DayPart.Morning ? Quaternion.Euler(34f, -118f, 0f) : (part == DayPart.Noon ? Quaternion.Euler(54f, -125f, 0f) : Quaternion.Euler(24f, -138f, 0f)))      /* araclarin onu ve kameraya bakan yani aydinlik */;
             _moon.shadows = GameSettings.QualityLevel >= 3 ? LightShadows.Soft : (GameSettings.QualityLevel >= 1 ? LightShadows.Hard : LightShadows.None);
             _moon.shadowStrength = night ? 0.75f : 0.82f * (1f - 0.65f * grey);
 
@@ -389,6 +415,7 @@ namespace LR.Game
             Color haze = Weather.FogColor(t, Weather.Now);
             if (!night) _skyTop = Color.Lerp(_skyTop, haze, grey);
             if (Stage.I != null && Stage.I.Cam != null) Stage.I.Cam.backgroundColor = _skyTop;
+            SkyDome.Apply(transform, night ? null : (part == DayPart.Morning ? "sabah" : (part == DayPart.Noon ? "ogle" : "aksam")), haze, grey);
             if (_skyR == null && _backdrop != null)
             {
                 float best = 0f;
@@ -399,7 +426,7 @@ namespace LR.Game
             if (_skyR == null || _skyNight == null) return;
             if (night) { _skyR.sharedMaterial = _skyNight; return; }
             string name = "World/ufuk_" + (t.Id == "bogaz" || t.Id == "beyoglu" ? "bogaz" : "kadikoy") + (part == DayPart.Morning ? "_sabah" : (part == DayPart.Noon ? "_ogle" : "_aksam"));
-            if (_skyDay == null) _skyDay = new Material(_skyNight) { name = "ufuk" };
+            if (_skyDay == null) { _skyDay = new Material(_skyNight) { name = "ufuk" }; _skyName = null; }      // sokak bosalinca malzeme de silinir: doku yeniden takilir
             if (_skyName != name)
             {
                 var tex = Resources.Load<Texture2D>(name);
@@ -705,6 +732,8 @@ namespace LR.Game
             int res = GameSettings.QualityLevel >= 2 ? 256 : 128;
             if (_probe.resolution != res) _probe.resolution = res;
             _probe.hdr = true;
+            // dengeli ve altinda kucuk suslemeler proba cizilmez (yansimada secilmez, cekim hafifler)
+            _probe.cullingMask = GameSettings.QualityLevel >= 3 ? ~(1 << 5) : ~((1 << 5) | (1 << LayerDetail));
             _probe.shadowDistance = GameSettings.QualityLevel >= 3 ? 30f : 0f;
         }
 
@@ -752,11 +781,26 @@ namespace LR.Game
                 for (int i = 0; i < _lights.Count; i++)
                 {
                     float d = Mathf.Abs(_lightPos[i].z - (f.z + 12f)) + Mathf.Abs(_lightPos[i].x - f.x) * 0.25f;
-                    if (d < radius) _tmp.Add(new KeyValuePair<float, int>(d, i));
-                    else if (_lights[i].enabled) _lights[i].enabled = false;
+                    bool on = _lights[i].enabled;
+                    if (on) d -= 4f;      // yanan isik oncelikli: sinirda yanip sonme olmaz
+                    if (d >= radius || maxOn == 0) { if (on) _lights[i].enabled = false; continue; }
+                    // sirali araya ekleme: yalniz en yakin maxOn isik tutulur (bellek ayirmaz)
+                    int at = _tmp.Count;
+                    while (at > 0 && _tmp[at - 1].Key > d) at--;
+                    if (at >= maxOn) { if (on) _lights[i].enabled = false; continue; }
+                    if (_tmp.Count >= maxOn)
+                    {
+                        var drop = _lights[_tmp[_tmp.Count - 1].Value];
+                        if (drop.enabled) drop.enabled = false;
+                        _tmp.RemoveAt(_tmp.Count - 1);
+                    }
+                    _tmp.Insert(at, new KeyValuePair<float, int>(d, i));
                 }
-                _tmp.Sort((a, b) => a.Key.CompareTo(b.Key));
-                for (int k = 0; k < _tmp.Count; k++) _lights[_tmp[k].Value].enabled = k < maxOn;
+                for (int k = 0; k < _tmp.Count; k++)
+                {
+                    var l = _lights[_tmp[k].Value];
+                    if (!l.enabled) l.enabled = true;
+                }
             }
             // dilimli periyodik prob yenileme (ULTRA sik, YUKSEK orta, ORTA seyrek; DUSUK'te gercek zamanli prob kapali)
             if (GameSettings.QualityLevel >= 2)
@@ -769,12 +813,17 @@ namespace LR.Game
                 }
             }
         }
-        readonly List<KeyValuePair<float, int>> _tmp = new List<KeyValuePair<float, int>>();
+        readonly List<KeyValuePair<float, int>> _tmp = new List<KeyValuePair<float, int>>(32);
 
         public void Unload()
         {
             _lights.Clear(); _lightPos.Clear();
             _rowA = null; _rowB = null;
+            if (_skyNight != null && (_skyR == null || _skyR.sharedMaterial != _skyNight))      // gunduz yarisindan sonra gece ufku da bosalir
+            {
+                if (_skyNight.HasProperty("_EmissionMap")) GlbLoader.Free(_skyNight.GetTexture("_EmissionMap") as Texture2D);
+                Destroy(_skyNight);
+            }
             if (_root != null)
             {
                 // meshleri ve dokulari bosalt
@@ -789,12 +838,15 @@ namespace LR.Game
                         foreach (var p in new[] { "_MainTex", "_EmissionMap" })
                         {
                             var tx = m.HasProperty(p) ? m.GetTexture(p) : null;
-                            if (tx != null && tx is Texture2D roadTexture && !GlbLoader.IsSharedRoad(roadTexture) && tx != LRMaterials.Checker && tx != LRMaterials.Soft && tx != LRMaterials.Radial && tx != LRMaterials.Streak && tx != Texture2D.whiteTexture && seen.Add(tx)) Destroy(tx);
+                            if (tx is Texture2D && seen.Add(tx)) GlbLoader.Free((Texture2D)tx);
                         }
                         Destroy(m);
                     }
                 Destroy(_root);
             }
+            // gunduz ufku eski bolgenin malzemesinden kopyadir: silinmis dokuyu sonraki bolgeye tasimasin
+            if (_skyDay != null) Destroy(_skyDay);
+            _skyDay = null; _skyName = null;
             _root = null; _baseTile = null; _backdrop = null; _skyR = null; _skyNight = null; _finish = null; Current = null; _tiles = 0; _poolMat = null;
         }
 

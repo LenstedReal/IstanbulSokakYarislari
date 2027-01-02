@@ -20,6 +20,7 @@ namespace LR.Game
             public RectTransform Rt;
             public Shape Box;
             public Text Label;
+            public Image Car;
         }
 
         const int Count = 5;
@@ -102,7 +103,7 @@ namespace LR.Game
             var e = c.Entry;
             c.Box = UIX.GlassRow(transform, "Card", Anc.BC, x, 0, CardW, CardH, UIX.Neon, 0.94f);
             c.Rt = c.Box.rectTransform;
-            UI.Img(c.Rt, "Car", Anc.TR, 10, 32, 224, 74, UI.CarSprite(e.CarId));
+            c.Car = UI.Img(c.Rt, "Car", Anc.TR, 10, 32, 224, 74, UI.CarSprite(e.CarId));
             Shape av;
             UIX.Avatar(c.Rt, "Av", Anc.TL, 14, 10, 84, UIX.RivalPortrait(UIX.RivalIndex(e.Name)), Pal.Hex("D8DDE6"), Pal.Hex("5B6270"), false, out av);
             c.Label = UI.Label(c.Rt, "St", Anc.TR, 14, 6, 210, 26, UI.FXB, 17, UIX.Dim, TextAnchor.MiddleRight);
@@ -121,6 +122,7 @@ namespace LR.Game
             UI.SetKey(c.Label, key);
             c.Label.color = tone;
             c.Box.StripeColor = tone;
+            if (c.Car.sprite != null) c.Car.color = c.St == Status.Free ? Color.white : new Color(0.5f, 0.5f, 0.55f, 1f);   // mesgul rakip soluk
             c.Box.Border = sel ? 4f : 1f;
             c.Box.BorderColor = sel ? UIX.Neon : new Color(1f, 1f, 1f, 0.12f);
             c.Box.SetVerticesDirty();

@@ -97,9 +97,9 @@ namespace LR.Game
                     {
                         if (m == null || !seen.Add(m)) continue;
                         var tx = m.HasProperty("_MainTex") ? m.GetTexture("_MainTex") : null;
-                        if (tx != null && seen.Add(tx)) UnityEngine.Object.Destroy(tx);
+                        if (tx is Texture2D && seen.Add(tx)) GlbLoader.Free((Texture2D)tx);
                         var ex = m.HasProperty("_EmissionMap") ? m.GetTexture("_EmissionMap") : null;
-                        if (ex != null && seen.Add(ex)) UnityEngine.Object.Destroy(ex);
+                        if (ex is Texture2D && seen.Add(ex)) GlbLoader.Free((Texture2D)ex);
                         UnityEngine.Object.Destroy(m);
                     }
                 UnityEngine.Object.Destroy(t);

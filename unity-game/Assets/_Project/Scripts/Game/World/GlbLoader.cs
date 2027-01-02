@@ -27,6 +27,11 @@ namespace LR.Game
         static readonly HashSet<Texture2D> sharedRoad = new HashSet<Texture2D>();
         public static bool IsSharedRoad(Texture2D tex) => sharedRoad.Contains(tex);
 
+        // Calisirken GLB'den uretilen dokular. Sokak bosaltilirken YALNIZ bunlar silinir: pano, tabela, ufuk gibi
+        // proje dokulari silinirse bir daha yuklenmez ve sonraki yarista duz beyaz kalir.
+        static readonly HashSet<Texture2D> made = new HashSet<Texture2D>();
+        public static void Free(Texture2D tex) { if (tex != null && made.Remove(tex)) UnityEngine.Object.Destroy(tex); }
+
         public static IEnumerator Load(byte[] data, GlbOptions opt, Action<GameObject> done, Action<float> progress)
         {
             if (opt == null) opt = new GlbOptions();
@@ -65,19 +70,20 @@ namespace LR.Game
                 t.LoadImage(bytes, false);
                 t.wrapMode = TextureWrapMode.Repeat;
                 t.filterMode = FilterMode.Trilinear;
-                t.anisoLevel = 4;
                 if (opt.LowTextures && t.width > 512)
                 {
                     var small = Downscale(t, t.width / 2, t.height / 2);
                     UnityEngine.Object.Destroy(t);
                     t = small;
                 }
+                t.anisoLevel = GameSettings.QualityLevel >= 2 ? 8 : 4;      // kucultulen kopya da alir; yol ve cephe egik aciyla gorunur
                 // mip zinciri -> calisma zamaninda GPU sikistirmasi (bellek 4-8 kat azalir) -> GPU'ya gonder
                 t.Apply(true, false);
                 if (GameSettings.QualityLevel < 3 && t.width >= 256 && t.height >= 256 && (t.width % 4) == 0 && (t.height % 4) == 0)
                     t.Compress(GameSettings.QualityLevel >= 2);
                 t.Apply(false, true);
                 texs[i] = t;
+                made.Add(t);
                 tick();
                 yield return null;
             }
@@ -125,6 +131,7 @@ namespace LR.Game
                     if (surface != null)
                     {
                         sharedRoad.Add(surface);
+                        if (GameSettings.QualityLevel >= 2 && surface.anisoLevel < 8) surface.anisoLevel = 8;
                         baseTex = surface;
                     }
                 }
@@ -140,7 +147,7 @@ namespace LR.Game
 
             if (opt.World)
                 foreach (var image in texs)
-                    if (image != null && !usedImages.Contains(image)) UnityEngine.Object.Destroy(image);
+                    if (image != null && !usedImages.Contains(image)) Free(image);
 
             // ---- meshler (her primitive ayri alt-mesh)
             var meshPrims = new List<PrimData>[meshes.Count];
@@ -240,7 +247,7 @@ namespace LR.Game
             }
             if (!chunk)
             {
-                AddMesh(go, go.name, prims, null, 0, mats);
+                AddMesh(go, go.name, prims, null, 0, mats, opt.World);
                 return;
             }
             // parca anahtari: ucgen merkezinin z'si
@@ -252,11 +259,21 @@ namespace LR.Game
             {
                 var child = new GameObject(go.name + "_" + b);
                 child.transform.SetParent(go.transform, false);
-                AddMesh(child, child.name, prims, opt, b, mats);
+                AddMesh(child, child.name, prims, opt, b, mats, opt.World);
             }
         }
 
-        static void AddMesh(GameObject go, string name, List<PrimData> prims, GlbOptions chunkOpt, int bin, Material[] mats)
+        /// <summary>Dunyada golge dusuren parca mi? Duz zemin, ufuk ve kucuk suslemeler golge gecisine girmez.</summary>
+        static bool Casts(string name, List<Material> mats)
+        {
+            if (name.StartsWith("Backdrop", StringComparison.Ordinal)) return false;
+            // park halindeki araclar her zaman, agaclar yalniz HDR ayarinda golge dusurur
+            if (name.StartsWith("Extras", StringComparison.Ordinal) && !name.StartsWith("ExtrasPark", StringComparison.Ordinal) && GameSettings.QualityLevel < 3) return false;
+            foreach (var m in mats) if (m != null && !RoadMats.Contains(m.name)) return true;
+            return false;
+        }
+
+        static void AddMesh(GameObject go, string name, List<PrimData> prims, GlbOptions chunkOpt, int bin, Material[] mats, bool world)
         {
             var verts = new List<Vector3>(); var nrms = new List<Vector3>(); var uvs = new List<Vector2>();
             var subs = new List<List<int>>(); var subMats = new List<Material>();
@@ -298,7 +315,7 @@ namespace LR.Game
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.AddComponent<MeshRenderer>();
             mr.sharedMaterials = subMats.ToArray();
-            mr.shadowCastingMode = ShadowCastingMode.On;
+            mr.shadowCastingMode = world && !Casts(name, subMats) ? ShadowCastingMode.Off : ShadowCastingMode.On;
             mr.receiveShadows = true;
             mr.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
         }

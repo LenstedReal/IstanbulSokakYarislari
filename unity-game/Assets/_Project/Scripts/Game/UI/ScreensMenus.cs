@@ -7,28 +7,76 @@ using UnityEngine.UI;
 
 namespace LR.Game
 {
+    /// <summary>Menu ekranlarinin ortak yerlesim ve zemin parcalari.</summary>
+    static class MenuFx
+    {
+        public static readonly Color Soft = Pal.Hex("D5D9E1");     // gorsel ustundeki aciklama yazisi
+        public static readonly Color Off = Pal.Hex("8E95A3");      // kilitli oge yazisi
+
+        /// <summary>1080 boyunda icerik alani: 4:3 ekranda altta buyuk bosluk kalmaz, 16:9 ve geniste yer degismez.</summary>
+        public static RectTransform Block(RectTransform col)
+        {
+            var rt = UI.Rect(col, "Block");
+            var a = new Vector2(0.5f, 0.7f);
+            rt.anchorMin = a; rt.anchorMax = a; rt.pivot = a;
+            rt.sizeDelta = new Vector2(1920f, 1080f); rt.anchoredPosition = Vector2.zero;
+            return rt;
+        }
+
+        /// <summary>Cam panelin arkasina koyu zemin: arkadaki sahne yaziya karismaz.</summary>
+        public static void Back(Shape panel, float alpha)
+        {
+            Vector2 sz = panel.rectTransform.sizeDelta;
+            var b = UI.Box(panel.transform, "Back", Anc.C, 0, 0, sz.x - 8f, sz.y - 8f, Pal.A(UIX.Coal, alpha), 0f, 18f);
+            b.ChamferAll = true;
+            b.transform.SetAsFirstSibling();
+        }
+
+        /// <summary>Kart gorselinin altinda yazi zemini: altta duz koyu alan, ustunde yumusak gecis.</summary>
+        public static void TextShade(Transform p, float solid, float fade, float alpha)
+        {
+            var b = UIX.Shade(p, solid, alpha);
+            b.SetFill(new Color(0.03f, 0.03f, 0.045f, alpha));
+            var g = UIX.Shade(p, fade, alpha);
+            g.rectTransform.anchoredPosition = new Vector2(0f, solid);
+        }
+
+        /// <summary>Koyu kutu icinde simge: parlak gorselin ustunde de okunur.</summary>
+        public static void Chip(Transform p, Anc a, float x, float y, float size, string icon)
+        {
+            var b = UI.Box(p, "Chip", a, x, y, size, size, Pal.A(UIX.Coal, 0.78f), 0f, size * 0.18f);
+            b.Border = 1.5f; b.BorderColor = new Color(1f, 1f, 1f, 0.16f);
+            UI.Img(b.transform, "I", Anc.C, 0, 0, size * 0.70f, size * 0.70f, icon);
+        }
+    }
+
     public sealed class ScreenCollection : UIScreen
     {
         int _filter;
         RectTransform _grid;
         readonly List<Button> _tabs = new List<Button>();
         Text _summary;
+        Shape _sumFill;
 
         protected override void Build()
         {
-            UI.FullDim(Root, 0.42f);
-            UIX.Title(Root, "collection.title", 40, 104, 700);
-            _summary = UI.Label(Root, "Sum", Anc.TR, 40, 112, 700, 50, UI.FXB, 24, Pal.Grey, TextAnchor.MiddleRight);
+            UI.FullDim(Root, 0.58f);
+            var col = UIX.Center(Root);
+            UIX.Title(col, "collection.title", 40, 104, 700);
+            var sumBg = UI.Box(col, "SumBg", Anc.TR, 40, 172, 440, 10, new Color(1f, 1f, 1f, 0.16f), 4f);
+            _sumFill = UI.Box(sumBg.transform, "Fill", Anc.ML, 0, 0, 0, 10, UIX.Neon, 4f);
+            _summary = UI.Label(col, "Sum", Anc.TR, 40, 116, 700, 50, UI.FXB, 24, UIX.Snow, TextAnchor.MiddleRight);
             string[] f = { "filter.all", "B", "A", "S" };
             for (int i = 0; i < 4; i++)
             {
                 int k = i;
-                var b = UI.Button(Root, i == 0 ? f[0] : "", Anc.TL, 40 + i * 140, 172, 130, 56, UI.Btn.Tab, () => { _filter = k; Refresh(); }, 20, 12f);
+                var b = UI.Button(col, i == 0 ? f[0] : "", Anc.TL, 40 + i * 140, 172, 130, 56, UI.Btn.Tab, () => { _filter = k; _grid.anchoredPosition = Vector2.zero; Refresh(); }, 20, 12f);
                 if (i > 0) { var t = UI.Label(b.transform, "Label", Anc.C, 0, 0, 120, 50, UI.FBlack, 28, Color.white, TextAnchor.MiddleCenter); t.text = f[i]; UIX.ClassOnButton(b, f[i], 44); }
                 _tabs.Add(b);
             }
             ScrollRect sr;
-            _grid = UI.VScroll(Root, "Grid", Anc.TL, 40, 244, 1840, 800, out sr);
+            _grid = UI.VScroll(col, "Grid", Anc.TL, 40, 244, 1840, 800, out sr);
+            UI.Stretch((RectTransform)sr.transform, 40, 244, 40, 0);   // liste ekranin altina kadar uzar
         }
 
         public override void OnShow(object arg)
@@ -53,8 +101,9 @@ namespace LR.Game
                 int col = n % 4, row = n / 4;
                 n++;
                 var own = p.Find(c.Id);
-                var card = UIX.GlassPanel(_grid, "C_" + c.Id, Anc.TL, col * 462, row * 400, 446, 384, true);
+                var card = UIX.GlassPanel(_grid, "C_" + c.Id, Anc.TL, col * 464, row * 400, 448, 384, true);
                 if (own != null) UIX.Highlight(card, 2f, Pal.Green);
+                MenuFx.Back(card, 0.55f);   // vurgudan sonra: cocuk sirasi bozulmasin
                 UI.Box(card.transform, "Stripe", Anc.TC, 0, 8, 330, 4, Pal.ClassColor(c.Class), 3f);
                 UI.Img(card.transform, "Img", Anc.TC, 0, 16, 356, 200, UI.CarSprite(c.Id));   // kart duzeni: resim 16..216, ad 222..258, PR/fiyat 262..290, dugmeler 312..364
                 var nm = UI.Label(card.transform, "N", Anc.TL, 22, 222, 330, 36, UI.FBlack, 26, UIX.Snow); nm.text = c.Name;
@@ -63,7 +112,8 @@ namespace LR.Game
                 pr.text = Loc.T("collection.pr_range", c.StockPR, c.MaxPR);
                 if (own != null)
                 {
-                    var t = UI.L(card.transform, "garage.owned", Anc.BL, 24, 20, 196, 48, UI.FXB, 22, Pal.Green, TextAnchor.MiddleLeft, true);
+                    var t = UI.L(card.transform, "garage.owned", Anc.BL, 64, 22, 156, 48, UI.FXB, 22, Pal.Green, TextAnchor.MiddleLeft, true);
+                    UI.Img(card.transform, "Ok", Anc.BL, 24, 30, 32, 32, UIX.Icon("onay"));
                     string id0 = c.Id;
                     UI.Button(card.transform, "garage.view", Anc.BR, 24, 20, 196, 52, UI.Btn.Dark, () => UIRoot.I.Go("garage", id0), 20, 12f);
                 }
@@ -81,7 +131,8 @@ namespace LR.Game
                         cc.PriceCurrency == Currency.Event ? UI.Btn.Ghost : UI.Btn.Gold, () => ScreenGarage.BuyFlow(cc, Refresh), 20, 12f);
                 }
             }
-            _grid.sizeDelta = new Vector2(0, ((n + 3) / 4) * 400 + 20);
+            _grid.sizeDelta = new Vector2(0, ((n + 3) / 4) * 400 + 24);
+            _sumFill.rectTransform.sizeDelta = new Vector2(440f * p.Cars.Count / Mathf.Max(1, VehicleCatalog.All.Length), 10f);
             _summary.text = Loc.T("garage.count", p.Cars.Count, VehicleCatalog.All.Length, Mathf.RoundToInt(p.Cars.Count * 100f / VehicleCatalog.All.Length));
         }
     }
@@ -91,9 +142,11 @@ namespace LR.Game
         RectTransform _body;
         protected override void Build()
         {
-            UI.FullDim(Root, 0.42f);
-            UIX.Title(Root, "inventory.title", 40, 104, 700);
-            var pn = UIX.GlassPanel(Root, "Body", Anc.TL, 40, 176, 1840, 860);
+            UI.FullDim(Root, 0.58f);
+            var col = UIX.Center(Root);
+            UIX.Title(col, "inventory.title", 40, 104, 700);
+            var pn = UIX.GlassPanel(MenuFx.Block(col), "Body", Anc.TL, 40, 176, 1840, 860);
+            MenuFx.Back(pn, 0.6f);
             _body = UI.Stretch(UI.Rect(pn.transform, "Content"));   // temizlenen icerik kabi (cerceve korunur)
         }
 
@@ -115,9 +168,10 @@ namespace LR.Game
                 var c = UIX.GlassRow(_body, "Pc" + i, Anc.TL, 30 + (i % 4) * 450, 76 + (i / 4) * 130, 430, 116, UIX.Neon, 0.7f);
                 c.Border = 1.5f; c.BorderColor = new Color(1f, 1f, 1f, 0.12f);
                 UI.L(c.transform, "part." + i, Anc.TL, 20, 12, 300, 40, UI.FXB, 22, UIX.Snow, TextAnchor.MiddleLeft, true);
-                var n = UI.Label(c.transform, "N", Anc.BL, 20, 10, 300, 50, UI.FBlack, 40, p.ProCards[i] > 0 ? UIX.Snow : Pal.Grey2);
+                var n = UI.Label(c.transform, "N", Anc.BL, 20, 10, 300, 50, UI.FBlack, 40, p.ProCards[i] > 0 ? UIX.Snow : MenuFx.Off);
                 n.text = "x" + p.ProCards[i];
-                UI.Img(c.transform, "I", Anc.MR, 16, 0, 84, 84, UIX.First(UIX.PartIcon(i), "Icons/icon_disli"));
+                var pi = UI.Img(c.transform, "I", Anc.MR, 20, 0, 76, 76, UIX.First(UIX.PartIcon(i), "Icons/icon_disli"));
+                if (p.ProCards[i] <= 0 && pi.sprite != null) pi.color = new Color(1f, 1f, 1f, 0.35f);
             }
             UI.L(_body, "inventory.crates", Anc.TL, 30, 352, 800, 44, UI.FXB, 26, UIX.Neon, TextAnchor.MiddleLeft, true);
             for (int i = 0; i < 3; i++)
@@ -125,9 +179,10 @@ namespace LR.Game
                 int k = i;
                 var c = UIX.GlassRow(_body, "Cr" + i, Anc.TL, 30 + i * 600, 408, 580, 170, UIX.Neon, 0.7f);
                 c.Border = 1.5f; c.BorderColor = new Color(1f, 1f, 1f, 0.12f);
-                UIX.Badge(c.transform, "I", Anc.ML, 16, 0, 130, 130, UIX.CratePath(i), UIX.Icon("sandik", "Icons/icon_sandik"));
+                var ci = UIX.Badge(c.transform, "I", Anc.ML, 16, 0, 130, 130, UIX.CratePath(i), UIX.Icon("sandik", "Icons/icon_sandik"));
+                if (p.Crates[i] <= 0 && ci.sprite != null) ci.color = new Color(1f, 1f, 1f, 0.45f);
                 UI.L(c.transform, "crate." + i, Anc.TL, 160, 18, 400, 44, UI.FBlack, 28, UIX.Snow, TextAnchor.MiddleLeft, true);
-                var n = UI.Label(c.transform, "N", Anc.TL, 160, 62, 200, 44, UI.FBlack, 34, UIX.Gold); n.text = "x" + p.Crates[i];
+                var n = UI.Label(c.transform, "N", Anc.TL, 160, 62, 200, 44, UI.FBlack, 34, p.Crates[i] > 0 ? UIX.Gold : MenuFx.Off); n.text = "x" + p.Crates[i];
                 var b = UI.Button(c.transform, "crate.open", Anc.BR, 18, 18, 230, 60, UI.Btn.Gold, () => Popups.OpenCrate(k, Refresh), 22, 12f);
                 b.interactable = p.Crates[i] > 0;
             }
@@ -142,14 +197,14 @@ namespace LR.Game
                 card.rectTransform.anchorMin = new Vector2(0, 1); card.rectTransform.anchorMax = new Vector2(0, 1);
                 card.Border = oc.Id == p.SelectedCarId ? 2f : 1f; card.BorderColor = oc.Id == p.SelectedCarId ? Pal.Green : new Color(1, 1, 1, 0.12f);
                 UI.Img(card.transform, "I", Anc.TC, 0, 6, 266, 120, UI.CarSprite(oc.Id));
-                var nm = UI.Label(card.transform, "N", Anc.BL, 10, 6, 200, 36, UI.FXB, 18, Color.white); nm.text = info.Name;
-                var pr = UI.Label(card.transform, "PR", Anc.BR, 10, 6, 80, 36, UI.FBlack, 20, UIX.Gold, TextAnchor.MiddleRight); pr.text = Ledger.CarPR(p, oc.Id).ToString();
+                var nm = UI.Label(card.transform, "N", Anc.BL, 14, 6, 172, 36, UI.FXB, 18, Color.white); nm.text = info.Name;
+                var pr = UI.Label(card.transform, "PR", Anc.BR, 12, 6, 72, 36, UI.FBlack, 20, UIX.Gold, TextAnchor.MiddleRight); pr.text = Ledger.CarPR(p, oc.Id).ToString();
                 UIX.ClassBadge(card.transform, Anc.TR, 8, 8, 30, info.Class);
                 string id = oc.Id;
                 UI.Hit(card.rectTransform, () => { p.Select(id); Prog.Notify(); UIRoot.I.Go("garage", id); });
                 idx++;
             }
-            strip.sizeDelta = new Vector2(Mathf.Max(1780f, idx * 290f), 0);
+            strip.sizeDelta = new Vector2(Mathf.Max(1780f, idx * 290f - 14f), 0);
         }
     }
 
@@ -158,9 +213,10 @@ namespace LR.Game
         RectTransform _cards;
         protected override void Build()
         {
-            UI.FullDim(Root, 0.42f);
-            UIX.Title(Root, "modes.title", 40, 104, 900);
-            _cards = UI.Rect(Root, "Cards");
+            UI.FullDim(Root, 0.58f);
+            var col = UIX.Center(Root);
+            UIX.Title(col, "modes.title", 40, 104, 900);
+            _cards = UI.Rect(MenuFx.Block(col), "Cards");
             UI.Place(_cards, Anc.TL, 40, 186, 1840, 850);
         }
 
@@ -185,35 +241,36 @@ namespace LR.Game
             {
                 int k = i;
                 bool big = i == 0;
-                float w = big ? 580f : 406f, h = big ? 850f : 415f;
-                float x = big ? 0f : 600f + ((i - 1) % 3) * 417f, y = big ? 0f : ((i - 1) / 3) * 435f;
+                const float gap = 16f;
+                float w = big ? 580f : 404f, h = big ? 850f : 417f;
+                float x = big ? 0f : 580f + gap + ((i - 1) % 3) * (404f + gap), y = big ? 0f : ((i - 1) / 3) * (417f + gap);
+                bool closed = i == 6 && p.DailyTrialDay == SaveSystem.Today;
                 var c = UIX.GlassPanel(_cards, "M" + i, Anc.TL, x, y, w, h, true);
                 var art = UIX.CoverArt(c.transform, Arts[i], w, h, 6f);
                 if (art != null)
                 {
-                    UIX.Shade(art.transform.parent, big ? 420f : 270f, 0.97f);
+                    MenuFx.TextShade(art.transform.parent, big ? 300f : 166f, big ? 190f : 120f, 0.90f);
                     UIX.Shade(art.transform.parent, 120f, 0.55f, true);
                     UIX.FrameOverlay(c.transform, 5f);
                 }
                 else UIX.Shade(c.transform, 220f, 0.6f, false, 8f, 22f);
+                // kapali gunluk yaris: gorsel kararir, yazilar okunur kalir
+                if (closed) UI.Box(art != null ? art.transform.parent : c.transform, "Lock", Anc.C, 0, 0, w, h, new Color(0f, 0f, 0f, 0.55f), 0f, 18f);
                 if (big) UIX.Highlight(c, 2.5f, UIX.Neon, true);
-                UI.Img(c.transform, "I", Anc.TL, 24, 22, big ? 92 : 66, big ? 92 : 66, UIX.Icon(Icons[i])).raycastTarget = false;
-                UI.L(c.transform, Keys[i], Anc.BL, 28, big ? 232 : 124, w - 50f, big ? 70 : 50, UI.FBlack, big ? 56 : 32, UIX.Snow, TextAnchor.MiddleLeft, true);
+                MenuFx.Chip(c.transform, Anc.TL, 24, 24, big ? 92f : 66f, UIX.Icon(Icons[i]));
+                if (closed) MenuFx.Chip(c.transform, Anc.TR, 24, 24, 66f, UIX.Icon("kilit"));
+                UI.L(c.transform, Keys[i], Anc.BL, 28, big ? 232 : 124, w - 50f, big ? 70 : 50, UI.FBlack, big ? 56 : 32, closed ? MenuFx.Soft : UIX.Snow, TextAnchor.MiddleLeft, true);
                 UI.Box(c.transform, "Accent", Anc.BL, 30, big ? 222 : 118, big ? 120 : 70, 4, UIX.Neon, 3f);
-                var ds = UI.L(c.transform, Keys[i] + ".desc", Anc.BL, 28, big ? 166 : 74, w - 50f, 44, UI.FBold, big ? 24 : 18, UIX.Dim, TextAnchor.MiddleLeft);
+                var ds = UI.L(c.transform, Keys[i] + ".desc", Anc.BL, 28, big ? 166 : 74, w - 56f, 44, UI.FBold, big ? 24 : 19, MenuFx.Soft, TextAnchor.MiddleLeft);
                 ds.horizontalOverflow = HorizontalWrapMode.Wrap;
-                var info = UI.Label(c.transform, "Info", Anc.BL, 28, big ? 122 : 24, w - (big ? 50f : 60f), 44, UI.FXB, big ? 24 : 19, UIX.Neon);
+                var info = UI.Label(c.transform, "Info", Anc.BL, 28, big ? 122 : 24, w - 56f, 44, UI.FXB, big ? 24 : 20, closed ? MenuFx.Off : UIX.Neon);
                 info.text = Info(i, p);
                 if (big)
                 {
                     float full = w - 60f, done = p.CareerIndex >= Career.Count ? 1f : (p.CareerIndex * Career.Steps + p.CareerStep) / (float)Career.TotalRaces;
                     UI.Box(c.transform, "Rail", Anc.BL, 30, 106, full, 8, new Color(1f, 1f, 1f, 0.14f), 3f);
                     UI.Box(c.transform, "Fill", Anc.BL, 30, 106, Mathf.Max(6f, full * done), 8, UIX.Neon, 3f);
-                    UI.Button(c.transform, "garage.race", Anc.BL, 28, 24, full, 68, UI.Btn.Red, () => Pick(0), 32);
-                }
-                if (i == 6 && p.DailyTrialDay == SaveSystem.Today)
-                {
-                    var lk = UI.Box(c.transform, "Lock", Anc.C, 0, 0, w, h, new Color(0f, 0f, 0f, 0.55f), 0f, 18f); lk.raycastTarget = false;
+                    UI.Button(c.transform, "garage.race", Anc.BC, 0, 24, full, 68, UI.Btn.Red, () => Pick(0), 32);
                 }
                 UI.Hit(c.rectTransform, () => Pick(k));
             }
@@ -342,7 +399,8 @@ namespace LR.Game
         readonly List<Button> _tyreBtns = new List<Button>();
         Button _airBtn;
         int _tyre, _air, _hour;
-        Button _hourBtn;
+        Button _hourBtn, _start;
+        readonly List<GameObject> _ticks = new List<GameObject>();
         Text _weather, _modeT, _carT;
         // kariyerden gelindiyse kariyere, koleksiyondaki test surusunden gelindiyse koleksiyona doner
         public override string BackTo
@@ -357,18 +415,20 @@ namespace LR.Game
 
         protected override void Build()
         {
-            UI.FullDim(Root, 0.42f);
-            UIX.Title(Root, "map.title", 40, 104, 900);
-            _modeT = UI.Label(Root, "Mode", Anc.TR, 40, 112, 900, 50, UI.FXB, 24, UIX.Neon, TextAnchor.MiddleRight);
+            UI.FullDim(Root, 0.58f);
+            var col = UIX.Center(Root);
+            UIX.Title(col, "map.title", 40, 104, 900);
+            _modeT = UI.Label(col, "Mode", Anc.TR, 40, 112, 900, 50, UI.FXB, 24, UIX.Neon, TextAnchor.MiddleRight);
+            var blk = MenuFx.Block(col);
             for (int i = 0; i < Tracks.All.Length; i++)
             {
                 int k = i;
                 var t = Tracks.All[i];
-                var c = UIX.GlassPanel(Root, "T" + i, Anc.TL, 40 + i * 465, 186, 450, 560, true);
-                var art = UIX.CoverArt(c.transform, t.CardSprite, 450, 560, 6f);
+                var c = UIX.GlassPanel(blk, "T" + i, Anc.TL, 40 + i * 464, 186, 448, 560, true);
+                var art = UIX.CoverArt(c.transform, t.CardSprite, 448, 560, 6f);
                 if (art != null)
                 {
-                    UIX.Shade(art.transform.parent, 240f, 0.95f);
+                    MenuFx.TextShade(art.transform.parent, 142f, 130f, 0.88f);
                     UIX.FrameOverlay(c.transform, 5f);
                 }
                 else UIX.Shade(c.transform, 200f, 0.6f, false, 8f, 22f);
@@ -377,26 +437,35 @@ namespace LR.Game
                 _grips.Add(UI.Label(c.transform, "Grip", Anc.BL, 22, 26, 400, 44, UI.FXB, 22, Pal.Green));
                 UI.Hit(c.rectTransform, () => { _track = k; Refresh(); });
                 _cards.Add(c);
+                // secili pist: sag ustte onay kutusu
+                var tk = UI.Rect(c.transform, "Tick"); UI.Place(tk, Anc.TR, 22, 22, 60, 60);
+                MenuFx.Chip(tk, Anc.C, 0, 0, 60f, UIX.Icon("onay"));
+                _ticks.Add(tk.gameObject);
             }
-            UI.L(Root, "map.distance", Anc.BL, 40, 210, 400, 50, UI.FXB, 24, Pal.Grey, TextAnchor.MiddleLeft, true);
+            // secimler ve BASLA tek koyu panelde
+            MenuFx.Back(UIX.GlassPanel(blk, "Controls", Anc.BL, 40, 20, 1840, 298), 0.6f);
+            UI.Box(blk, "Div1", Anc.BL, 563, 52, 2, 234, new Color(1f, 1f, 1f, 0.12f));
+            UI.Box(blk, "Div2", Anc.BL, 1327, 52, 2, 234, new Color(1f, 1f, 1f, 0.12f));
+            UI.L(blk, "map.distance", Anc.BL, 70, 236, 400, 50, UI.FXB, 24, UIX.Dim, TextAnchor.MiddleLeft, true);
             for (int i = 0; i < 2; i++)
             {
                 int k = i;
-                var b = UI.Button(Root, i == 0 ? "map.d400" : "map.d800", Anc.BL, 40 + i * 260, 130, 240, 70, UI.Btn.Tab, () => { _dist = k; Refresh(); }, 21);
+                var b = UI.Button(blk, i == 0 ? "map.d400" : "map.d800", Anc.BL, 72 + i * 238, 152, 222, 70, UI.Btn.Tab, () => { _dist = k; Refresh(); }, 21);
                 _distBtns.Add(b);
             }
-            UI.L(Root, "map.tyre", Anc.BL, 600, 210, 300, 50, UI.FXB, 24, Pal.Grey, TextAnchor.MiddleLeft, true);
+            UI.L(blk, "map.tyre", Anc.BL, 592, 236, 300, 50, UI.FXB, 24, UIX.Dim, TextAnchor.MiddleLeft, true);
             for (int i = 0; i < 3; i++)
             {
                 int k = i;
-                _tyreBtns.Add(UI.Button(Root, "tyre." + i, Anc.BL, 600 + i * 240, 130, 226, 70, UI.Btn.Tab, () => { _tyre = k; Refresh(); }, 22));
+                _tyreBtns.Add(UI.Button(blk, "tyre." + i, Anc.BL, 594 + i * 238, 152, 222, 70, UI.Btn.Tab, () => { _tyre = k; Refresh(); }, 22));
             }
-            _weather = UI.Label(Root, "Weather", Anc.BL, 600, 46, 700, 60, UI.FXB, 22, Pal.Grey);   // BASLA butonuyla (sag alt) cakismaz
-            _airBtn = UI.Button(Root, "", Anc.BR, 40, 150, 254, 64, UI.Btn.Dark, () => { _air = (_air + 1) % Weather.Kinds; Refresh(); }, 20);
-            _hourBtn = UI.Button(Root, "", Anc.BR, 306, 150, 254, 64, UI.Btn.Dark, () => { _hour = (_hour + 1) % 4; Refresh(); }, 20);
-            if (_airBtn.transform.Find("Label") == null) UI.Label(_airBtn.transform, "Label", Anc.C, 0, 0, 500, 60, UI.FXB, 22, Color.white, TextAnchor.MiddleCenter);
-            _carT = UI.Label(Root, "Car", Anc.BL, 40, 46, 540, 60, UI.FXB, 24, Color.white);
-            UI.Button(Root, "map.start", Anc.BR, 40, 36, 520, 100, UI.Btn.Red, Go, 46);
+            _weather = UI.Label(blk, "Weather", Anc.BL, 592, 58, 710, 60, UI.FXB, 22, MenuFx.Soft);   // BASLA butonuyla (sag alt) cakismaz
+            _airBtn = UI.Button(blk, "", Anc.BR, 72, 194, 240, 64, UI.Btn.Dark, () => { _air = (_air + 1) % Weather.Kinds; Refresh(); }, 20);
+            _hourBtn = UI.Button(blk, "", Anc.BR, 328, 194, 240, 64, UI.Btn.Dark, () => { _hour = (_hour + 1) % 4; Refresh(); }, 20);
+            if (_airBtn.transform.Find("Label") == null) UI.Label(_airBtn.transform, "Label", Anc.C, 0, 0, 200, 56, UI.FXB, 20, Color.white, TextAnchor.MiddleCenter);
+            if (_hourBtn.transform.Find("Label") == null) UI.Label(_hourBtn.transform, "Label", Anc.C, 0, 0, 200, 56, UI.FXB, 20, Color.white, TextAnchor.MiddleCenter);
+            _carT = UI.Label(blk, "Car", Anc.BL, 70, 58, 470, 60, UI.FXB, 24, UIX.Snow);
+            _start = UI.Button(blk, "map.start", Anc.BR, 72, 66, 496, 100, UI.Btn.Red, Go, 46);
         }
 
         public override void OnShow(object arg)
@@ -407,13 +476,14 @@ namespace LR.Game
             _tyre = 0;
             _airBtn.gameObject.SetActive(_req.Mode == RaceMode.Test);
             _hourBtn.gameObject.SetActive(_req.Mode == RaceMode.Test);
+            ((RectTransform)_start.transform).anchoredPosition = new Vector2(-72f, _req.Mode == RaceMode.Test ? 66f : 119f);   // hava/saat yoksa ortada
             Refresh();
         }
         public override void OnHide() { Stage.I.HideGarageCar(false); }
 
         void Refresh()
         {
-            for (int i = 0; i < _cards.Count; i++) UIX.Highlight(_cards[i], i == _track ? 4f : 0f, UIX.Neon, true);
+            for (int i = 0; i < _cards.Count; i++) { UIX.Highlight(_cards[i], i == _track ? 4f : 0f, UIX.Neon, true); _ticks[i].SetActive(i == _track); }
             for (int i = 0; i < 2; i++) UI.SetStyle(_distBtns[i], i == _dist ? UI.Btn.TabOn : UI.Btn.Tab);
             for (int i = 0; i < _grips.Count; i++)
             {
@@ -468,7 +538,8 @@ namespace LR.Game
     /// <summary>Cevrimdisi kariyer: ustte semt semt yol haritasi, altta secili bolumun patronu ve dort yarisi.</summary>
     public sealed class ScreenCareer : UIScreen
     {
-        const float Node = 212f;
+        const float Node = 227f;      // seritte tam 8 bolum gorunur: kenarda yarim bolum kalmaz
+        const int Seen = 8;
         RectTransform _strip, _detail;
         Text _total;
         Shape _totalFill;
@@ -478,15 +549,20 @@ namespace LR.Game
         protected override void Build()
         {
             UI.FullDim(Root, 0.58f);
-            UIX.Title(Root, "career.title", 40, 104, 900);
-            UI.L(Root, "career.sub", Anc.TL, 70, 156, 900, 34, UI.FBold, 19, UIX.Dim);
-            _total = UI.Label(Root, "Total", Anc.TR, 40, 108, 700, 40, UI.FBlack, 26, UIX.Snow, TextAnchor.MiddleRight);
-            UI.Box(Root, "TotalBg", Anc.TR, 40, 156, 640, 12, new Color(1f, 1f, 1f, 0.14f), 4f).raycastTarget = false;
-            _totalFill = UI.Box(Root, "TotalFill", Anc.TR, 40, 156, 640, 12, UIX.Neon, 4f);
+            var col = UIX.Center(Root);
+            UIX.Title(col, "career.title", 40, 104, 900);
+            UI.L(col, "career.sub", Anc.TL, 70, 156, 900, 34, UI.FBold, 19, UIX.Dim);
+            _total = UI.Label(col, "Total", Anc.TR, 40, 108, 700, 40, UI.FBlack, 26, UIX.Snow, TextAnchor.MiddleRight);
+            UI.Box(col, "TotalBg", Anc.TR, 40, 156, 640, 12, new Color(1f, 1f, 1f, 0.14f), 4f).raycastTarget = false;
+            _totalFill = UI.Box(col, "TotalFill", Anc.TR, 40, 156, 640, 12, UIX.Neon, 4f);
             _totalFill.raycastTarget = false;
             ScrollRect sr;
-            _strip = UI.HScroll(Root, "Strip", Anc.TL, 40, 196, 1840, 236, out sr);
-            _detail = UI.Rect(Root, "Detail");
+            var blk = MenuFx.Block(col);
+            // duvar yazisi bolumlerin arkasindan gorunmesin
+            var sb = UI.Box(blk, "StripBg", Anc.TL, 40, 192, 1840, 244, Pal.A(UIX.Coal, 0.90f), 0f, 19f);
+            sb.ChamferAll = true; sb.Border = 1.5f; sb.BorderColor = new Color(1f, 1f, 1f, 0.14f);
+            _strip = UI.HScroll(blk, "Strip", Anc.TL, 52, 196, Seen * Node, 236, out sr);
+            _detail = UI.Rect(blk, "Detail");
             UI.Place(_detail, Anc.TL, 40, 446, 1840, 604);
         }
 
@@ -496,8 +572,7 @@ namespace LR.Game
             Stage.I.HideGarageCar(true);
             _sel = Mathf.Clamp(SaveSystem.P.CareerIndex, 0, Career.Count - 1);
             Refresh(true);
-            float w = Career.Count * Node;
-            _strip.anchoredPosition = new Vector2(-Mathf.Clamp(_sel * Node - 820f, 0f, Mathf.Max(0f, w - 1840f)), _strip.anchoredPosition.y);   // siradaki bolum ortada
+            _strip.anchoredPosition = new Vector2(-Mathf.Clamp(_sel - 3, 0, Mathf.Max(0, Career.Count - Seen)) * Node, _strip.anchoredPosition.y);   // siradaki bolum ortada
         }
         public override void OnHide() { Stage.I.HideGarageCar(false); }
 
@@ -512,24 +587,24 @@ namespace LR.Game
             _totalFill.rectTransform.anchoredPosition = new Vector2(-40f - 640f + Mathf.Max(12f, 640f * q), -156f);
             UI.Clear(_strip);
             // yol: gecilen kisim turuncu, kalan kisim soluk
-            UI.Box(_strip, "Road", Anc.TL, 92f, 92, (Career.Count - 1) * Node, 10, new Color(1f, 1f, 1f, 0.13f)).raycastTarget = false;
+            UI.Box(_strip, "Road", Anc.TL, Node * 0.5f, 92, (Career.Count - 1) * Node, 10, new Color(1f, 1f, 1f, 0.13f)).raycastTarget = false;
             float gone = Mathf.Min(Career.Count - 1, p.CareerIndex + p.CareerStep / (float)Career.Steps) * Node;
-            if (gone > 1f) UI.Box(_strip, "Gone", Anc.TL, 92f, 92, gone, 10, UIX.Neon).raycastTarget = false;
+            if (gone > 1f) UI.Box(_strip, "Gone", Anc.TL, Node * 0.5f, 92, gone, 10, UIX.Neon).raycastTarget = false;
             for (int i = 0; i < Career.Count; i++)
             {
                 int k = i;
                 var r = Career.Rivals[i];
                 bool done = i < p.CareerIndex, locked = i > p.CareerIndex, sel = i == _sel;
-                var c = UI.Box(_strip, "B" + i, Anc.TL, i * Node, 0, Node - 12f, 232, sel ? new Color(1f, 0.416f, 0.102f, 0.13f) : new Color(0f, 0f, 0f, 0f), 0f, 18f);
-                if (sel) { c.Border = 3f; c.BorderColor = UIX.Neon; }
+                var c = UI.Box(_strip, "B" + i, Anc.TL, i * Node + 6f, 2, Node - 12f, 232, sel ? new Color(1f, 0.416f, 0.102f, 0.13f) : new Color(0f, 0f, 0f, 0f), 0f, 18f);
+                if (sel) { c.ChamferAll = true; c.Border = 3f; c.BorderColor = UIX.Neon; }
                 float size = sel ? 138f : 116f;
                 Shape box;
                 var face = UIX.Avatar(c.transform, "Av", Anc.TC, 0, 97f - size * 0.5f, size, UIX.RivalPortrait(i), Pal.Hex("D8DDE6"), Pal.Hex("5B6270"), true, out box);
                 box.Border = 4f; box.BorderColor = done ? Pal.Green : (locked ? new Color(0.35f, 0.36f, 0.40f, 1f) : UIX.Neon);
-                if (face != null && locked) face.color = new Color(0.30f, 0.30f, 0.34f, 1f);
+                if (face != null && locked) face.color = new Color(0.40f, 0.40f, 0.45f, 1f);
                 if (done) UI.Img(c.transform, "Ok", Anc.TC, 52, 20, 36, 36, UIX.Icon("onay")).raycastTarget = false;
                 else if (locked) UI.Img(c.transform, "Lock", Anc.TC, 52, 20, 32, 32, UIX.Icon("kilit")).raycastTarget = false;
-                UI.Label(c.transform, "D", Anc.BC, 0, 34, Node - 20f, 28, UI.FBlack, 17, sel ? UIX.Neon : (locked ? Pal.Grey2 : UIX.Snow), TextAnchor.MiddleCenter).text = (i + 1) + " \u00B7 " + Loc.Upper(r.District);
+                UI.Label(c.transform, "D", Anc.BC, 0, 34, Node - 20f, 28, UI.FBlack, 18, sel ? UIX.Neon : (locked ? MenuFx.Off : UIX.Snow), TextAnchor.MiddleCenter).text = (i + 1) + " \u00B7 " + Loc.Upper(r.District);
                 int wonHere = done ? Career.Steps : (locked ? 0 : p.CareerStep);
                 for (int st = 0; st < Career.Steps; st++)
                     UI.Box(c.transform, "P" + st, Anc.BC, (st - 1.5f) * 34f, 16, 28, 7, st < wonHere ? (done ? Pal.Green : UIX.Neon) : new Color(1f, 1f, 1f, 0.16f), 3f).raycastTarget = false;
@@ -552,15 +627,17 @@ namespace LR.Game
                 var r = Career.Race(_sel, st);
                 bool done = chapterDone || (!chapterLocked && st < p.CareerStep), now = !chapterDone && !chapterLocked && st == p.CareerStep;
                 var c = UIX.GlassPanel(_detail, "S" + st, Anc.TL, st * (CW + Gap), 0, CW, 604, now);
+                MenuFx.Back(c, 0.55f);
                 if (now) UIX.Highlight(c, 3f, UIX.Neon, true);
                 UI.Label(c.transform, "T", Anc.TL, 22, 20, 240, 34, UI.FBlack, 24, now ? UIX.Neon : UIX.Dim).text = Loc.Upper(Loc.T("career.race", st + 1));
                 var car = UI.Img(c.transform, "Car", Anc.TC, 0, 62, 284, 166, UI.CarSprite(r.CarId));
                 if (chapterLocked) car.color = new Color(0.4f, 0.4f, 0.45f, 1f);
                 UI.Label(c.transform, "N", Anc.TL, 22, 240, 284, 36, UI.FBlack, 24, UIX.Snow).text = r.Name;
                 UI.Label(c.transform, "C", Anc.TL, 22, 276, 284, 30, UI.FBold, 18, UIX.Dim).text = VehicleCatalog.Get(r.CarId).Name.Replace("LR ", "") + "  \u00B7  " + Loc.T("pr.value", r.PR);
-                Facts(c.transform, 22, 320, r, _sel, st, done);
-                if (now) UI.Button(c.transform, "garage.race", Anc.BC, 0, 26, CW - 44, 78, UI.Btn.Red, () => GameFlow.LaunchCareer(), 30);
-                else if (done) UI.Button(c.transform, "career.again", Anc.BC, 0, 26, CW - 44, 64, UI.Btn.Dark, () => GameFlow.LaunchCareer(_sel, step), 22);
+                UI.Box(c.transform, "Div", Anc.TL, 22, 314, CW - 44f, 2, new Color(1f, 1f, 1f, 0.12f));
+                Facts(c.transform, 22, 332, r, _sel, st, done);
+                if (now) UI.Button(c.transform, "garage.race", Anc.BC, 0, 26, CW - 60, 72, UI.Btn.Red, () => GameFlow.LaunchCareer(), 30);
+                else if (done) UI.Button(c.transform, "career.again", Anc.BC, 0, 26, CW - 60, 72, UI.Btn.Dark, () => GameFlow.LaunchCareer(_sel, step), 22);
                 else UI.Img(c.transform, "Lock", Anc.BC, 0, 38, 54, 54, UIX.Icon("kilit"));
                 if (done) UI.Img(c.transform, "Ok", Anc.TR, 18, 18, 38, 38, UIX.Icon("onay"));
                 if (anim) SlideIn.Play(c.rectTransform, 0f, -70f, 0.05f * st, 0.30f);
@@ -569,7 +646,8 @@ namespace LR.Game
                 int step = Career.Steps - 1;
                 var r = Career.Race(_sel, step);
                 bool now = !chapterDone && !chapterLocked && p.CareerStep == step;
-                var c = UI.Box(_detail, "Boss", Anc.TL, BossX, 0, BossW, 604, Color.white, 0f, 22f);
+                var c = UI.Box(_detail, "Boss", Anc.TL, BossX, 0, BossW, 604, Color.white, 0f, 19f);
+                c.ChamferAll = true;
                 c.raycastTarget = true;
                 c.SetGradient(Pal.Hex(chapterLocked ? "1B1E27" : "5A2410", 0.97f), Pal.A(UIX.Coal, 0.97f));
                 c.Border = now ? 4f : 2f; c.BorderColor = chapterDone ? Pal.Green : (chapterLocked ? new Color(1f, 1f, 1f, 0.16f) : UIX.Neon);
@@ -584,26 +662,30 @@ namespace LR.Game
                 UI.Label(c.transform, "Cn", Anc.TL, 312, 146, BossW - 340f, 32, UI.FXB, 20, UIX.Dim).text = VehicleCatalog.Get(b.CarId).Name.Replace("LR ", "") + "  \u00B7  " + Loc.T("pr.value", Career.RivalPR(b));
                 var car = UI.Img(c.transform, "Car", Anc.TR, 30, 176, 450, 262, UI.CarSprite(b.CarId));
                 if (chapterLocked) car.color = new Color(0.45f, 0.45f, 0.5f, 1f);
-                Facts(c.transform, 34, 362, r, _sel, step, chapterDone);
+                Facts(c.transform, 34, 360, r, _sel, step, chapterDone);
                 if (b.GoldReward > 0) UI.Label(c.transform, "Gd", Anc.BR, 34, 122, 360, 36, UI.FBlack, 24, UIX.Gold, TextAnchor.MiddleRight).text = "+" + Loc.T("cur.gold.n", b.GoldReward);
-                if (now) UI.Button(c.transform, "career.challenge", Anc.BC, 0, 26, BossW - 68, 84, UI.Btn.Red, () => GameFlow.LaunchCareer(), 36);
-                else if (chapterDone) UI.Button(c.transform, "career.again", Anc.BC, 0, 30, BossW - 68, 70, UI.Btn.Dark, () => GameFlow.LaunchCareer(_sel, step), 24);
+                if (now) UI.Button(c.transform, "career.challenge", Anc.BC, 0, 26, BossW - 84, 80, UI.Btn.Red, () => GameFlow.LaunchCareer(), 36);
+                else if (chapterDone) UI.Button(c.transform, "career.again", Anc.BC, 0, 26, BossW - 84, 80, UI.Btn.Dark, () => GameFlow.LaunchCareer(_sel, step), 24);
                 else
                 {
                     UI.Img(c.transform, "Lock", Anc.BL, 34, 38, 54, 54, UIX.Icon("kilit"));
                     UI.L(c.transform, chapterLocked ? "career.lock_chapter" : "career.lock_boss", Anc.BL, 104, 42, BossW - 150f, 46, UI.FXB, 21, UIX.Dim);
                 }
+                if (_sel == Career.Count - 1)
+                {
+                    // son bolum notu: arac resminin alt kenarinda koyu serit
+                    var fb = UI.Box(c.transform, "Final", Anc.TR, 30, 400, 450, 38, Pal.A(UIX.Coal, 0.88f));
+                    UI.L(fb.transform, p.EventCarUnlocked ? "career.final_done" : "career.final", Anc.C, 0, 0, 426, 36, UI.FBlack, 20, UIX.Gold, TextAnchor.MiddleRight);
+                }
                 if (anim) SlideIn.Play(c.rectTransform, 120f, 0f, 0.10f, 0.34f);
             }
-            if (_sel == Career.Count - 1)
-                UI.L(_detail, p.EventCarUnlocked ? "career.final_done" : "career.final", Anc.TR, 20, 410, 480, 36, UI.FBlack, 22, UIX.Gold, TextAnchor.MiddleRight);
         }
 
         static void Facts(Transform t, float x, float y, CareerRace r, int boss, int step, bool done)
         {
             Line(t, x, y, "bayrak", Loc.T(Tracks.Get(GameFlow.CareerTrack(boss, step)).NameKey));
-            Line(t, x, y + 42f, r.Rule == RaceRule.NoNitro ? "nitro" : (r.Rule == RaceRule.Long ? "yaris" : (r.Rule == RaceRule.None ? "kronometre" : "uyari")), Loc.T(ScreenModes.RuleKey(r.Rule)));
-            Line(t, x, y + 84f, "nakit", Loc.T("cur.cash.n", Loc.Money(done ? r.Cash / 5 : r.Cash)));
+            Line(t, x, y + 44f, r.Rule == RaceRule.NoNitro ? "nitro" : (r.Rule == RaceRule.Long ? "yaris" : (r.Rule == RaceRule.None ? "kronometre" : "uyari")), Loc.T(ScreenModes.RuleKey(r.Rule)));
+            Line(t, x, y + 88f, "nakit", Loc.T("cur.cash.n", Loc.Money(done ? r.Cash / 5 : r.Cash)));
         }
 
         static void Line(Transform p, float x, float y, string icon, string text)

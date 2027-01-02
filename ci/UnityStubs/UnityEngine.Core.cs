@@ -1468,6 +1468,11 @@ namespace UnityEngine
         public static bool inFixedTimeStep => throw null;
     }
 
+    public sealed class DynamicGI
+    {
+        public static void UpdateEnvironment() { }
+    }
+
     public struct RefreshRate
     {
         public uint numerator;

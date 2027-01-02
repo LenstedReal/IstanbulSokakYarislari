@@ -27,17 +27,17 @@ namespace LR.Game
         protected override void Build()
         {
             UI.FullDim(Root, 0.5f).raycastTarget = false;
-            var col = UIX.Column(Root, 1860);
+            var col = MetaLay.Mid(Root, 1860);
             UI.Box(col, "Mark", Anc.TL, 16, 114, 12, 60, UIX.Neon, 18f);
             _carName = UI.Label(col, "Car", Anc.TL, 50, 104, 760, 50, UI.FBlack, 42, UIX.Snow);
             UI.L(col, "upgrade.title", Anc.TL, 50, 154, 600, 30, UI.FXB, 20, UIX.Neon, TextAnchor.MiddleLeft, true);
             bool icons = UIX.Has("Icons/set/" + PartIcons[0]);
-            var list = UIX.GlassPanel(col, "Parts", Anc.TL, 0, 200, 820, 720);
+            var list = UIX.GlassPanel(col, "Parts", Anc.TL, 0, 200, 820, 840);
             _listBox = list.rectTransform;
             for (int i = 0; i < 8; i++)
             {
                 int k = i;
-                var row = UIX.GlassRow(list.transform, "Row" + i, Anc.TL, 18, 16 + i * 87, 784, 80, UIX.Crimson);
+                var row = UIX.GlassRow(list.transform, "Row" + i, Anc.TL, 18, 18 + i * 102, 784, 92, UIX.Crimson);
                 if (icons) UI.Img(row.transform, "Ico", Anc.ML, 16, 0, 58, 58, "Icons/set/" + PartIcons[i]);
                 UI.L(row.transform, "part." + i, Anc.ML, icons ? 82 : 22, 0, icons ? 166 : 230, 70, UI.FXB, 20, UIX.Snow, TextAnchor.MiddleLeft, true);
                 var lv = UI.Label(row.transform, "Lv", Anc.ML, 258, 0, 84, 70, UI.FBlack, 24, UIX.Snow);
@@ -55,7 +55,7 @@ namespace LR.Game
                 _rows.Add(row); _rowLv.Add(lv); _pips.Add(pips); _proTags.Add(pros);
             }
 
-            var det = UIX.GlassPanel(col, "Detail", Anc.TR, 0, 120, 1010, 800);
+            var det = UIX.GlassPanel(col, "Detail", Anc.TR, 0, 120, 1010, 920);
             _detBox = det.rectTransform;
             _tabPerf = UI.Button(det.transform, "upgrade.tab_perf", Anc.TL, 28, 22, 260, 58, UI.Btn.TabOn, () => SetTab(0), 20, 12f);
             _tabDet = UI.Button(det.transform, "upgrade.tab_details", Anc.TL, 298, 22, 260, 58, UI.Btn.Tab, () => SetTab(1), 20, 12f);
@@ -66,7 +66,7 @@ namespace LR.Game
             _partName = UI.Label(det.transform, "Part", Anc.TL, icons ? 110 : 32, 100, icons ? 820 : 900, 56, UI.FBlack, 38, UIX.Snow);
             _partDesc = UI.Label(det.transform, "Desc", Anc.TL, 32, 154, 930, 64, UI.FBold, 21, Pal.Grey, TextAnchor.UpperLeft);
             _detail = UI.Rect(det.transform, "Rows");
-            UI.Place(_detail, Anc.TL, 32, 226, 936, 360);
+            UI.Place(_detail, Anc.TL, 32, 222, 936, 456);
             var prBox = UIX.GlassRow(det.transform, "PR", Anc.BL, 32, 130, 440, 90, UIX.Neon, 0.6f);
             UI.L(prBox.transform, "upgrade.pr", Anc.TL, 18, 8, 200, 30, UI.FBold, 18, Pal.Grey, TextAnchor.MiddleLeft, true);
             _prNow = UI.Label(prBox.transform, "Now", Anc.BL, 18, 6, 150, 50, UI.FBlack, 40, Color.white);
@@ -143,7 +143,7 @@ namespace LR.Game
 
             bool part = _tab == 0;   // DETAYLAR sekmesi parcayi degil araci anlatir: parca basligi yerine satirlar yukaridan baslar
             _partIcon.gameObject.SetActive(part); _partName.gameObject.SetActive(part); _partDesc.gameObject.SetActive(part);
-            UI.Place(_detail, Anc.TL, 32, part ? 192 : 96, 936, part ? 390 : 480);
+            UI.Place(_detail, Anc.TL, 32, part ? 222 : 98, 936, part ? 456 : 590);   // iki satirlik aciklama kartlara binmez
             UI.Clear(_detail);
             var a = CarStats.For(own.Id, own.Levels, own.Pro, own.ProSel);
             var b = CarStats.For(own.Id, next, nextPro, own.ProSel);
@@ -154,7 +154,7 @@ namespace LR.Game
                 Cell(1, "stat.z100", Loc.Sec(a.Z100) + " " + Loc.T("unit.sec"), Delta(a.Z100 - b.Z100, true));
                 Cell(2, "stat.top", Mathf.RoundToInt(GameSettings.SpeedValue(a.Top)) + " " + Loc.T(GameSettings.SpeedUnitKey), DeltaI(GameSettings.SpeedValue(b.Top) - GameSettings.SpeedValue(a.Top)));
                 Cell(3, "stat.hp", Mathf.RoundToInt(a.Hp) + " " + Loc.T("unit.hp"), DeltaI(b.Hp - a.Hp));
-                UI.L(_detail, maxed ? "pro.head" : "pro.locked", Anc.TL, 4, 236, 920, 28, UI.FXB, 18, maxed ? UIX.Neon : UIX.Dim, TextAnchor.MiddleLeft);
+                UI.L(_detail, maxed ? "pro.head" : "pro.locked", Anc.TL, 4, 274, 920, 30, UI.FXB, 18, maxed ? UIX.Neon : UIX.Dim, TextAnchor.MiddleLeft);
                 for (int k = 1; k <= 3; k++) ProCard(k, Ledger.HasPro(own, sel, k), own.ProSel[sel], maxed);
             }
             else
@@ -180,6 +180,7 @@ namespace LR.Game
             {
                 long cost = UpgradeMath.LevelCost(car.Class, lvNow);
                 _cost.text = Loc.Money(cost);
+                _cost.color = p.Cash < cost ? Pal.Red2 : UIX.Snow;   // jeton yetmiyorsa kirmizi
                 _upBtn.interactable = own.Subs[sel * 3 + _sub] < UpgradeMath.SubStages;
                 UI.SetLabel(_upBtn, "upgrade.do");
             }
@@ -208,13 +209,13 @@ namespace LR.Game
         /// <summary>Arac bilgisi satiri: ad, teknik deger, sagda oyuncunun anlayacagi aciklama.</summary>
         void Info(int i, string key, string val, string tip, string icon)
         {
-            var r = UIX.GlassRow(_detail, "I" + i, Anc.TL, 0, i * 68, 936, 62, Pal.A(UIX.Neon, i % 2 == 0 ? 0.9f : 0.45f), i % 2 == 0 ? 0.6f : 0.45f);
+            var r = UIX.GlassRow(_detail, "I" + i, Anc.TL, 0, i * 84, 936, 76, Pal.A(UIX.Neon, i % 2 == 0 ? 0.9f : 0.45f), i % 2 == 0 ? 0.6f : 0.45f);
             bool ic = UIX.Has("Icons/set/" + icon);
             if (ic) UI.Img(r.transform, "Ico", Anc.ML, 14, 0, 40, 40, "Icons/set/" + icon);
-            UI.L(r.transform, key, Anc.TL, 66, 5, 470, 22, UI.FXB, 16, UIX.Dim, TextAnchor.MiddleLeft, true);
-            var v = UI.Label(r.transform, "V", Anc.TL, 66, 26, 470, 32, UI.FBlack, 24, UIX.Snow, TextAnchor.MiddleLeft);
+            UI.L(r.transform, key, Anc.TL, 66, 9, 470, 24, UI.FXB, 17, UIX.Dim, TextAnchor.MiddleLeft, true);
+            var v = UI.Label(r.transform, "V", Anc.TL, 66, 34, 470, 34, UI.FBlack, 24, UIX.Snow, TextAnchor.MiddleLeft);
             v.text = val;
-            var d = UI.Label(r.transform, "Tip", Anc.MR, 16, 0, 392, 56, UI.FBold, 17, Pal.Grey, TextAnchor.MiddleLeft);
+            var d = UI.Label(r.transform, "Tip", Anc.MR, 16, 0, 380, 66, UI.FBold, 18, Pal.Grey, TextAnchor.MiddleLeft);
             d.horizontalOverflow = HorizontalWrapMode.Wrap;
             d.text = tip;
         }
@@ -223,7 +224,7 @@ namespace LR.Game
         void SubCard(int k, int stage)
         {
             bool on = k == _sub, full = stage >= UpgradeMath.SubStages;
-            var c = UIX.GlassRow(_detail, "Sub" + k, Anc.TL, k * 316, 0, 304, 100, on ? UIX.Neon : new Color(1f, 1f, 1f, 0.18f), on ? 0.9f : 0.5f);
+            var c = UIX.GlassRow(_detail, "Sub" + k, Anc.TL, k * 316, 0, 304, 108, on ? UIX.Neon : new Color(1f, 1f, 1f, 0.18f), on ? 0.9f : 0.5f);
             c.Border = on ? 2f : 1f; c.BorderColor = on ? UIX.Neon : new Color(1f, 1f, 1f, 0.10f);
             UI.L(c.transform, "sub." + (_sel * 3 + k), Anc.TL, 20, 8, 270, 32, UI.FXB, 20, UIX.Snow, TextAnchor.MiddleLeft, true);
             for (int i = 0; i < 4; i++)
@@ -240,7 +241,7 @@ namespace LR.Game
         /// <summary>Kisa olcum kutusu (2 x 2): ad, deger, yukseltince degisim.</summary>
         void Cell(int i, string key, string val, string delta)
         {
-            var r = UIX.GlassRow(_detail, "C" + i, Anc.TL, i % 2 * 474, 112 + (i >> 1) * 60, 462, 54, Pal.A(UIX.Neon, 0.6f), 0.5f);
+            var r = UIX.GlassRow(_detail, "C" + i, Anc.TL, i % 2 * 474, 122 + (i >> 1) * 74, 462, 66, Pal.A(UIX.Neon, 0.6f), 0.5f);
             UI.L(r.transform, key, Anc.ML, 18, 0, 170, 50, UI.FXB, 17, UIX.Dim, TextAnchor.MiddleLeft, true);
             UI.Label(r.transform, "V", Anc.ML, 188, 0, 170, 50, UI.FBlack, 24, UIX.Snow, TextAnchor.MiddleLeft).text = val;
             UI.Label(r.transform, "D", Anc.MR, 14, 0, 100, 50, UI.FBlack, 20, UIX.Neon, TextAnchor.MiddleRight).text = delta;
@@ -250,14 +251,14 @@ namespace LR.Game
         void ProCard(int v, bool has, int worn, bool ready)
         {
             bool on = worn == v, next = ready && !has;      // acilacak ayari oyuncu secer; ayni anda yalniz biri takilidir
-            var c = UIX.GlassRow(_detail, "Pro" + v, Anc.TL, (v - 1) * 316, 268, 304, 112, on ? UIX.Neon : new Color(1f, 1f, 1f, has ? 0.35f : 0.14f), on ? 0.95f : 0.5f);
+            var c = UIX.GlassRow(_detail, "Pro" + v, Anc.TL, (v - 1) * 316, 314, 304, 138, on ? UIX.Neon : new Color(1f, 1f, 1f, has ? 0.35f : 0.14f), on ? 0.95f : 0.5f);
             c.Border = on ? 2f : 1f; c.BorderColor = on ? UIX.Neon : new Color(1f, 1f, 1f, 0.10f);
             float al = has || next ? 1f : 0.45f;
             var lt = UI.Box(c.transform, "Lt", Anc.TL, 16, 14, 44, 44, on ? UIX.Neon : new Color(1f, 1f, 1f, 0.08f), 0f, 10f);
             UI.Label(lt.transform, "T", Anc.C, 0, 0, 44, 44, UI.FBlack, 26, on ? UIX.Coal : Pal.A(UIX.Snow, al), TextAnchor.MiddleCenter).text = ((char)('A' + v - 1)).ToString();
             UI.L(c.transform, "pro.name." + v, Anc.TL, 72, 10, 226, 28, UI.FBlack, 21, Pal.A(UIX.Snow, al), TextAnchor.MiddleLeft, true);
             UI.L(c.transform, on ? "pro.on" : (has ? "pro.wear" : (next ? "pro.open" : "pro.lock")), Anc.TL, 72, 36, 226, 22, UI.FXB, 15, on || next ? UIX.Neon : UIX.Dim, TextAnchor.MiddleLeft, true);
-            var t = UI.L(c.transform, "pro.tip." + v, Anc.TL, 16, 62, 278, 46, UI.FBold, 16, Pal.A(Pal.Grey, al), TextAnchor.UpperLeft);
+            var t = UI.L(c.transform, "pro.tip." + v, Anc.TL, 16, 66, 274, 64, UI.FBold, 17, Pal.A(Pal.Grey, al), TextAnchor.UpperLeft);
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             if (has) UI.Hit(c.rectTransform, () => Wear(on ? 0 : v));
             else if (next) UI.Hit(c.rectTransform, () => OpenPro(v));
@@ -311,6 +312,7 @@ namespace LR.Game
         RectTransform _grid, _strip;
         readonly List<Button> _tabs = new List<Button>();
         Text _hint;
+        GameObject _hintBox;
         Button _buy;
         string _pend;   // onizlenen, henuz alinmamis secim
         static readonly string[] Paints = { "", "#C4121F", "#7A0A12", "#E8E9EC", "#1B1E24", "#0F3D91", "#1E88E5", "#00B8D4", "#2C5E3A", "#7CB342", "#C8A13A", "#FF8A1F", "#FFD600", "#4A2B6B", "#9E9E9E", "#5D4037" };
@@ -331,15 +333,18 @@ namespace LR.Game
             {
                 int k = i;
                 _tabs.Add(UI.Button(Root, t[i], Anc.BC, (i - (t.Length - 1) * 0.5f) * 170f, 200, 162, 62, UI.Btn.Tab, () => { CancelPreview(); _tab = k; Refresh(); }, 15));
-                if (i < 2) UIX.ButtonIcon(_tabs[i], i == 0 ? "boya" : "jant");   // sekme ikonu: yazinin solunda
             }
             var pn = UIX.GlassPanel(Root, "Swatches", Anc.BC, 0, 20, 1860, 170);
             _strip = pn.rectTransform;
             _grid = UI.Rect(pn.transform, "Grid");
             UI.Place(_grid, Anc.TL, 24, 20, 1810, 130);
-            _hint = UI.Label(Root, "Hint", Anc.BR, 40, 280, 640, 50, UI.FBlack, 24, UIX.Snow, TextAnchor.MiddleRight);
-            UI.Shadow(_hint);
-            _buy = UI.Button(Root, "custom.apply", Anc.BR, 30, 276, 440, 66, UI.Btn.Gold, Buy, 24);
+            // fiyat ve UYGULA renk panelinin sag kenarina hizali (genis ekranda koseye kacmaz)
+            var mid = UIX.Center(Root, 1860);
+            var hb = UIX.NeonBox(mid, "HintBox", Anc.BR, 10, 280, 640, 56);
+            hb.raycastTarget = false;
+            _hintBox = hb.gameObject;
+            _hint = UI.Label(hb.transform, "Hint", Anc.C, 0, 0, 590, 48, UI.FBlack, 22, UIX.Snow, TextAnchor.MiddleCenter);
+            _buy = UI.Button(mid, "custom.apply", Anc.BR, 10, 276, 500, 72, UI.Btn.Gold, Buy, 24);
         }
 
         public override void OnShow(object arg)
@@ -363,7 +368,7 @@ namespace LR.Game
             var own = p.Find(p.SelectedCarId);
             if (own == null) return;
             _buy.gameObject.SetActive(_pend != null);
-            _hint.gameObject.SetActive(_pend == null);
+            _hintBox.SetActive(_pend == null);
             if (_pend != null)
             {
                 if (Owns(own, _tab, _pend)) UI.SetLabel(_buy, "custom.apply_free");
@@ -378,8 +383,9 @@ namespace LR.Game
                 for (int i = 0; i < cnt; i++)
                 {
                     int v = i;
+                    float ox = (1810f - (ride ? cnt * 232f - 12f : 132f + (cnt - 1) * 272f - 12f)) * 0.5f;   // kutular panelde ortali
                     float w = ride ? 220f : (i == 0 ? 120f : 260f);
-                    float x = ride ? i * 232f : (i == 0 ? 0f : 132f + (i - 1) * 272f);
+                    float x = ox + (ride ? i * 232f : (i == 0 ? 0f : 132f + (i - 1) * 272f));
                     var sw = UI.Box(_grid, "V" + i, Anc.ML, x, 0, w, 100, Pal.Hex("1D2029"), 0f, 12f);
                     Frame(sw, own, v.ToString());
                     if (ride)
@@ -396,10 +402,11 @@ namespace LR.Game
             string[] set = _tab == 0 ? Paints : (_tab == 1 ? Rims : (_tab == 2 ? Calipers : (_tab == 3 ? Aeros : (_tab == 7 ? Seats : (_tab == 8 ? Neons : Lights)))));
             long cost = CostOf(_tab);
             UI.SetKey(_hint, "custom.cost", Loc.T("cur.cash.n", Loc.Money(cost)));
+            float sx = (1810f - (set.Length * 112f - 12f)) * 0.5f;   // kutular panelde ortali
             for (int i = 0; i < set.Length; i++)
             {
                 string hex = set[i];
-                var sw = UI.Box(_grid, "S" + i, Anc.ML, i * 112, 0, 100, 100, hex == "" ? Pal.Hex("1D2029") : Pal.Hex(hex), 0f, 12f);
+                var sw = UI.Box(_grid, "S" + i, Anc.ML, sx + i * 112, 0, 100, 100, hex == "" ? Pal.Hex("1D2029") : Pal.Hex(hex), 0f, 12f);
                 Frame(sw, own, hex);
                 if (hex == "")
                 {
@@ -517,6 +524,10 @@ namespace LR.Game
             bool cur = Get(own, _tab) == v, pend = _pend == v;
             sw.Border = cur || pend ? 4f : (!Free(v) && Owns(own, _tab, v) ? 2.5f : 1.5f);
             sw.BorderColor = pend ? UIX.Neon : (cur ? UIX.Snow : (!Free(v) && Owns(own, _tab, v) ? UIX.Gold : new Color(1, 1, 1, 0.25f)));
+            if (!cur) return;
+            // takili olan acik renkte de belli olsun: koyu zeminli onay isareti
+            var ok = UI.Box(sw.transform, "Ok", Anc.TR, 6, 6, 30, 30, Pal.A(UIX.Coal, 0.9f), 0f, 7f);
+            UI.Img(ok.transform, "I", Anc.C, 0, 0, 22, 22, "Icons/set/onay");
         }
     }
 }

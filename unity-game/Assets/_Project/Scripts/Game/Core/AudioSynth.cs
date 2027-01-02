@@ -517,7 +517,7 @@ namespace LR.Game
         float MasterGain() { return Mathf.Max(0f, Volume) * GameSettings.Engine * SampleGain * _near; }
 
         AudioSource _own;
-        float _pan, _near = 1f, _dull;
+        float _pan, _panSet, _near = 1f, _dull;
         /// <summary>Rakibin sesi yerinden gelir: one gecince sag, geride kalinca sol kulak; uzaklastikca kisik ve bogulur.
         /// Oyuncunun motoru hep ortadadir.</summary>
         void Place(float dt)
@@ -537,6 +537,8 @@ namespace LR.Game
             }
             float k = 1f - Mathf.Exp(-dt * 8f);
             _pan = Mathf.Lerp(_pan, pan, k); _near = Mathf.Lerp(_near, near, k); _dull = Mathf.Lerp(_dull, dull, k);
+            if (Mathf.Abs(_pan - _panSet) < 0.002f) return;      // oyuncunun sesi ortada: her karede yazilmaz
+            _panSet = _pan;
             for (int i = 0; i < _all.Count; i++) _all[i].Src.panStereo = _pan;
             if (_shot != null) _shot.panStereo = _pan;
             if (_own == null) _own = GetComponent<AudioSource>();

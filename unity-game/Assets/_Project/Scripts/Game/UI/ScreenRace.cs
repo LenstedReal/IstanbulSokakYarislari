@@ -99,7 +99,7 @@ namespace LR.Game
             bb.Border = 2f; bb.BorderColor = Pal.Gold;
             UI.L(bb.transform, "race.keep_green", Anc.C, 0, 0, 620, 54, UI.FBlack, 28, Pal.Gold, TextAnchor.MiddleCenter, true);
             UI.L(_banner, "race.release_hint", Anc.TC, 0, 66, 900, 36, UI.FBold, 19, Color.white, TextAnchor.MiddleCenter);
-            _skip = UI.L(Root, "race.tap_skip", Anc.BC, 0, 424, 700, 40, UI.FXB, 22, new Color(1, 1, 1, 0.7f), TextAnchor.MiddleCenter, true);
+            _skip = UI.L(Root, "race.tap_skip", Anc.BC, 0, 56, 700, 40, UI.FXB, 22, new Color(1, 1, 1, 0.7f), TextAnchor.MiddleCenter, true);
 
             // devir saati
             var tach = UI.Rect(Root, "Tach"); UI.Place(tach, Anc.BC, 0, 10, 400, 400);

@@ -21,15 +21,17 @@ namespace LR.Game
 
         protected override void Build()
         {
-            UI.FullDim(Root, 0.62f).raycastTarget = false;
+            UI.FullDim(Root, 0.68f).raycastTarget = false;
             _title = UI.L(Root, "res.title", Anc.TC, 0, 30, 900, 44, UI.FBlack, 28, UIX.Dim, TextAnchor.MiddleCenter, true);
             // sonuc seridi: kazaninca turuncu, kaybedince sade koyu
             _band = UI.Box(Root, "Band", Anc.TC, 0, 84, 1240, 118, UIX.Neon, 44f);
             _big = UI.Label(_band.transform, "Big", Anc.C, 0, 0, 1140, 112, UI.FBlack, 84, UIX.Coal, TextAnchor.MiddleCenter);
             var t = UIX.GlassPanel(Root, "Table", Anc.C, -360, -24, 920, 560);
+            MenuFx.Back(t, 0.6f);
             _tableBox = t.rectTransform;
             _table = UI.Stretch(UI.Rect(t.transform, "Content"));   // temizlenen icerik kabi (cerceve korunur)
             var r = UIX.GlassPanel(Root, "Rewards", Anc.C, 470, -24, 700, 560);
+            MenuFx.Back(r, 0.6f);
             _rewardBox = r.rectTransform;
             _rewards = UI.Stretch(UI.Rect(r.transform, "Content"));
             // kaybedilen arac seridi (yalniz ruhsat kaybinda): solda arac, sagda geri alma dugmesi
@@ -162,13 +164,13 @@ namespace LR.Game
         /// <summary>Odul satiri: solda ikon (yeni ikon seti), anahtar ve deger.</summary>
         static Text RewardRow(RectTransform parent, string name, float y, float h, string icon, string label, out Text value)
         {
-            var row = UI.Rect(parent, name); UI.Place(row, Anc.TL, 30, y, 640, h);
+            var row = UIX.GlassRow(parent, name, Anc.TL, 24, y, 652, h, Pal.A(UIX.Neon, 0.45f), 0.6f).rectTransform;
             bool ic = !string.IsNullOrEmpty(icon) && UIX.Has(icon);
-            float isz = Mathf.Min(44f, h - 4f);
-            if (ic) UI.Img(row, "I", Anc.ML, 0, 0, isz, isz, icon);
-            var k = UI.Label(row, "K", Anc.ML, ic ? 54 : 0, 0, ic ? 370 : 424, h - 2f, UI.FXB, 20, UIX.Dim);
+            float isz = Mathf.Min(44f, h - 8f);
+            if (ic) UI.Img(row, "I", Anc.ML, 18, 0, isz, isz, icon);
+            var k = UI.Label(row, "K", Anc.ML, ic ? 74 : 24, 0, ic ? 340 : 390, h - 2f, UI.FXB, 20, UIX.Dim);
             k.text = label;
-            value = UI.Label(row, "V", Anc.MR, 0, 0, 210, h - 2f, UI.FBlack, 26, UIX.Snow, TextAnchor.MiddleRight);
+            value = UI.Label(row, "V", Anc.MR, 20, 0, 206, h - 2f, UI.FBlack, 26, UIX.Snow, TextAnchor.MiddleRight);
             return k;
         }
 
@@ -188,8 +190,8 @@ namespace LR.Game
                 return;
             }
             int rows = _r.Lines.Count + (_r.Gold > 0 ? 1 : 0) + 1;
-            float step = Mathf.Min(54f, (RowsBottom - RowsTop) / Mathf.Max(1, rows));
-            float rh = Mathf.Min(52f, step - 2f);
+            float step = Mathf.Min(72f, (RowsBottom - RowsTop) / Mathf.Max(1, rows));   // tablo satirlariyla ayni aralik
+            float rh = Mathf.Min(66f, step - 4f);
             foreach (var l in _r.Lines)
             {
                 string key = l.Key; string extra = null;
@@ -213,10 +215,23 @@ namespace LR.Game
                 SlideIn.Play((RectTransform)grow.transform.parent, 80f, 0f, 0.45f + 0.12f * n++, 0.3f);
                 y += step;
             }
-            Text xv;
-            var xrow = RewardRow(_rewards, "X", y, rh, "Icons/set/xp", Loc.Upper(Loc.T("res.xp")), out xv);
-            xv.text = "+" + _r.Xp + " XP";
-            SlideIn.Play((RectTransform)xrow.transform.parent, 80f, 0f, 0.45f + 0.12f * n, 0.3f);
+            if (rows == 1)
+            {
+                // yalniz tecrube varsa: panel ortasinda buyuk gosterim, bos alan kalmaz
+                var hero = UI.Rect(_rewards, "Hero"); UI.Place(hero, Anc.TC, 0, RowsTop + 20f, 652, 320);
+                UI.Img(hero, "I", Anc.TC, 0, 12, 128, 128, "Icons/set/xp");
+                UI.Label(hero, "V", Anc.TC, 0, 156, 620, 84, UI.FBlack, 64, UIX.Snow, TextAnchor.MiddleCenter).text = "+" + _r.Xp + " XP";
+                UI.Box(hero, "Line", Anc.TC, 0, 246, 120, 4, UIX.Neon, 3f);
+                UI.Label(hero, "K", Anc.TC, 0, 260, 620, 40, UI.FXB, 24, UIX.Dim, TextAnchor.MiddleCenter).text = Loc.Upper(Loc.T("res.xp"));
+                SlideIn.Play(hero, 0f, -50f, 0.45f, 0.3f);
+            }
+            else
+            {
+                Text xv;
+                var xrow = RewardRow(_rewards, "X", y, rh, "Icons/set/xp", Loc.Upper(Loc.T("res.xp")), out xv);
+                xv.text = "+" + _r.Xp + " XP";
+                SlideIn.Play((RectTransform)xrow.transform.parent, 80f, 0f, 0.45f + 0.12f * n, 0.3f);
+            }
             var tot = UI.Box(_rewards, "Total", Anc.BL, 34, 24, 632, 86, Color.white, 16f);
             tot.SetGradient(Pal.A(UIX.Neon, 0.30f), Pal.A(UIX.Neon, 0.12f));
             UI.Box(tot.transform, "Line", Anc.BC, -8f, 0, 632, 4, UIX.Neon);
@@ -224,6 +239,7 @@ namespace LR.Game
             UI.L(tot.transform, "res.total", Anc.ML, 94, 0, 230, 78, UI.FBlack, 26, UIX.Snow, TextAnchor.MiddleLeft, true);
             var tv = UI.Label(tot.transform, "V", Anc.MR, 26, 0, 290, 78, UI.FBlack, 44, UIX.Snow, TextAnchor.MiddleRight);
             long total = System.Math.Max(0, _r.TotalCash);
+            if (total == 0) tv.color = UIX.Dim;
             float dt = 0.45f + 0.12f * n + 0.25f;
             CountUp.Play(tv, total, dt, 0.8f);
             if (_r.Won && total > 0) CoinStream.Play(_rewards, new Vector2(600f, 120f), new Vector2(64f, 465f), 9, dt - 0.3f);

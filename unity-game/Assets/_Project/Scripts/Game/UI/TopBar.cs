@@ -20,7 +20,7 @@ namespace LR.Game
             var bg = UI.Box(root, "Bg", Anc.TL, 0, 0, 1920, 110, Color.white);
             bg.rectTransform.anchorMax = new Vector2(1, 1);
             bg.rectTransform.sizeDelta = new Vector2(0, 110);
-            bg.SetGradient(new Color(0.03f, 0.035f, 0.05f, 0.80f), new Color(0.03f, 0.035f, 0.05f, 0f));
+            bg.SetGradient(new Color(0.03f, 0.035f, 0.05f, 0.92f), new Color(0.03f, 0.035f, 0.05f, 0f));
             Bleed.On(bg.rectTransform, true, false);   // ust bant centik tarafina kadar uzar
 
             var back = UIX.NeonBox(root, "Back", Anc.TL, 26, 18, 84, 62);
@@ -40,16 +40,16 @@ namespace LR.Game
             _level = UI.Label(_left, "LevelT", Anc.TL, 12, 28, 60, 44, UI.FBlack, 32, UIX.Snow, TextAnchor.MiddleCenter);
 
             _name = UI.Label(_left, "Name", Anc.TL, 102, 12, 250, 38, UI.FBlack, 30, UIX.Snow);
-            _xp = UI.Label(_left, "XpT", Anc.TL, 358, 18, 190, 28, UI.FBold, 16, UIX.Dim, TextAnchor.MiddleLeft);
+            _xp = UI.Label(_left, "XpT", Anc.TL, 372, 17, 190, 28, UI.FBold, 18, UIX.Dim, TextAnchor.MiddleLeft);
             var xpBg = UI.Box(_left, "XpBg", Anc.TL, 104, 62, XpW, 7, new Color(1, 1, 1, 0.2f));
             _xpFill = UI.Box(xpBg.transform, "Fill", Anc.ML, 0, 0, 0, 7, UIX.Neon);
             // profil: elmas + isim alani
             UI.Hit(UI.Place(UI.Rect(_left, "ProfileHit"), Anc.TL, 0, 4, 352, 92), () => UIRoot.I.Go("profile"));
 
-            _league = UI.Label(_left, "League", Anc.TL, 366, 48, 170, 34, UI.FBold, 19, UIX.Dim);
+            _league = UI.Label(_left, "League", Anc.TL, 372, 48, 170, 34, UI.FBold, 19, UIX.Dim);
             _league.raycastTarget = true;
             UI.Hit(_league.rectTransform, () => UIRoot.I.Go("leagues"));
-            _vip = UI.Label(_left, "Rank", Anc.TL, 548, 48, 130, 34, UI.FBold, 19, UIX.Gold);
+            _vip = UI.Label(_left, "Rank", Anc.TL, 554, 48, 130, 34, UI.FBold, 19, UIX.Gold);
             _vip.raycastTarget = true;
             UI.Hit(_vip.rectTransform, () => UIRoot.I.Go("pass"));
 
