@@ -366,9 +366,33 @@ namespace LR.Game
             c.IdleSteer = Mathf.Abs(v) > 0.05f && s < BetArc ? side * 11f : 0f;
         }
 
-        // ---------- yaris
-        public void BeginRace(Transform player, Transform rival)
+        // ---------- kadraj gecisi: yeni kadraja sicramadan, hizlanip yavaslayarak gecilir
+        float _mixT = 1f, _mixDur = 0.5f, _mixFov;
+        Vector3 _mixPos;
+        Quaternion _mixRot = Quaternion.identity;
+
+        void StartMix(float dur)
         {
+            if (dur <= 0f) { _mixT = 1f; return; }
+            _mixPos = Cam.transform.position; _mixRot = Cam.transform.rotation; _mixFov = Cam.fieldOfView;
+            _mixT = 0f; _mixDur = dur;
+        }
+
+        void ApplyMix(float dt)
+        {
+            if (_mixT >= 1f) return;
+            _mixT = Mathf.Min(1f, _mixT + Mathf.Min(dt, 0.05f) / _mixDur);
+            float k = _mixT * _mixT * _mixT * (_mixT * (_mixT * 6f - 15f) + 10f);
+            var tr = Cam.transform;
+            tr.position = Vector3.Lerp(_mixPos, tr.position, k);
+            tr.rotation = Quaternion.Slerp(_mixRot, tr.rotation, k);
+            Cam.fieldOfView = Mathf.Lerp(_mixFov, Cam.fieldOfView, k);
+        }
+
+        // ---------- yaris
+        public void BeginRace(Transform player, Transform rival, float blend = 0f)
+        {
+            StartMix(blend);
             _follow = player; _rival = rival;
             _followX = 0f; _frameOff = 0f; _gapZoom = 0f;
             _trauma = 0f; _kick = 0f; _acc = 0f; _spdLast = 0f;
@@ -376,8 +400,9 @@ namespace LR.Game
             if (WorldManager.I != null) { WorldManager.I.Follow = Cam.transform; WorldManager.I.GarageClear(false); WorldManager.I.CameraSideClear(true); }
         }
 
-        public void Cinematic(Transform target, Vector3 fromOff, Vector3 toOff, Vector3 lookFrom, Vector3 lookTo, float dur, float fovA, float fovB)
+        public void Cinematic(Transform target, Vector3 fromOff, Vector3 toOff, Vector3 lookFrom, Vector3 lookTo, float dur, float fovA, float fovB, float blend = 0f)
         {
+            StartMix(blend);
             Mode = CamMode.Cinematic;
             _cinTarget = target; _cinFrom = fromOff; _cinTo = toOff; _cinLookFrom = lookFrom; _cinLookTo = lookTo;
             _cinT = 0f; _cinDur = Mathf.Max(0.1f, dur); _cinFovA = fovA; _cinFovB = fovB;
@@ -386,7 +411,9 @@ namespace LR.Game
         public void FinishShot(Transform target)
         {
             Mode = CamMode.Finish;
+            _mixT = 1f;
             _follow = target;
+            _finFov = Cam.fieldOfView; _finAge = 0f;
             // gecis o anki kadrajdan baslar: sicrama olmaz
             _finT = 0f;
             _finOff = Cam.transform.position - target.position;
@@ -423,8 +450,8 @@ namespace LR.Game
             {
                 case CamMode.Garage: UpdateGarage(dt); break;
                 case CamMode.Bet: UpdateBet(dt); break;
-                case CamMode.Cinematic: UpdateCinematic(Time.deltaTime); break;
-                case CamMode.RaceSide: UpdateRace(dt); break;
+                case CamMode.Cinematic: UpdateCinematic(Time.deltaTime); ApplyMix(dt); break;
+                case CamMode.RaceSide: UpdateRace(dt); ApplyMix(dt); break;
                 case CamMode.Finish: UpdateFinish(dt); break;
             }
         }
@@ -542,7 +569,7 @@ namespace LR.Game
             if (Post != null) Post.SpeedBlur = GameSettings.MotionBlur ? Mathf.Clamp01((speed - 30f) / 70f) * 0.22f : 0f;   // eskisinin ~%20'si: goz yormaz
         }
 
-        float _finT;
+        float _finT, _finFov, _finAge;
         Vector3 _finOff, _finLook;
 
         void UpdateFinish(float dt)
@@ -550,14 +577,18 @@ namespace LR.Game
             if (_follow == null) return;
             // yan takipten onden uc ceyrek aciya yumusak gecis: arac kadrajda kalir, duruncaya kadar birlikte gidilir
             Vector3 p = _follow.position;
-            _finT = Mathf.Clamp01(_finT + dt / 1.5f);
-            float k = _finT * _finT * (3f - 2f * _finT);
+            dt = Mathf.Min(dt, 0.05f);
+            _finT = Mathf.Clamp01(_finT + dt / 1.9f);
+            _finAge += dt;
+            float k = _finT * _finT * _finT * (_finT * (_finT * 6f - 15f) + 10f);
+            float drift = Mathf.Max(0f, _finAge - 1.4f);      // yerine oturunca kamera donmaz, cok yavas dolanir
             Vector3 off = Vector3.Lerp(_finOff, new Vector3(Mathf.Min(5.0f, 8.2f - p.x), 0.80f, 6.4f), k);
+            off = Quaternion.Euler(0f, -Mathf.Min(drift, 12f) * 1.6f, 0f) * off;
             Vector3 look = Vector3.Lerp(_finLook, new Vector3(0f, 0.72f, 0.5f), k);
             Cam.transform.position = p + off;
             Cam.transform.LookAt(p + look);
             ApplyShake(dt, 0f);
-            Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, Fov(38f), dt * 3f);
+            Cam.fieldOfView = Mathf.Lerp(_finFov, Fov(37f), k);
             if (Post != null) Post.SpeedBlur = Mathf.MoveTowards(Post.SpeedBlur, GameSettings.MotionBlur ? 0.06f : 0f, dt);
         }
     }

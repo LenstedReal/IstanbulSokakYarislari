@@ -82,7 +82,8 @@ namespace LR.Game
                 for (int k = 0; k < 8; k++) if (c.ProSel[k] > 0) anySel = true;
                 // 2.0 kaydi: acilmis pro ayarlar takili gelsin, guc kaybi olmasin
                 if (!anySel) for (int k = 0; k < 8; k++) c.ProSel[k] = c.Pro[k];
-                for (int k = 0; k < 8; k++) c.ProSel[k] = Mathf.Clamp(c.ProSel[k], 0, c.Pro[k]);
+                for (int k = 0; k < 8; k++) { c.ProSel[k] = Mathf.Clamp(c.ProSel[k], 0, UpgradeMath.ProTiers); if (c.ProSel[k] > 0 && !Ledger.HasPro(c, k, c.ProSel[k])) c.ProSel[k] = 0; }
+                c.Wear = Mathf.Clamp(c.Wear, 0, 100);
                 if (c.PaintHex == null) c.PaintHex = "";
                 if (c.RimHex == null) c.RimHex = "";
                 if (c.CaliperHex == null) c.CaliperHex = "";

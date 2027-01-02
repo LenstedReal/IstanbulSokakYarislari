@@ -15,6 +15,7 @@ namespace LR.Game
         public int WeatherPick = -1;     // test surusunde oyuncunun sectigi hava
         public int PartPick = -1;        // ve saat
         public string TestCarId;
+        public int Table;                // dort kisilik yarista masa: 0 sokak, 1 gece, 2 buyuk
         public bool Tutorial;
         public MapRequest(RaceMode m) { Mode = m; }
     }
@@ -29,6 +30,8 @@ namespace LR.Game
             Runner.StartCoroutine(ReturnCo(screen, arg));
         }
 
+        static bool _opened;      // acilis filmi uygulama basina bir kez
+
         static IEnumerator ReturnCo(string screen, object arg)
         {
             yield return UIRoot.I.FadeTo(1f, 0.2f);
@@ -36,17 +39,20 @@ namespace LR.Game
             Time.timeScale = 1f;
             GameSettings.KeepAwake(false);
             var loading = UIRoot.I.Get<ScreenLoading>("loading");
-            bool needTrack = WorldManager.I.Current == null || WorldManager.I.Current.Id != GarageTrack;
-            if (needTrack) UIRoot.I.Go("loading", "load.garage", false);
+            bool first = !_opened;      // oyun yeni acildi: yukleme boyunca acilis filmi oynar
+            bool needTrack = first || WorldManager.I.Current == null || WorldManager.I.Current.Id != GarageTrack;
+            if (needTrack) UIRoot.I.Go("loading", first ? "opening" : "load.garage", false);
             yield return UIRoot.I.FadeTo(0f, 0.15f);
+            while (!loading.FilmReady) yield return null;
+            _opened = true;
             Weather.Now = Weather.Default(Tracks.Get(GarageTrack));
             Weather.Part = DayPart.Night;
             yield return WorldManager.LoadTrack(GarageTrack, 400f, p => loading.SetProgress(p * 0.8f));
             var p0 = SaveSystem.P;
             yield return Stage.I.ShowGarageCar(p0.SelectedCarId, p0.Find(p0.SelectedCarId));
             loading.SetProgress(1f);
-            // cubuk dolsun ve farlar parlasin (en cok 1,6 sn), sonra garaj turuncu panjurla acilir
-            if (needTrack) for (float w = 0f; w < 1.6f && !loading.Done; w += Time.unscaledDeltaTime) yield return null;
+            // film bitsin / cubuk dolsun, sonra garaj turuncu panjurla acilir
+            if (needTrack) for (float w = 0f; w < (first ? 14f : 3.4f) && !loading.Done; w += Time.unscaledDeltaTime) yield return null;
             if (needTrack) yield return UIRoot.I.Shutter(true);
             Stage.I.EnterGarage();
             AudioSynth.I.Music(true);
@@ -78,7 +84,7 @@ namespace LR.Game
                         break;
                     }
                 case RaceMode.FourP:
-                    s.Bet = FourPFee(car.Class);
+                    s.Bet = FourPFee(car.Class, req.Table);
                     if (p.Cash < s.Bet) { UIRoot.I.TxError(TxResult.NotEnoughCash); ReturnToGarage(); return; }
                     for (int i = 0; i < 3; i++)
                     {
@@ -86,7 +92,7 @@ namespace LR.Game
                         RaceEntry e = null;
                         for (int tryN = 0; tryN < 24; tryN++)
                         {
-                            e = RaceController.MatchRival(me.PR, car.Class, seed + i * 31 + tryN * 977, 0.48f + i * 0.08f);
+                            e = RaceController.MatchRival(me.PR, car.Class, seed + i * 31 + tryN * 977, 0.48f + i * 0.08f + req.Table * 0.09f);      // buyuk masada rakipler daha usta
                             bool clash = false;
                             foreach (var o in s.Entries)
                                 if (o.Name == e.Name || (!o.Player && o.CarId == e.CarId && o.Look != null && o.Look.PaintHex == e.Look.PaintHex)) clash = true;
@@ -170,6 +176,13 @@ namespace LR.Game
         public static long FourPFee(CarClass c)
         {
             switch (c) { case CarClass.S: return 60000; case CarClass.A: return 25000; default: return 8000; }
+        }
+
+        /// <summary>Masanin giris ucreti: 1, 2,5 ya da 6 kat.</summary>
+        public static long FourPFee(CarClass c, int table)
+        {
+            long f = FourPFee(c);
+            return table >= 2 ? f * 6 : (table == 1 ? f * 5 / 2 : f);
         }
 
         public static long BetLimit(CarClass c)

@@ -272,6 +272,41 @@ namespace LR.Game
             }
         }
 
+        /// <summary>Dort kisilik yaris: uc masadan biri secilir; giris ve odeme yarisa girmeden gorunur.</summary>
+        static readonly string[] Tables = { "fourp.table0", "fourp.table1", "fourp.table2" };
+
+        void PickTable()
+        {
+            var p = SaveSystem.P;
+            var cls = VehicleCatalog.Get(p.SelectedCarId).Class;
+            GameObject h;
+            var box = UIRoot.I.Popup(1320, 640, "fourp.title", out h);
+            for (int i = 0; i < 3; i++)
+            {
+                int t = i;
+                long fee = GameFlow.FourPFee(cls, t);
+                bool can = p.Cash >= fee;
+                var c = UIX.GlassRow(box, "T" + i, Anc.TL, 44 + i * 416, 112, 400, 424, i == 2 ? UIX.Gold : UIX.Neon, 0.9f);
+                UI.L(c.transform, Tables[i], Anc.TC, 0, 24, 360, 44, UI.FBlack, 30, i == 2 ? UIX.Gold : UIX.Snow, TextAnchor.MiddleCenter, true);
+                Row(c.transform, 96, "fourp.fee", fee, UIX.Snow);
+                Row(c.transform, 158, "fourp.first", Rewards.BetPayout(BetMode.FourWinnerShare, fee, 1), UIX.Gold);
+                Row(c.transform, 220, "fourp.second", Rewards.BetPayout(BetMode.FourWinnerShare, fee, 2), UIX.Dim);
+                UI.Button(c.transform, can ? "fourp.join" : "fourp.short", Anc.BC, 0, 28, 344, 84, can ? UI.Btn.Gold : UI.Btn.Dark, () =>
+                {
+                    if (SaveSystem.P.Cash < fee) { UIRoot.I.TxError(TxResult.NotEnoughCash); return; }
+                    UIRoot.I.ClosePopup(h);
+                    UIRoot.I.Go("map", new MapRequest(RaceMode.FourP) { Table = t });
+                }, 28);
+            }
+            UI.L(box, "bet.note", Anc.BC, 0, 34, 1200, 36, UI.FBold, 18, UIX.Dim, TextAnchor.MiddleCenter);
+        }
+
+        static void Row(Transform t, float y, string key, long v, Color c)
+        {
+            UI.L(t, key, Anc.TL, 28, y, 170, 40, UI.FBold, 20, UIX.Dim);
+            UI.Label(t, "V" + y, Anc.TR, 24, y, 210, 40, UI.FBlack, 24, c, TextAnchor.MiddleRight).text = Loc.Money(v);
+        }
+
         void Pick(int i)
         {
             var p = SaveSystem.P;
@@ -283,7 +318,7 @@ namespace LR.Game
                     {
                         long fee = GameFlow.FourPFee(VehicleCatalog.Get(p.SelectedCarId).Class);
                         if (p.Cash < fee) { UIRoot.I.TxError(TxResult.NotEnoughCash); return; }
-                        UIRoot.I.Go("map", new MapRequest(RaceMode.FourP));
+                        PickTable();
                         break;
                     }
                 case 3: UIRoot.I.Go("map", new MapRequest(RaceMode.Quick)); break;
@@ -430,21 +465,29 @@ namespace LR.Game
     }
 
     /// <summary>Kariyer: ustte 15 bolum seridi, altta secili bolumun patronu ve dort yarisi.</summary>
+    /// <summary>Cevrimdisi kariyer: ustte semt semt yol haritasi, altta secili bolumun patronu ve dort yarisi.</summary>
     public sealed class ScreenCareer : UIScreen
     {
+        const float Node = 212f;
         RectTransform _strip, _detail;
+        Text _total;
+        Shape _totalFill;
         int _sel;
         public override string BackTo { get { return "modes"; } }
 
         protected override void Build()
         {
-            UI.FullDim(Root, 0.42f);
-            UIX.Title(Root, "career.title", 40, 104, 1000);
-            UI.L(Root, "career.sub", Anc.TR, 40, 116, 820, 40, UI.FBold, 20, UIX.Dim, TextAnchor.MiddleRight);
+            UI.FullDim(Root, 0.58f);
+            UIX.Title(Root, "career.title", 40, 104, 900);
+            UI.L(Root, "career.sub", Anc.TL, 70, 156, 900, 34, UI.FBold, 19, UIX.Dim);
+            _total = UI.Label(Root, "Total", Anc.TR, 40, 108, 700, 40, UI.FBlack, 26, UIX.Snow, TextAnchor.MiddleRight);
+            UI.Box(Root, "TotalBg", Anc.TR, 40, 156, 640, 12, new Color(1f, 1f, 1f, 0.14f), 4f).raycastTarget = false;
+            _totalFill = UI.Box(Root, "TotalFill", Anc.TR, 40, 156, 640, 12, UIX.Neon, 4f);
+            _totalFill.raycastTarget = false;
             ScrollRect sr;
-            _strip = UI.HScroll(Root, "Strip", Anc.TL, 40, 178, 1840, 244, out sr);
+            _strip = UI.HScroll(Root, "Strip", Anc.TL, 40, 196, 1840, 236, out sr);
             _detail = UI.Rect(Root, "Detail");
-            UI.Place(_detail, Anc.TL, 40, 440, 1840, 610);
+            UI.Place(_detail, Anc.TL, 40, 446, 1840, 604);
         }
 
         public override void OnShow(object arg)
@@ -452,93 +495,121 @@ namespace LR.Game
             Stage.I.EnterGarage();
             Stage.I.HideGarageCar(true);
             _sel = Mathf.Clamp(SaveSystem.P.CareerIndex, 0, Career.Count - 1);
-            Refresh();
-            float w = Career.Count * 196f;
-            _strip.anchoredPosition = new Vector2(-Mathf.Clamp(_sel * 196f - 820f, 0f, Mathf.Max(0f, w - 1840f)), _strip.anchoredPosition.y);   // siradaki bolum ortada
+            Refresh(true);
+            float w = Career.Count * Node;
+            _strip.anchoredPosition = new Vector2(-Mathf.Clamp(_sel * Node - 820f, 0f, Mathf.Max(0f, w - 1840f)), _strip.anchoredPosition.y);   // siradaki bolum ortada
         }
         public override void OnHide() { Stage.I.HideGarageCar(false); }
 
-        void Refresh()
+        void Refresh(bool anim = false)
         {
             var p = SaveSystem.P;
+            int won = Mathf.Min(Career.TotalRaces, p.CareerIndex * Career.Steps + (p.CareerIndex < Career.Count ? p.CareerStep : 0));
+            _total.text = Loc.T("career.total", won, Career.TotalRaces);
+            float q = won / (float)Career.TotalRaces;
+            _totalFill.gameObject.SetActive(won > 0);
+            _totalFill.rectTransform.sizeDelta = new Vector2(Mathf.Max(12f, 640f * q), 12f);
+            _totalFill.rectTransform.anchoredPosition = new Vector2(-40f - 640f + Mathf.Max(12f, 640f * q), -156f);
             UI.Clear(_strip);
+            // yol: gecilen kisim turuncu, kalan kisim soluk
+            UI.Box(_strip, "Road", Anc.TL, 92f, 92, (Career.Count - 1) * Node, 10, new Color(1f, 1f, 1f, 0.13f)).raycastTarget = false;
+            float gone = Mathf.Min(Career.Count - 1, p.CareerIndex + p.CareerStep / (float)Career.Steps) * Node;
+            if (gone > 1f) UI.Box(_strip, "Gone", Anc.TL, 92f, 92, gone, 10, UIX.Neon).raycastTarget = false;
             for (int i = 0; i < Career.Count; i++)
             {
                 int k = i;
                 var r = Career.Rivals[i];
                 bool done = i < p.CareerIndex, locked = i > p.CareerIndex, sel = i == _sel;
-                var c = UI.Box(_strip, "B" + i, Anc.TL, i * 196, 6, 184, 230, Color.white, 0f, 18f);
-                c.SetGradient(Pal.Hex(sel ? "33200F" : "1B1E27", 0.96f), Pal.A(UIX.Coal, 0.96f));
-                c.Border = sel ? 4f : 2f;
-                c.BorderColor = sel ? UIX.Neon : (done ? Pal.A(Pal.Green, 0.55f) : new Color(1f, 1f, 1f, 0.12f));
+                var c = UI.Box(_strip, "B" + i, Anc.TL, i * Node, 0, Node - 12f, 232, sel ? new Color(1f, 0.416f, 0.102f, 0.13f) : new Color(0f, 0f, 0f, 0f), 0f, 18f);
+                if (sel) { c.Border = 3f; c.BorderColor = UIX.Neon; }
+                float size = sel ? 138f : 116f;
                 Shape box;
-                var face = UIX.Avatar(c.transform, "Av", Anc.TC, 0, 14, 134, UIX.RivalPortrait(i), Pal.Hex("D8DDE6"), Pal.Hex("5B6270"), true, out box);
-                if (face != null && locked) face.color = new Color(0.34f, 0.34f, 0.38f, 1f);
-                UI.Label(c.transform, "No", Anc.TL, 10, 8, 50, 34, UI.FBlack, 26, sel ? UIX.Neon : UIX.Snow).text = (i + 1).ToString();
-                var nm = UI.Label(c.transform, "N", Anc.BC, 0, 30, 172, 44, UI.FBlack, 17, locked ? Pal.Grey2 : UIX.Snow, TextAnchor.MiddleCenter);
-                nm.horizontalOverflow = HorizontalWrapMode.Wrap;
-                nm.text = r.Name;
-                // dort yarisin ilerlemesi
-                int won = done ? Career.Steps : (locked ? 0 : p.CareerStep);
+                var face = UIX.Avatar(c.transform, "Av", Anc.TC, 0, 97f - size * 0.5f, size, UIX.RivalPortrait(i), Pal.Hex("D8DDE6"), Pal.Hex("5B6270"), true, out box);
+                box.Border = 4f; box.BorderColor = done ? Pal.Green : (locked ? new Color(0.35f, 0.36f, 0.40f, 1f) : UIX.Neon);
+                if (face != null && locked) face.color = new Color(0.30f, 0.30f, 0.34f, 1f);
+                if (done) UI.Img(c.transform, "Ok", Anc.TC, 52, 20, 36, 36, UIX.Icon("onay")).raycastTarget = false;
+                else if (locked) UI.Img(c.transform, "Lock", Anc.TC, 52, 20, 32, 32, UIX.Icon("kilit")).raycastTarget = false;
+                UI.Label(c.transform, "D", Anc.BC, 0, 34, Node - 20f, 28, UI.FBlack, 17, sel ? UIX.Neon : (locked ? Pal.Grey2 : UIX.Snow), TextAnchor.MiddleCenter).text = (i + 1) + " \u00B7 " + Loc.Upper(r.District);
+                int wonHere = done ? Career.Steps : (locked ? 0 : p.CareerStep);
                 for (int st = 0; st < Career.Steps; st++)
-                    UI.Box(c.transform, "P" + st, Anc.BL, 28 + st * 33, 14, 28, 7, st < won ? (done ? Pal.Green : UIX.Neon) : new Color(1f, 1f, 1f, 0.16f), 3f);
-                UI.Hit(c.rectTransform, () => { if (_sel == k) return; _sel = k; Refresh(); });
+                    UI.Box(c.transform, "P" + st, Anc.BC, (st - 1.5f) * 34f, 16, 28, 7, st < wonHere ? (done ? Pal.Green : UIX.Neon) : new Color(1f, 1f, 1f, 0.16f), 3f).raycastTarget = false;
+                UI.Hit(c.rectTransform, () => { if (_sel == k) return; _sel = k; Refresh(true); });
             }
-            _strip.sizeDelta = new Vector2(Career.Count * 196f, 0f);
-            Detail(p);
+            _strip.sizeDelta = new Vector2(Career.Count * Node, 0f);
+            Detail(p, anim);
         }
 
-        void Detail(PlayerProfile p)
+        void Detail(PlayerProfile p, bool anim)
         {
             UI.Clear(_detail);
             var b = Career.Rivals[_sel];
             bool chapterDone = _sel < p.CareerIndex, chapterLocked = _sel > p.CareerIndex;
-            // sol: patron
-            var left = UIX.GlassPanel(_detail, "Boss", Anc.TL, 0, 0, 470, 610, false);
-            Shape box;
-            UIX.Avatar(left.transform, "Av", Anc.TC, 0, 26, 300, UIX.RivalPortrait(_sel), Pal.Hex("D8DDE6"), Pal.Hex("5B6270"), true, out box);
-            box.BorderColor = UIX.Neon;
-            UI.Label(left.transform, "Ch", Anc.TC, 0, 338, 420, 30, UI.FBold, 19, UIX.Neon, TextAnchor.MiddleCenter).text = Loc.T("career.chapter", _sel + 1, Loc.Upper(b.District));
-            UI.Label(left.transform, "Nm", Anc.TC, 0, 368, 440, 52, UI.FBlack, 34, UIX.Snow, TextAnchor.MiddleCenter).text = b.Name;
-            UI.Img(left.transform, "Car", Anc.BL, 24, 26, 220, 130, UI.CarSprite(b.CarId));
-            UI.Label(left.transform, "Cn", Anc.BR, 24, 112, 200, 34, UI.FXB, 20, UIX.Snow, TextAnchor.MiddleRight).text = VehicleCatalog.Get(b.CarId).Name.Replace("LR ", "");
-            UI.Label(left.transform, "Pr", Anc.BR, 24, 78, 200, 34, UI.FBlack, 24, UIX.Neon, TextAnchor.MiddleRight).text = Loc.T("pr.value", Career.RivalPR(b));
-            if (b.GoldReward > 0) UI.Label(left.transform, "Gd", Anc.BR, 24, 40, 200, 34, UI.FXB, 20, UIX.Gold, TextAnchor.MiddleRight).text = "+" + Loc.T("cur.gold.n", b.GoldReward);
-
-            // sag: dort yaris, aralarinda yol cizgisi
-            const float CW = 326f, Gap = 16f, X0 = 490f;
-            UI.Box(_detail, "Road", Anc.TL, X0 + 20, 296, 1310, 6, new Color(1f, 1f, 1f, 0.10f));
-            for (int st = 0; st < Career.Steps; st++)
+            // uc ekip yarisi solda, patron sagda buyuk kartta
+            const float CW = 322f, Gap = 14f, BossX = 3f * (CW + Gap), BossW = 1840f - BossX;
+            for (int st = 0; st < Career.Steps - 1; st++)
             {
                 int step = st;
                 var r = Career.Race(_sel, st);
                 bool done = chapterDone || (!chapterLocked && st < p.CareerStep), now = !chapterDone && !chapterLocked && st == p.CareerStep;
-                var c = UIX.GlassPanel(_detail, "S" + st, Anc.TL, X0 + st * (CW + Gap), 0, CW, 610, now);
+                var c = UIX.GlassPanel(_detail, "S" + st, Anc.TL, st * (CW + Gap), 0, CW, 604, now);
                 if (now) UIX.Highlight(c, 3f, UIX.Neon, true);
-                UI.Label(c.transform, "T", Anc.TL, 22, 20, 280, 34, UI.FBlack, 24, r.Boss ? UIX.Neon : (now ? UIX.Snow : UIX.Dim)).text = r.Boss ? Loc.Upper(Loc.T("career.boss")) : Loc.Upper(Loc.T("career.race", st + 1));
-                var car = UI.Img(c.transform, "Car", Anc.TC, 0, 62, 286, 168, UI.CarSprite(r.CarId));
+                UI.Label(c.transform, "T", Anc.TL, 22, 20, 240, 34, UI.FBlack, 24, now ? UIX.Neon : UIX.Dim).text = Loc.Upper(Loc.T("career.race", st + 1));
+                var car = UI.Img(c.transform, "Car", Anc.TC, 0, 62, 284, 166, UI.CarSprite(r.CarId));
                 if (chapterLocked) car.color = new Color(0.4f, 0.4f, 0.45f, 1f);
-                UI.Label(c.transform, "N", Anc.TL, 22, 244, 286, 36, UI.FBlack, 24, UIX.Snow).text = r.Name;
-                UI.Label(c.transform, "C", Anc.TL, 22, 280, 286, 30, UI.FBold, 18, UIX.Dim).text = VehicleCatalog.Get(r.CarId).Name.Replace("LR ", "") + "  ·  " + Loc.T("pr.value", r.PR);
-                Line(c.transform, 324, "bayrak", Loc.T(Tracks.Get(GameFlow.CareerTrack(_sel, st)).NameKey));
-                Line(c.transform, 368, r.Rule == RaceRule.NoNitro ? "nitro" : (r.Rule == RaceRule.Long ? "yaris" : (r.Rule == RaceRule.None ? "kronometre" : "uyari")), Loc.T(ScreenModes.RuleKey(r.Rule)));
-                Line(c.transform, 412, "nakit", Loc.T("cur.cash.n", Loc.Money(done ? r.Cash / 5 : r.Cash)));
-                if (now) UI.Button(c.transform, r.Boss ? "career.challenge" : "garage.race", Anc.BC, 0, 26, CW - 44, 78, UI.Btn.Red, () => GameFlow.LaunchCareer(), 30);
+                UI.Label(c.transform, "N", Anc.TL, 22, 240, 284, 36, UI.FBlack, 24, UIX.Snow).text = r.Name;
+                UI.Label(c.transform, "C", Anc.TL, 22, 276, 284, 30, UI.FBold, 18, UIX.Dim).text = VehicleCatalog.Get(r.CarId).Name.Replace("LR ", "") + "  \u00B7  " + Loc.T("pr.value", r.PR);
+                Facts(c.transform, 22, 320, r, _sel, st, done);
+                if (now) UI.Button(c.transform, "garage.race", Anc.BC, 0, 26, CW - 44, 78, UI.Btn.Red, () => GameFlow.LaunchCareer(), 30);
                 else if (done) UI.Button(c.transform, "career.again", Anc.BC, 0, 26, CW - 44, 64, UI.Btn.Dark, () => GameFlow.LaunchCareer(_sel, step), 22);
+                else UI.Img(c.transform, "Lock", Anc.BC, 0, 38, 54, 54, UIX.Icon("kilit"));
+                if (done) UI.Img(c.transform, "Ok", Anc.TR, 18, 18, 38, 38, UIX.Icon("onay"));
+                if (anim) SlideIn.Play(c.rectTransform, 0f, -70f, 0.05f * st, 0.30f);
+            }
+            {
+                int step = Career.Steps - 1;
+                var r = Career.Race(_sel, step);
+                bool now = !chapterDone && !chapterLocked && p.CareerStep == step;
+                var c = UI.Box(_detail, "Boss", Anc.TL, BossX, 0, BossW, 604, Color.white, 0f, 22f);
+                c.raycastTarget = true;
+                c.SetGradient(Pal.Hex(chapterLocked ? "1B1E27" : "5A2410", 0.97f), Pal.A(UIX.Coal, 0.97f));
+                c.Border = now ? 4f : 2f; c.BorderColor = chapterDone ? Pal.Green : (chapterLocked ? new Color(1f, 1f, 1f, 0.16f) : UIX.Neon);
+                var tag = UI.Box(c.transform, "Tag", Anc.TL, 34, 28, 250, 48, UIX.Neon, 12f);
+                UI.Label(tag.transform, "T", Anc.C, 0, 0, 240, 46, UI.FBlack, 26, UIX.Coal, TextAnchor.MiddleCenter).text = Loc.Upper(Loc.T("career.boss"));
+                UI.Label(c.transform, "Ch", Anc.TL, 300, 30, BossW - 340f, 44, UI.FBold, 20, UIX.Neon, TextAnchor.MiddleLeft).text = Loc.T("career.chapter", _sel + 1, Loc.Upper(b.District));
+                Shape box;
+                var face = UIX.Avatar(c.transform, "Av", Anc.TL, 34, 96, 250, UIX.RivalPortrait(_sel), Pal.Hex("D8DDE6"), Pal.Hex("5B6270"), true, out box);
+                box.Border = 4f; box.BorderColor = UIX.Neon;
+                if (face != null && chapterLocked) face.color = new Color(0.45f, 0.45f, 0.5f, 1f);
+                UI.Label(c.transform, "Nm", Anc.TL, 312, 92, BossW - 340f, 56, UI.FBlack, 38, UIX.Snow).text = b.Name;
+                UI.Label(c.transform, "Cn", Anc.TL, 312, 146, BossW - 340f, 32, UI.FXB, 20, UIX.Dim).text = VehicleCatalog.Get(b.CarId).Name.Replace("LR ", "") + "  \u00B7  " + Loc.T("pr.value", Career.RivalPR(b));
+                var car = UI.Img(c.transform, "Car", Anc.TR, 30, 176, 450, 262, UI.CarSprite(b.CarId));
+                if (chapterLocked) car.color = new Color(0.45f, 0.45f, 0.5f, 1f);
+                Facts(c.transform, 34, 362, r, _sel, step, chapterDone);
+                if (b.GoldReward > 0) UI.Label(c.transform, "Gd", Anc.BR, 34, 122, 360, 36, UI.FBlack, 24, UIX.Gold, TextAnchor.MiddleRight).text = "+" + Loc.T("cur.gold.n", b.GoldReward);
+                if (now) UI.Button(c.transform, "career.challenge", Anc.BC, 0, 26, BossW - 68, 84, UI.Btn.Red, () => GameFlow.LaunchCareer(), 36);
+                else if (chapterDone) UI.Button(c.transform, "career.again", Anc.BC, 0, 30, BossW - 68, 70, UI.Btn.Dark, () => GameFlow.LaunchCareer(_sel, step), 24);
                 else
                 {
-                    UI.Img(c.transform, "Lock", Anc.BC, 0, 40, 54, 54, UIX.Icon("kilit"));
+                    UI.Img(c.transform, "Lock", Anc.BL, 34, 38, 54, 54, UIX.Icon("kilit"));
+                    UI.L(c.transform, chapterLocked ? "career.lock_chapter" : "career.lock_boss", Anc.BL, 104, 42, BossW - 150f, 46, UI.FXB, 21, UIX.Dim);
                 }
-                if (done) UI.Img(c.transform, "Ok", Anc.TR, 18, 18, 38, 38, UIX.Icon("onay"));
+                if (anim) SlideIn.Play(c.rectTransform, 120f, 0f, 0.10f, 0.34f);
             }
             if (_sel == Career.Count - 1)
-                UI.L(_detail, p.EventCarUnlocked ? "career.final_done" : "career.final", Anc.TR, 0, -40, 900, 36, UI.FBlack, 22, UIX.Gold, TextAnchor.MiddleRight);
+                UI.L(_detail, p.EventCarUnlocked ? "career.final_done" : "career.final", Anc.TR, 20, 100, 480, 36, UI.FBlack, 22, UIX.Gold, TextAnchor.MiddleRight);
         }
 
-        static void Line(Transform p, float y, string icon, string text)
+        static void Facts(Transform t, float x, float y, CareerRace r, int boss, int step, bool done)
         {
-            UI.Img(p, "Li" + y, Anc.TL, 22, y, 32, 32, UIX.Icon(icon)).raycastTarget = false;
-            UI.Label(p, "Lt" + y, Anc.TL, 64, y - 2, 250, 36, UI.FXB, 19, UIX.Snow).text = text;
+            Line(t, x, y, "bayrak", Loc.T(Tracks.Get(GameFlow.CareerTrack(boss, step)).NameKey));
+            Line(t, x, y + 42f, r.Rule == RaceRule.NoNitro ? "nitro" : (r.Rule == RaceRule.Long ? "yaris" : (r.Rule == RaceRule.None ? "kronometre" : "uyari")), Loc.T(ScreenModes.RuleKey(r.Rule)));
+            Line(t, x, y + 84f, "nakit", Loc.T("cur.cash.n", Loc.Money(done ? r.Cash / 5 : r.Cash)));
+        }
+
+        static void Line(Transform p, float x, float y, string icon, string text)
+        {
+            UI.Img(p, "Li" + y, Anc.TL, x, y, 32, 32, UIX.Icon(icon)).raycastTarget = false;
+            UI.Label(p, "Lt" + y, Anc.TL, x + 42f, y - 2, 250, 36, UI.FXB, 19, UIX.Snow).text = text;
         }
     }
 }

@@ -24,6 +24,7 @@ namespace LR.Game
         float _gearPunch;
         int _cShiftNow = -1;
         HoldButton _left, _right;
+        CanvasGroup _tachG;
         Image _nitroIcon;
         Shape[] _chev = new Shape[2];
         float _fbT, _fb2T;
@@ -101,6 +102,7 @@ namespace LR.Game
 
             // devir saati
             var tach = UI.Rect(Root, "Tach"); UI.Place(tach, Anc.BC, 0, 10, 400, 400);   // devir saati tam boyut
+            _tachG = tach.gameObject.AddComponent<CanvasGroup>(); _tachG.blocksRaycasts = false;
             var glow = UI.Ring(tach, "Glow", Anc.C, 0, 0, 392, 14, Pal.Hex("FF6A1A", 0.22f));
             var tbg = UI.Box(tach, "Bg", Anc.C, 0, 0, 372, 372, Color.white); tbg.Circle = true;
             tbg.SetGradient(Pal.Hex("1A1C22", 0.86f), Pal.Hex("07080B", 0.92f));
@@ -200,6 +202,7 @@ namespace LR.Game
             _rc = arg as RaceController ?? RaceController.I;
             _rc.LeftBtn = _left;
             _rc.RightBtn = _right;
+            PlacePedals();
             _rc.Feedback -= OnFeedback; _rc.Feedback += OnFeedback;
             var s = _rc.S;
             var t = Tracks.Get(s.TrackId);
@@ -210,6 +213,24 @@ namespace LR.Game
             _fb.text = ""; _fb2.text = "";
             ResetHudCache();
             _unit.text = Loc.T(GameSettings.SpeedUnitKey);
+        }
+
+        /// <summary>Pedallarin yeri ve boyu ayarlardan gelir (sol elli dizilim, buyuk dugme).</summary>
+        void PlacePedals()
+        {
+            bool swap = GameSettings.SwapPedals;
+            float k = GameSettings.BigPedals ? 1.22f : 1f;
+            _left.BaseScale = k; _right.BaseScale = k;
+            Pedal((RectTransform)_left.transform, !swap, k);
+            Pedal((RectTransform)_right.transform, swap, k);
+        }
+
+        static void Pedal(RectTransform rt, bool left, float k)
+        {
+            var a = new Vector2(left ? 0f : 1f, 0f);
+            rt.anchorMin = a; rt.anchorMax = a; rt.pivot = a;
+            rt.anchoredPosition = new Vector2(left ? 50f : -50f, 50f);
+            rt.localScale = new Vector3(k, k, 1f);
         }
 
         public override void OnHide()
@@ -243,8 +264,10 @@ namespace LR.Game
             // pist adi ve hava: kalkistan sonra isi biter, yavasca cekilir (yarista gerekmeyen yazi kalmaz)
             float info = pre || intro ? 1f : Mathf.Clamp01(1f - (_rc.Clock - RaceController.GoAt - 1.2f) / 0.8f);
             _city.canvasRenderer.SetAlpha(info); _sub.canvasRenderer.SetAlpha(info);
-            _left.gameObject.SetActive(!intro);
-            _right.gameObject.SetActive(!intro);
+            bool over = st == RaceStage.Finishing || st == RaceStage.Done;      // cizgiden sonra pedallar ve devir saati cekilir, sahne acilir
+            _left.gameObject.SetActive(!intro && !over);
+            _right.gameObject.SetActive(!intro && !over);
+            _tachG.alpha = Mathf.MoveTowards(_tachG.alpha, intro || over ? 0f : 1f, Time.unscaledDeltaTime * 3f);
 
             // ilerleme ve sureler
             var rv = _rc.S.MainRival;

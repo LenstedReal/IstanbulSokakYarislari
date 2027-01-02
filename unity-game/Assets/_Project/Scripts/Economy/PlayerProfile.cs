@@ -9,6 +9,8 @@ namespace LR.Economy
         public string Id;
         public int[] Levels = { 1, 1, 1, 1, 1, 1, 1, 1 };
         public int[] Pro = new int[8];        // acilan Pro ayar sayisi: 1 = A, 2 = A+B, 3 = A+B+C
+        public int[] ProOpen = new int[8];    // hangi ayarlar acik: bit 0 = A, 1 = B, 2 = C (oyuncu istedigi siradan acar)
+        public int Wear;                      // yipranma 0..100: her yarista artar, garajda onarilir
         public int[] ProSel = new int[8];     // takili ayar: 0 yok, 1 A kalkis, 2 B denge, 3 C son hiz
         public int[] Subs = new int[24];      // her parcanin 3 alt parcasi: 0 standart .. 3 asama; Levels = 1 + toplam
         public string PaintHex = "";
@@ -199,27 +201,72 @@ namespace LR.Economy
             return TxResult.Ok;
         }
 
+        public static bool HasPro(OwnedCar o, int part, int variant) { FitPro(o, part); return (o.ProOpen[part] & (1 << (variant - 1))) != 0; }
+
+        /// <summary>Eski kayitta yalniz sayi vardi (sirayla acilirdi): acik ayarlar sayidan kurulur.</summary>
+        static void FitPro(OwnedCar o, int part)
+        {
+            if (o.ProOpen == null || o.ProOpen.Length != 8) o.ProOpen = new int[8];
+            int n = 0, m = o.ProOpen[part] & 7;
+            for (int v = 0; v < UpgradeMath.ProTiers; v++) if ((m & (1 << v)) != 0) n++;
+            if (n != o.Pro[part]) m = (1 << o.Pro[part]) - 1;
+            o.ProOpen[part] = m;
+        }
+
+        // ---------- bakim
+        public const int WearPerRace = 4, WearFree = 30;      // ilk bolumde guc kaybi yok
+
+        /// <summary>Yipranmanin guce etkisi: 1 saglam, en kotu 0,94.</summary>
+        public static float WearPower(OwnedCar o)
+        {
+            if (o == null || o.Wear <= WearFree) return 1f;
+            return 1f - 0.06f * (Math.Min(100, o.Wear) - WearFree) / (100f - WearFree);
+        }
+
+        public static void AddWear(OwnedCar o, int v) { if (o != null) o.Wear = Math.Max(0, Math.Min(100, o.Wear + v)); }
+
+        public static long RepairCost(OwnedCar o)
+        {
+            var c = o != null ? VehicleCatalog.Get(o.Id) : null;
+            if (c == null) return 0;
+            return o.Wear * (c.Class == CarClass.S ? 420L : (c.Class == CarClass.A ? 190L : 70L));
+        }
+
+        public static TxResult Repair(PlayerProfile p, string carId)
+        {
+            var o = p.Find(carId); if (o == null) return TxResult.NotOwned;
+            if (o.Wear <= 0) return TxResult.MaxLevel;
+            long cost = RepairCost(o);
+            if (p.Cash < cost) return TxResult.NotEnoughCash;
+            p.Cash -= cost; o.Wear = 0;
+            return TxResult.Ok;
+        }
+
         /// <summary>Acik Pro ayarlardan birini takar (ucretsiz, istenildigi kadar degisir).</summary>
         public static TxResult SelectPro(PlayerProfile p, string carId, Part part, int variant)
         {
             var o = p.Find(carId); if (o == null) return TxResult.NotOwned;
-            if (variant < 0 || variant > o.Pro[(int)part]) return TxResult.MaxLevel;
+            if (variant < 0 || (variant > 0 && !HasPro(o, (int)part, variant))) return TxResult.MaxLevel;
             o.ProSel[(int)part] = variant;
             return TxResult.Ok;
         }
 
         /// <summary>Pro ayar: parca Lv.10 olmali; nakit (son seviye maliyetinin 1,5 kati) + 1 Pro Kart.</summary>
-        public static TxResult UpgradePro(PlayerProfile p, string carId, Part part)
+        public static TxResult UpgradePro(PlayerProfile p, string carId, Part part, int variant = 0)
         {
             var o = p.Find(carId); if (o == null) return TxResult.NotOwned;
             var c = VehicleCatalog.Get(carId);
             int i = (int)part;
             if (o.Levels[i] < UpgradeMath.MaxLevel || o.Pro[i] >= UpgradeMath.ProTiers) return TxResult.MaxLevel;
+            FitPro(o, i);
+            if (variant <= 0) { variant = 1; while (variant < UpgradeMath.ProTiers && HasPro(o, i, variant)) variant++; }
+            if (variant > UpgradeMath.ProTiers || HasPro(o, i, variant)) return TxResult.MaxLevel;
             if (p.ProCards[i] < 1) return TxResult.NeedProCard;
             long cost = (long)(UpgradeMath.LevelCost(c.Class, UpgradeMath.MaxLevel - 1) * 1.5);
             if (p.Cash < cost) return TxResult.NotEnoughCash;
             p.Cash -= cost; p.ProCards[i]--; o.Pro[i]++;
-            o.ProSel[i] = o.Pro[i];          // yeni acilan ayar hemen takilir
+            o.ProOpen[i] |= 1 << (variant - 1);
+            o.ProSel[i] = variant;           // ayni anda tek ayar takilir: yeni acilan ayar hemen takilir
             return TxResult.Ok;
         }
 

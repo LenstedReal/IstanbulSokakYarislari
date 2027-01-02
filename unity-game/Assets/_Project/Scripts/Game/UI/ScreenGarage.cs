@@ -103,6 +103,7 @@ namespace LR.Game
             side.SetGradient(new Color(0.03f, 0.035f, 0.05f, 0.80f), new Color(0.03f, 0.035f, 0.05f, 0f));
 
             BuildIdentity();
+            BuildCare();
             BuildLiftTag();
             BuildShortcuts();
             BuildStripArea();
@@ -142,6 +143,50 @@ namespace LR.Game
                 var bg = UI.Box(_id, "BarBg" + i, Anc.TL, x, y + 68, BarW, 5, new Color(1, 1, 1, 0.19f));
                 _bar[i] = UI.Box(bg.transform, "Fill", Anc.ML, 0, 0, 0, 5, UIX.Neon);
             }
+        }
+
+        // ---------- bakim: yipranan arac tam gucunu veremez, jetonla onarilir
+        Shape _careBox, _careBar;
+        Text _careT, _careP;
+
+        void BuildCare()
+        {
+            _careBox = UI.Box(Root, "Care", Anc.BL, M, 682, 452, 72, Pal.A(UIX.Coal, 0.82f), 0f, 12f);
+            UI.Img(_careBox.transform, "I", Anc.ML, 14, 0, 44, 44, UIX.Icon("ayarlar"));
+            _careT = UI.Label(_careBox.transform, "T", Anc.TL, 70, 10, 200, 30, UI.FBlack, 20, UIX.Snow);
+            var bg = UI.Box(_careBox.transform, "Bg", Anc.BL, 70, 16, BarW, 7, new Color(1f, 1f, 1f, 0.18f));
+            _careBar = UI.Box(bg.transform, "Fill", Anc.ML, 0, 0, BarW, 7, UIX.Neon);
+            var b = UI.Box(_careBox.transform, "Go", Anc.MR, 10, 0, 176, 52, UIX.Neon, 10f);
+            _careP = UI.Label(b.transform, "P", Anc.C, 0, 0, 166, 50, UI.FBlack, 19, UIX.Coal, TextAnchor.MiddleCenter);
+            UI.Hit(_careBox.rectTransform, OnRepair);
+            _careBox.gameObject.SetActive(false);
+        }
+
+        void UpdateCare(OwnedCar own)
+        {
+            bool on = own != null && own.Wear >= 12;
+            _careBox.gameObject.SetActive(on);
+            if (!on) return;
+            bool weak = own.Wear > Ledger.WearFree;
+            _careT.text = Loc.T(weak ? (own.Wear > 70 ? "care.bad" : "care.worn") : "care.ok");
+            _careT.color = weak ? UIX.Neon : UIX.Snow;
+            _careBar.rectTransform.sizeDelta = new Vector2(Mathf.Max(6f, BarW * (100 - own.Wear) / 100f), 7f);
+            _careBar.SetFill(own.Wear > 70 ? Pal.Red2 : (weak ? UIX.Neon : Pal.Green));
+            _careP.text = Loc.T("care.fix", Loc.Money(Ledger.RepairCost(own)));
+        }
+
+        void OnRepair()
+        {
+            var p = SaveSystem.P;
+            var own = p.Find(_viewId);
+            if (own == null) return;
+            var r = Ledger.Repair(p, own.Id);
+            if (r != TxResult.Ok) { UIRoot.I.TxError(r); return; }
+            AudioSynth.I.Play(Sfx.Upgrade);
+            Prog.Notify();
+            SaveSystem.SaveNow();
+            UpdateInfo();
+            UIRoot.I.Toast("care.done");
         }
 
         // ---------- liftteki ikinci arac: etiket + dokunma alani
@@ -558,6 +603,7 @@ namespace LR.Game
                 _to[i] = v[i]; _toB[i] = Mathf.Max(0.04f, b[i]);
             }
             _statT = 0f;
+            UpdateCare(own);
             UpdateRace(p, c, own);
         }
 

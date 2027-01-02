@@ -223,26 +223,27 @@ namespace LR.Game
         public bool Held { get; private set; }
         public int PressCount;   // her basista artar (kenar algilama icin)
         public Action Down, Up;
+        public float BaseScale = 1f;   // ayarlardaki pedal boyu
         int _pointer = int.MinValue;
         public void OnPointerDown(PointerEventData e)
         {
             if (Held) return;
             _pointer = e.pointerId; Held = true; PressCount++;
-            transform.localScale = Vector3.one * 0.94f;
+            transform.localScale = Vector3.one * (0.94f * BaseScale);
             if (Down != null) Down();
         }
         public void OnPointerUp(PointerEventData e)
         {
             if (!Held || e.pointerId != _pointer) return;
             Held = false; _pointer = int.MinValue;
-            transform.localScale = Vector3.one;
+            transform.localScale = Vector3.one * BaseScale;
             if (Up != null) Up();
         }
         void OnDisable() { Clear(); }
         // uygulama odagi kaybederse (bildirim, arama) parmak kalkma olayi gelmeyebilir: basili takili kalmasin
         void OnApplicationFocus(bool focus) { if (!focus) Clear(); }
         void OnApplicationPause(bool paused) { if (paused) Clear(); }
-        void Clear() { Held = false; _pointer = int.MinValue; transform.localScale = Vector3.one; }
+        void Clear() { Held = false; _pointer = int.MinValue; transform.localScale = Vector3.one * BaseScale; }
     }
 
     public static class UI

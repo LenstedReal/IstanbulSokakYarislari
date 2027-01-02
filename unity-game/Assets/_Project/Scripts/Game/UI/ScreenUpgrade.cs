@@ -113,7 +113,7 @@ namespace LR.Game
                 _rowLv[i].text = Loc.T("lv.short", lv);
                 for (int k = 0; k < 9; k++) _pips[i][k].SetFill(k % 3 < own.Subs[i * 3 + (k - k % 3) / 3] ? (lv >= 10 ? UIX.Gold : UIX.Neon) : new Color(1, 1, 1, 0.12f));
                 // takili ayar turuncu, acik olan beyaz, kilitli soluk
-                for (int k = 0; k < 3; k++) _proTags[i][k].color = own.ProSel[i] == k + 1 ? UIX.Neon : (own.Pro[i] > k ? UIX.Snow : new Color(1, 1, 1, 0.25f));
+                for (int k = 0; k < 3; k++) _proTags[i][k].color = own.ProSel[i] == k + 1 ? UIX.Neon : (Ledger.HasPro(own, i, k + 1) ? UIX.Snow : new Color(1, 1, 1, 0.25f));
                 _rows[i].Border = i == _sel ? 2f : 1f;
                 _rows[i].BorderColor = i == _sel ? UIX.Neon : new Color(1f, 1f, 1f, 0.07f);
                 _rows[i].StripeColor = i == _sel ? UIX.Neon : new Color(1f, 1f, 1f, 0.18f);
@@ -155,7 +155,7 @@ namespace LR.Game
                 Cell(2, "stat.top", Mathf.RoundToInt(GameSettings.SpeedValue(a.Top)) + " " + Loc.T(GameSettings.SpeedUnitKey), DeltaI(GameSettings.SpeedValue(b.Top) - GameSettings.SpeedValue(a.Top)));
                 Cell(3, "stat.hp", Mathf.RoundToInt(a.Hp) + " " + Loc.T("unit.hp"), DeltaI(b.Hp - a.Hp));
                 UI.L(_detail, maxed ? "pro.head" : "pro.locked", Anc.TL, 4, 236, 920, 28, UI.FXB, 18, maxed ? UIX.Neon : UIX.Dim, TextAnchor.MiddleLeft);
-                for (int k = 1; k <= 3; k++) ProCard(k, own.Pro[sel], own.ProSel[sel], maxed);
+                for (int k = 1; k <= 3; k++) ProCard(k, Ledger.HasPro(own, sel, k), own.ProSel[sel], maxed);
             }
             else
             {
@@ -192,7 +192,8 @@ namespace LR.Game
             _costIco.gameObject.SetActive(!maxed);
             bool proOk = maxed && own.Pro[sel] < UpgradeMath.ProTiers;
             _proBtn.interactable = proOk;
-            UI.SetLabel(_proBtn, own.Pro[sel] >= UpgradeMath.ProTiers ? "upgrade.pro_done" : "upgrade.pro", ((char)('A' + Mathf.Min(own.Pro[sel], 2))).ToString());
+            int nextV = 1; while (nextV < UpgradeMath.ProTiers && Ledger.HasPro(own, sel, nextV)) nextV++;
+            UI.SetLabel(_proBtn, own.Pro[sel] >= UpgradeMath.ProTiers ? "upgrade.pro_done" : "upgrade.pro", ((char)('A' + nextV - 1)).ToString());
         }
 
         string Delta(float improve, bool lowerBetter)
@@ -246,9 +247,9 @@ namespace LR.Game
         }
 
         /// <summary>Pro ayar karti: A kalkis, B denge, C son hiz. Ucu ust uste binmez, biri takilir.</summary>
-        void ProCard(int v, int open, int worn, bool ready)
+        void ProCard(int v, bool has, int worn, bool ready)
         {
-            bool has = open >= v, on = worn == v, next = ready && open == v - 1;
+            bool on = worn == v, next = ready && !has;      // acilacak ayari oyuncu secer; ayni anda yalniz biri takilidir
             var c = UIX.GlassRow(_detail, "Pro" + v, Anc.TL, (v - 1) * 316, 268, 304, 112, on ? UIX.Neon : new Color(1f, 1f, 1f, has ? 0.35f : 0.14f), on ? 0.95f : 0.5f);
             c.Border = on ? 2f : 1f; c.BorderColor = on ? UIX.Neon : new Color(1f, 1f, 1f, 0.10f);
             float al = has || next ? 1f : 0.45f;
@@ -259,7 +260,7 @@ namespace LR.Game
             var t = UI.L(c.transform, "pro.tip." + v, Anc.TL, 16, 62, 278, 46, UI.FBold, 16, Pal.A(Pal.Grey, al), TextAnchor.UpperLeft);
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             if (has) UI.Hit(c.rectTransform, () => Wear(on ? 0 : v));
-            else if (next) UI.Hit(c.rectTransform, DoPro);
+            else if (next) UI.Hit(c.rectTransform, () => OpenPro(v));
         }
 
         void Wear(int v)
@@ -287,12 +288,17 @@ namespace LR.Game
 
         void DoPro()
         {
+            for (int v = 1; v <= UpgradeMath.ProTiers; v++) if (!Ledger.HasPro(Own, _sel, v)) { OpenPro(v); return; }
+        }
+
+        void OpenPro(int v)
+        {
             var own = Own;
             var car = VehicleCatalog.Get(own.Id);
             long cost = (long)(UpgradeMath.LevelCost(car.Class, UpgradeMath.MaxLevel - 1) * 1.5);
-            UIRoot.I.Confirm("upgrade.pro_title", Loc.T("upgrade.pro_body", Loc.T("part." + _sel), Loc.Money(cost)), "upgrade.pro_confirm", () =>
+            UIRoot.I.Confirm("upgrade.pro_title", Loc.T("upgrade.pro_body", Loc.T("part." + _sel) + " \u00B7 " + Loc.T("pro.name." + v), Loc.Money(cost)), "upgrade.pro_confirm", () =>
             {
-                var r = Ledger.UpgradePro(SaveSystem.P, own.Id, (Part)_sel);
+                var r = Ledger.UpgradePro(SaveSystem.P, own.Id, (Part)_sel, v);
                 if (r == TxResult.Ok) { AudioSynth.I.Play(Sfx.Upgrade); Prog.Notify(); SaveSystem.SaveNow(); }
                 else UIRoot.I.TxError(r);
             }, UI.Btn.Gold);

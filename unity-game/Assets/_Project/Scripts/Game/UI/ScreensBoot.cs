@@ -1,5 +1,5 @@
-// LR filmi -> ortak oyun ve Unity kartı -> yükleme
-// ve yukleme ekrani (devir cubugu gercek yuzdeye gore dolar).
+// LR filmi -> (gerekirse) dil secimi -> acilis filmi + yukleme gostergesi -> garaj.
+// Hicbir film dokunarak gecilmez. Film yazisizdir: oyunun adini, gostergeyi ve Unity imzasini oyun ekran cozunurlugunde cizer.
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
@@ -9,22 +9,9 @@ namespace LR.Game
 {
     public sealed class ScreenSplash : UIScreen
     {
-        static bool TitleTr { get { return Loc.Lang == "tr"; } }
-
-        /// <summary>Ekrana ve cihaza gore baslik filmi: genis telefon 2400x1080, tablet / katlanir 1440x1080, zayif cihaz 1600x720.
-        /// Secilen dosya o cihazda acilmazsa hafif olani denenir.</summary>
-        static string[] TitleFilms()
-        {
-            string n = TitleTr ? "title_tr" : "title_en";
-            float w = Mathf.Max(Screen.width, Screen.height), h = Mathf.Max(1, Mathf.Min(Screen.width, Screen.height));
-            if (w / h < 1.6f) return new[] { n + "_kare.mp4", n + "_hafif.mp4" };
-            if (GameSettings.WeakDevice || h <= 760f) return new[] { n + "_hafif.mp4" };
-            return new[] { n + ".mp4", n + "_hafif.mp4" };
-        }
         public override bool ShowTopBar { get { return false; } }
         public override bool ShowBack { get { return false; } }
-        Image _logo, _card, _unity;
-        RectTransform _unityHost;
+        Image _logo;
         Shape _bg;
 
         protected override void Build()
@@ -32,36 +19,9 @@ namespace LR.Game
             _bg = UI.Box(Root, "Bg", Anc.C, 0, 0, 4000, 4000, Color.black);
             _bg.raycastTarget = true;
             _logo = UI.Img(Root, "LR", Anc.C, 0, 0, 520, 520, "Brand/lr_logo");
-            // baslik karti tek parca 21:9 gorsel: ekrani her oranda kenardan kenara doldurur (centik seridi dahil).
-            // Yazilar ortadaki guvenli bolgede kalir; 16:9 ve 4:3'te yalniz yan cizgiler kirpilir.
-            var cardHost = Bleed.On(UI.Stretch(UI.Rect(Root, "CardHost")));
-            _card = UI.Img(cardHost, "Card", Anc.C, 0, 0, 2520, 1080, TitleTr ? "Brand/title_card" : "Brand/title_card_en", false);
-            UI.Stretch(_card.rectTransform);
-            var fit = _card.gameObject.AddComponent<AspectRatioFitter>();
-            fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
-            fit.aspectRatio = 2520f / 1080f;
-            // Unity logosu filme gomulu degil: ekranin kendi cozunurlugunde cizilir, video sikistirmasi ince ® isaretini ezmez
-            _unityHost = Bleed.On(UI.Stretch(UI.Rect(Root, "UnityHost")));   // centik seridi dahil ekranin tam ortasi
-            _unity = UI.Img(_unityHost, "MadeWithUnity", Anc.C, 0, 0, 514, 120, "Brand/unity_made");
-            _unity.raycastTarget = false;
-            UI.Hit(_bg.rectTransform, () => _skip = true, Sfx.Click).GetComponent<PressFx>().Silent = true;
         }
 
-        bool _skip;
-
-        const float UnityIn = 4.20f, UnityOut = 5.50f;   // baslik filminde logonun girdigi ve filmin karardigi an (sn)
-
-        /// <summary>Film 1600x720 tuvalinde tasarlandi ve ekrani tasarak doldurur; logo ayni olcekle damali seridin altina oturur.</summary>
-        void PlaceUnity()
-        {
-            var r = _unityHost.rect;
-            float k = Mathf.Max(r.height / 720f, r.width / 1600f);
-            bool square = r.height > 0f && r.width / r.height < 1.6f;
-            if (square) k = Mathf.Max(r.height / 720f, r.width / 960f);   // 1440x1080 film
-            UI.Place(_unity.rectTransform, Anc.C, 0, (square ? 232f : 246f) * k, 343f * k, 80f * k);
-        }
-
-        IEnumerator PlayIntro(string file, float volume, System.Action<bool> done, bool title = false)
+        IEnumerator PlayIntro(string file, float volume, System.Action<bool> done)
         {
             string path = System.IO.Path.Combine(Application.streamingAssetsPath, file);
             var go = new GameObject("IntroVideo");
@@ -90,18 +50,11 @@ namespace LR.Game
             vp.Play();
             float len = (float)vp.length;
             float t = 0f;
-            while (!_skip && !failed && (vp.isPlaying || t < 0.5f) && t < len + 1f)
+            while (!failed && (vp.isPlaying || t < 0.5f) && t < len + 1f)
             {
                 t += Time.unscaledDeltaTime;
-                if (title)
-                {
-                    float at = (float)vp.time;
-                    PlaceUnity();
-                    _unity.canvasRenderer.SetAlpha(Mathf.Clamp01((at - UnityIn) / 0.10f) * (1f - Mathf.Clamp01((at - UnityOut) / 0.25f)));
-                }
                 yield return null;
             }
-            _unity.canvasRenderer.SetAlpha(0f);
             vp.Stop();
             Destroy(go);
             _bg.color = Color.black;
@@ -111,15 +64,12 @@ namespace LR.Game
         public override void OnShow(object arg)
         {
             _logo.canvasRenderer.SetAlpha(0f);
-            _card.canvasRenderer.SetAlpha(0f);
-            _unity.canvasRenderer.SetAlpha(0f);
-            _skip = false;
             StartCoroutine(Run());
         }
 
         static readonly string[] LangNames = { "TÜRKÇE", "ENGLISH", "DEUTSCH", "ESPAÑOL" };   // Loc.Languages sirasi
 
-        /// <summary>Ilk acilis: dort dil karti. Turkce onceden isaretli gelir; dokununca oyun o dilde surer.</summary>
+        /// <summary>Cihazin dili dort dilden biri degilse ilk acilista bir kez sorulur (English isaretli gelir).</summary>
         IEnumerator PickLanguage()
         {
             var host = UI.Stretch(UI.Rect(Root, "Lang"));
@@ -190,7 +140,7 @@ namespace LR.Game
             float t = 0f;
             if (!played)
             {
-                while (t < 2.0f && !_skip)
+                while (t < 2.0f)
                 {
                     t += Time.unscaledDeltaTime;
                     float a = t < 0.6f ? t / 0.6f : (t > 1.6f ? 1f - (t - 1.6f) / 0.4f : 1f);
@@ -199,34 +149,9 @@ namespace LR.Game
                     yield return null;
                 }
                 _logo.canvasRenderer.SetAlpha(0f);
-                if (t < 0.4f) AudioSynth.I.Play(Sfx.Whoosh, 0.5f);
             }
-            if (!GameSettings.LanguageChosen) yield return PickLanguage();
-            // 2) Baslik filmi: farlar yanar, arac firlar, oyunun adi carpar (Unity imzasi icinde). Acilmazsa baslik karti.
-            _skip = false;
-            played = false;
-            foreach (var film in TitleFilms())
-            {
-                yield return PlayIntro(film, GameSettings.Sfx, ok => played = ok, true);
-                if (played || _skip) break;
-            }
-            if (!played)
-            {
-                _card.sprite = UI.Sprite(TitleTr ? "Brand/title_card" : "Brand/title_card_en");
-                _skip = false;
-                t = 0f;
-                while (t < 3f && !(_skip && t > 1.4f))
-                {
-                    t += Time.unscaledDeltaTime;
-                    float alpha = Mathf.Clamp01(Mathf.Min(t / 0.35f, (3f - t) / 0.35f));
-                    _card.canvasRenderer.SetAlpha(alpha);
-                    PlaceUnity();
-                    _unity.canvasRenderer.SetAlpha(alpha);
-                    yield return null;
-                }
-                _card.canvasRenderer.SetAlpha(0f);
-                _unity.canvasRenderer.SetAlpha(0f);
-            }
+            if (GameSettings.AskLanguage && !GameSettings.LanguageChosen) yield return PickLanguage();
+            // 2) Acilis filmi yukleme ekraninda oynar: garaj arkada hazirlanirken gosterge dolar
             GameFlow.ReturnToGarage("garage", "first");
         }
     }
@@ -254,10 +179,141 @@ namespace LR.Game
         Text _place, _detail, _gear;
         LoadingFx _fx;
         /// <summary>Cubuk doldu ve far patlamasi bitti.</summary>
-        public bool Done { get { return _shown >= 1f && (_race != null || _fx.FlashDone); } }
+        public bool Done { get { return _shown >= 1f && (_race != null || (_film ? _filmDead || _ft >= FilmLen - 0.1f : _fx.FlashDone)); } }
         static readonly string[] GarageSteps = { "load.garage.0", "load.garage.1", "load.garage.2", "load.ready" };
         static readonly string[] TrackSteps = { "load.track.0", "load.track.1", "load.track.2", "load.ready" };
         static readonly string[] Tips = { "tip.1", "tip.2", "tip.3", "tip.4", "tip.5", "tip.6", "tip.7", "tip.8" };
+
+        // ---------- acilis filmi (yalniz oyun ilk acilirken)
+        const float FilmLen = 8.79f, GaugeIn = 0.70f, GaugeLen = 7.1f, TitleAt = 6.55f;
+        bool _film, _filmDead, _filmReady;
+        float _ft;
+        RawImage _filmImg;
+        VideoPlayer _vp;
+        RectTransform _titleHost, _filmRt;
+        Image _title, _band, _unity;
+        Shape _titleShade, _white, _black;
+        CanvasGroup _hud;
+        GameObject _topShade;
+
+        /// <summary>Film oynamaya basladi ya da hic acilamadi: agir yukleme bundan sonra baslar ki ilk kareler takilmasin.</summary>
+        public bool FilmReady { get { return !_film || _filmReady || _filmDead; } }
+
+        void BuildFilm(RectTransform bgHost)
+        {
+            _filmRt = UI.Stretch(UI.Rect(bgHost, "Film"));
+            _filmImg = _filmRt.gameObject.AddComponent<RawImage>();
+            _filmImg.raycastTarget = true;
+            var f = _filmRt.gameObject.AddComponent<AspectRatioFitter>();
+            f.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            f.aspectRatio = 1600f / 720f;
+            _titleShade = UI.Box(bgHost, "TitleShade", Anc.TC, 0, 0, 1920, 640, Color.white);
+            _titleShade.rectTransform.anchorMin = new Vector2(0, 0.40f); _titleShade.rectTransform.anchorMax = new Vector2(1, 1); _titleShade.rectTransform.sizeDelta = Vector2.zero;
+            _titleShade.raycastTarget = false;
+            _titleShade.SetGradient(new Color(0, 0, 0, 0.58f), new Color(0, 0, 0, 0f));
+            _titleHost = UI.Stretch(UI.Rect(bgHost, "Title"));
+            _title = UI.Img(_titleHost, "Name", Anc.C, 0, 0, 1001, 274, "Brand/title_ust", false);
+            _band = UI.Img(_titleHost, "Band", Anc.C, 0, 0, 1001, 168, "Brand/title_bant_tr", false);
+            _white = UI.Box(bgHost, "White", Anc.C, 0, 0, 10, 10, Color.white); UI.Stretch(_white.rectTransform); _white.raycastTarget = false;
+            _black = UI.Box(bgHost, "Black", Anc.C, 0, 0, 10, 10, Color.black); UI.Stretch(_black.rectTransform); _black.raycastTarget = false;
+        }
+
+        void FilmOn(bool on)
+        {
+            _film = on; _filmReady = false; _filmDead = false; _ft = 0f;
+            _filmImg.gameObject.SetActive(on); _titleHost.gameObject.SetActive(on); _titleShade.gameObject.SetActive(on);
+            _white.gameObject.SetActive(on); _black.gameObject.SetActive(on); _unity.gameObject.SetActive(on);
+            _tip.gameObject.SetActive(!on); _where.gameObject.SetActive(!on); _topShade.SetActive(!on);
+            _filmImg.texture = null;
+            _filmImg.color = Color.black;
+            _hud.alpha = on ? 0f : 1f;
+            if (!on) return;
+            _band.sprite = UI.Sprite(Loc.Lang == "tr" ? "Brand/title_bant_tr" : "Brand/title_bant_en");
+            StartCoroutine(FilmCo());
+        }
+
+        IEnumerator FilmCo()
+        {
+            string[] files = GameSettings.WeakDevice ? new[] { "opening_hafif.mp4" } : new[] { "opening.mp4", "opening_hafif.mp4" };
+            foreach (var file in files)
+            {
+                var go = new GameObject("OpeningVideo");
+                var vp = go.AddComponent<VideoPlayer>();
+                vp.playOnAwake = false;
+                vp.source = VideoSource.Url;
+                vp.url = System.IO.Path.Combine(Application.streamingAssetsPath, file);
+                vp.renderMode = VideoRenderMode.APIOnly;      // goruntuyu arayuz cizer: sahne kamerasi degisse de film kesilmez
+                vp.isLooping = false;
+                vp.skipOnDrop = true;
+                vp.audioOutputMode = VideoAudioOutputMode.Direct;
+                bool failed = false;
+                vp.errorReceived += (v, msg) => { failed = true; Debug.LogWarning("[Film] " + msg); };
+                vp.Prepare();
+                float wait = 0f;
+                while (!vp.isPrepared && !failed && wait < 3f) { wait += Time.unscaledDeltaTime; yield return null; }
+                if (failed || !vp.isPrepared) { Destroy(go); continue; }
+                float vol = Mathf.Clamp01(GameSettings.Master) * Mathf.Clamp01(GameSettings.Sfx);
+                for (ushort tr = 0; tr < vp.audioTrackCount; tr++) vp.SetDirectAudioVolume(tr, vol);
+                _vp = vp;
+                vp.Play();
+                AudioSynth.I.Music(true);      // oyunun kendi muzigi filmin altinda baslar, garajda kesilmeden surer
+                wait = 0f;
+                while (!failed && vp.frame < 1 && wait < 1.5f) { wait += Time.unscaledDeltaTime; yield return null; }
+                if (failed || vp.frame < 1) { _vp = null; Destroy(go); continue; }
+                _filmImg.texture = vp.texture;
+                _filmImg.color = Color.white;
+                _filmReady = true;
+                yield break;
+            }
+            // film bu cihazda acilmadi: karanlikta bekleyen arac + ayni gosterge, ayni baslik
+            AudioSynth.I.Music(true);
+            _filmImg.gameObject.SetActive(false);
+            _filmDead = true;
+        }
+
+        void FilmTick(float dt)
+        {
+            if (!FilmReady)
+            {
+                _black.color = Color.black;
+                _titleShade.canvasRenderer.SetAlpha(0f); _white.canvasRenderer.SetAlpha(0f);
+                _title.canvasRenderer.SetAlpha(0f); _band.canvasRenderer.SetAlpha(0f);
+                return;
+            }
+            if (_vp != null && _vp.isPlaying) _ft = Mathf.Max(_ft, (float)_vp.time); else _ft += dt;      // film bitince son kare kalir
+            _black.color = new Color(0f, 0f, 0f, 1f - Mathf.Clamp01(_ft / 0.25f));
+            _hud.alpha = Mathf.Clamp01((_ft - 0.35f) / 0.4f);
+            float g = Mathf.Clamp01((_ft - GaugeIn) / GaugeLen);
+            _shown = Mathf.Max(_shown, Mathf.Min(g, _target));      // filmle birlikte dolar, gercek yuklemenin onune gecmez
+            float u = _ft - TitleAt;
+            var r = _titleHost.rect;
+            float k = Mathf.Max(r.height / 720f, r.width / 1600f);
+            float kick = u > 0f ? Mathf.Exp(-u * 9f) * 11f * k : 0f;
+            var shake = new Vector2(Mathf.Sin(_ft * 71f) * kick, Mathf.Sin(_ft * 53f + 1f) * kick * 0.6f);
+            _filmRt.anchoredPosition = shake;
+            _filmRt.localScale = Vector3.one * (kick > 0.3f ? 1.02f : 1f);
+            _titleShade.canvasRenderer.SetAlpha(Mathf.Clamp01(u / 0.15f));
+            _white.canvasRenderer.SetAlpha(u >= 0f && u < 0.17f ? 0.30f * (1f - u / 0.17f) : 0f);
+            Slam(_title, u, 220f * k, 1001f * k, 274f * k, shake);
+            Slam(_band, u - 0.10f, 104f * k, 1001f * k, 168f * k, shake);
+        }
+
+        /// <summary>Baslik parcasi buyukten gelip yerine carpar, sonra cok yavas buyur.</summary>
+        static void Slam(Image im, float v, float y, float w, float h, Vector2 shake)
+        {
+            im.canvasRenderer.SetAlpha(v < 0f ? 0f : 1f);
+            if (v < 0f) return;
+            float z = v < 0.042f ? Mathf.Lerp(1.38f, 1.10f, v / 0.042f) : (v < 0.084f ? Mathf.Lerp(1.10f, 0.98f, (v - 0.042f) / 0.042f) : (v < 0.126f ? Mathf.Lerp(0.98f, 1f, (v - 0.084f) / 0.042f) : 1f + 0.005f * Mathf.Min(v, 6f)));
+            im.rectTransform.sizeDelta = new Vector2(w, h);
+            im.rectTransform.anchoredPosition = new Vector2(shake.x, y + shake.y);
+            im.rectTransform.localScale = new Vector3(z, z, 1f);
+        }
+
+        public override void OnHide()
+        {
+            if (_vp != null) { _vp.Stop(); Destroy(_vp.gameObject); _vp = null; }
+            if (_filmImg != null) _filmImg.texture = null;
+        }
 
         protected override void Build()
         {
@@ -273,6 +329,7 @@ namespace LR.Game
             _dark = UI.Stretch(UI.Rect(bgHost, "Dark")).gameObject;
             Photo("Brand/loading_bg_off");
             _lamps = Photo("Brand/loading_bg_on");
+            BuildFilm(bgHost);
             var shade = UI.Box(Root, "Shade", Anc.C, 0, 0, 10, 10, Color.white);
             UI.Stretch(shade.rectTransform);
             Bleed.On(shade.rectTransform);
@@ -281,6 +338,7 @@ namespace LR.Game
             topShade.rectTransform.anchorMin = new Vector2(0, 1); topShade.rectTransform.anchorMax = new Vector2(1, 1); topShade.rectTransform.sizeDelta = new Vector2(0, 430);
             Bleed.On(topShade.rectTransform);
             topShade.raycastTarget = false;
+            _topShade = topShade.gameObject;
             topShade.SetGradient(new Color(0, 0, 0, 0.82f), new Color(0, 0, 0, 0f));
             // sag ust: nereye gidiyoruz (garaj ya da yaris yeri)
             _where = UI.Rect(Root, "Where"); UI.Place(_where, Anc.TR, 120, 96, 900, 260);
@@ -289,7 +347,10 @@ namespace LR.Game
             _detail = UI.Label(_where, "Detail", Anc.TR, 0, 154, 900, 36, UI.FBold, 24, UIX.Neon, TextAnchor.MiddleRight);
             UI.Box(_where, "Line", Anc.TR, 0, 202, 330, 4, UIX.Neon).raycastTarget = false;
             // devir saati gibi yukselen dilimler: beyaz, turuncu, kirmizi bolge
-            var bar = UI.Rect(Root, "Bar");
+            var hud = UI.Stretch(UI.Rect(Root, "Hud"));
+            _hud = hud.gameObject.AddComponent<CanvasGroup>();
+            _hud.blocksRaycasts = false;
+            var bar = UI.Rect(hud, "Bar");
             UI.Place(bar, Anc.BC, 0, 118, BarW, 80);
             for (int i = 0; i < Seg; i++)
             {
@@ -299,25 +360,26 @@ namespace LR.Game
                 _seg[i].raycastTarget = false;
             }
             UI.Box(bar, "Rail", Anc.BL, 0, -10, BarW, 2, new Color(1f, 1f, 1f, 0.25f)).raycastTarget = false;
-            _pct = UI.Label(Root, "Pct", Anc.BC, BarW * 0.5f - 130f, 206, 260, 80, UI.FBlack, 62, Color.white, TextAnchor.MiddleRight);
+            _pct = UI.Label(hud, "Pct", Anc.BC, BarW * 0.5f - 130f, 206, 260, 80, UI.FBlack, 62, Color.white, TextAnchor.MiddleRight);
             // durum yazisi cubugun sol kenarina hizali (cubuk ortada; genis ekranda sola kaymaz)
-            _status = UI.Label(Root, "Status", Anc.BC, 534f - BarW * 0.5f, 198, 900, 50, UI.FXB, 30, UIX.Snow);
+            _status = UI.Label(hud, "Status", Anc.BC, 534f - BarW * 0.5f, 198, 900, 50, UI.FXB, 30, UIX.Snow);
             // vites elmasi: yukleme ilerledikce 1'den 6'ya cikar
-            var dia = UI.Box(Root, "Gear", Anc.BC, 34f - BarW * 0.5f, 199, 48, 48, UIX.Coal);
+            var dia = UI.Box(hud, "Gear", Anc.BC, 34f - BarW * 0.5f, 199, 48, 48, UIX.Coal);
             dia.rectTransform.pivot = new Vector2(0.5f, 0.5f);
             dia.rectTransform.anchoredPosition = new Vector2(34f - BarW * 0.5f, 223f);
             dia.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
             dia.Border = 4f; dia.BorderColor = UIX.Neon;
             dia.raycastTarget = false;
-            _gear = UI.Label(Root, "GearT", Anc.BC, 34f - BarW * 0.5f, 198, 60, 50, UI.FBlack, 32, UIX.Snow, TextAnchor.MiddleCenter);
+            _gear = UI.Label(hud, "GearT", Anc.BC, 34f - BarW * 0.5f, 198, 60, 50, UI.FBlack, 32, UIX.Snow, TextAnchor.MiddleCenter);
             // devir sayilari
             for (int i = 0; i <= 8; i++)
             {
-                var n = UI.Label(Root, "Rpm" + i, Anc.BC, BarW * (i / 8f - 0.5f), 76, 60, 26, UI.FBlack, 18, i >= 7 ? Pal.Hex("FF2E1F") : UIX.Dim, TextAnchor.MiddleCenter);
+                var n = UI.Label(hud, "Rpm" + i, Anc.BC, BarW * (i / 8f - 0.5f), 76, 60, 26, UI.FBlack, 18, i >= 7 ? Pal.Hex("FF2E1F") : UIX.Dim, TextAnchor.MiddleCenter);
                 n.text = i.ToString();
             }
             _fx = new LoadingFx(shade.rectTransform, bar, _dark.GetComponent<RectTransform>());
-            _tip = UI.Label(Root, "Tip", Anc.BC, 0, 14, 1500, 60, UI.FBold, 24, new Color(1, 1, 1, 0.8f), TextAnchor.MiddleCenter);
+            _tip = UI.Label(hud, "Tip", Anc.BC, 0, 14, 1500, 60, UI.FBold, 24, new Color(1, 1, 1, 0.8f), TextAnchor.MiddleCenter);
+            _unity = UI.Img(hud, "MadeWithUnity", Anc.BC, 0, 10, 253, 59, "Brand/unity_made");      // videodan ayri: her ekranda tam cozunurluk
         }
 
         Image Photo(string sprite)
@@ -343,6 +405,7 @@ namespace LR.Game
                 _detail.text = Mathf.RoundToInt(_race.Distance) + " M \u00B7 " + Loc.Upper(Loc.T(Weather.PartKey(_race.Part)) + " \u00B7 " + Loc.T(Weather.Key(_race.Weather, _race.Part)));
             }
             else { _place.text = Loc.T("load.place.garage"); _detail.text = Loc.T("load.place.sub"); }
+            FilmOn((arg as string) == "opening");
             _tipI = Random.Range(0, Tips.Length);
             UI.SetKey(_tip, Tips[_tipI]);
             _tipT = 0f;
@@ -355,11 +418,12 @@ namespace LR.Game
         void Update()
         {
             if (!Visible) return;
-            _shown = Mathf.MoveTowards(_shown, _target, Time.unscaledDeltaTime * 1.6f);
+            if (_film) FilmTick(Time.unscaledDeltaTime);
+            else _shown = Mathf.MoveTowards(_shown, _target, Mathf.Min(Time.unscaledDeltaTime, 0.05f) * 0.42f);      // gozle izlenir hizda dolar (en az ~2,4 sn)
             Apply();
             float tipQ = Mathf.Clamp01(_shown);
-            _fx.Tick(Time.unscaledDeltaTime, BarW * tipQ, 18f + 50f * Mathf.Pow(tipQ, 1.9f), _shown < _target);
-            if (_shown >= 1f && _race == null) _fx.Flash();
+            _fx.Tick(Time.unscaledDeltaTime, BarW * tipQ, 18f + 50f * Mathf.Pow(tipQ, 1.9f), _shown < 1f && (_film || _shown < _target));
+            if (_shown >= 1f && _race == null && !_film) _fx.Flash();
             _tipT += Time.unscaledDeltaTime;
             if (_tipT > 4f) { _tipT = 0f; _tipI = (_tipI + 1) % Tips.Length; UI.SetKey(_tip, Tips[_tipI]); }
         }

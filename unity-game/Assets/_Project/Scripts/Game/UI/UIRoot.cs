@@ -26,6 +26,7 @@ namespace LR.Game
             Built = true;
         }
         protected abstract void Build();
+        public virtual float FadeTime { get { return 0.18f; } }
         public virtual void OnShow(object arg) { }
         public virtual void OnHide() { }
         public virtual void OnBack() { UIRoot.I.Go(BackTo); }
@@ -154,18 +155,18 @@ namespace LR.Game
             TopLayer.gameObject.SetActive(next.ShowTopBar);
             if (next.ShowTopBar) Top.Refresh(next.ShowBack);
             next.OnShow(arg);
-            StartCoroutine(FadeIn(root));
+            StartCoroutine(FadeIn(root, next.FadeTime));
         }
 
-        IEnumerator FadeIn(RectTransform root)
+        IEnumerator FadeIn(RectTransform root, float dur)
         {
             var cg = root.GetComponent<CanvasGroup>();
             if (cg == null) cg = root.gameObject.AddComponent<CanvasGroup>();
             float t = 0f;
-            while (t < 0.18f)
+            while (t < dur)
             {
                 t += Time.unscaledDeltaTime;
-                cg.alpha = Mathf.Clamp01(t / 0.18f);
+                cg.alpha = Mathf.Clamp01(t / dur);
                 yield return null;
             }
             cg.alpha = 1f;

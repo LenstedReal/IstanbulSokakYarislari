@@ -19,6 +19,8 @@ namespace LR.Game
         public static bool Vibrate = true;
         public static bool MuteInBackground = true;
         public static bool FirstRun = true;
+        public static bool SwapPedals, BigPedals;      // sol elli dizilim, buyuk pedal
+        public static bool AskLanguage;         // cihaz dili oyunda yok: bir kez sorulur
         public static bool LanguageChosen;      // ilk acilista dil ekrani bir kez sorulur
 
         public static event Action Changed;
@@ -30,7 +32,12 @@ namespace LR.Game
             FirstRun = PlayerPrefs.GetInt("lr.firstRun", 1) == 1;
             Language = PlayerPrefs.GetString("lr.lang", "");
             LanguageChosen = !string.IsNullOrEmpty(Language);
-            if (string.IsNullOrEmpty(Language)) Language = DetectLanguage();
+            if (string.IsNullOrEmpty(Language))
+            {
+                Language = DetectLanguage();
+                var dev = Application.systemLanguage;      // oyuncu elle secmedikce oyun hep cihazin dilini izler
+                AskLanguage = !(dev == SystemLanguage.Turkish || dev == SystemLanguage.English || dev == SystemLanguage.German || dev == SystemLanguage.Spanish);
+            }
             QualityLevel = PlayerPrefs.GetInt("lr.quality", DefaultQuality());
             Fps = PlayerPrefs.GetInt("lr.fps", 60);
             Mph = PlayerPrefs.GetInt("lr.mph", 0) == 1;
@@ -39,6 +46,8 @@ namespace LR.Game
             Bloom = PlayerPrefs.GetInt("lr.bloom", 1) == 1;
             BatterySaver = PlayerPrefs.GetInt("lr.battery", 0) == 1;
             CameraShake = PlayerPrefs.GetInt("lr.shake2", 1);
+            SwapPedals = PlayerPrefs.GetInt("lr.swap", 0) == 1;
+            BigPedals = PlayerPrefs.GetInt("lr.bigpedal", 0) == 1;
             Master = PlayerPrefs.GetFloat("lr.vol.master", 0.9f);
             Music = PlayerPrefs.GetFloat("lr.vol.music", 0.6f);
             Sfx = PlayerPrefs.GetFloat("lr.vol.sfx", 0.85f);
@@ -68,6 +77,8 @@ namespace LR.Game
             PlayerPrefs.SetInt("lr.bloom", Bloom ? 1 : 0);
             PlayerPrefs.SetInt("lr.battery", BatterySaver ? 1 : 0);
             PlayerPrefs.SetInt("lr.shake2", CameraShake);
+            PlayerPrefs.SetInt("lr.swap", SwapPedals ? 1 : 0);
+            PlayerPrefs.SetInt("lr.bigpedal", BigPedals ? 1 : 0);
             PlayerPrefs.SetFloat("lr.vol.master", Master);
             PlayerPrefs.SetFloat("lr.vol.music", Music);
             PlayerPrefs.SetFloat("lr.vol.sfx", Sfx);
@@ -100,6 +111,15 @@ namespace LR.Game
             AudioListener.volume = Master;
             KeepAwake(_awake);
             if (Changed != null) Changed();
+        }
+
+        /// <summary>Butun ayarlar fabrika degerine doner (dil ve oyun ilerlemesi degismez).</summary>
+        public static void Defaults()
+        {
+            QualityLevel = DefaultQuality(); Fps = 60; Mph = false; Reflections = true; MotionBlur = false; Bloom = true; BatterySaver = false; CameraShake = 1;
+            SwapPedals = false; BigPedals = false;
+            Master = 0.9f; Music = 0.6f; Sfx = 0.85f; Engine = 1f; UiVol = 0.7f; Vibrate = true; MuteInBackground = true;
+            Apply(); ApplyAudio(); Save();
         }
 
         static bool _awake;
@@ -167,7 +187,13 @@ namespace LR.Game
 
         static string DetectLanguage()
         {
-            return "tr";   // varsayilan Turkce; ilk acilistaki dil ekranindan English / Deutsch / Español secilir
+            switch (Application.systemLanguage)      // cihazin dili; ayarlardan her zaman degistirilir
+            {
+                case SystemLanguage.Turkish: return "tr";
+                case SystemLanguage.German: return "de";
+                case SystemLanguage.Spanish: return "es";
+                default: return "en";
+            }
         }
     }
 }

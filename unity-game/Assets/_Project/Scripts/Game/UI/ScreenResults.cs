@@ -17,6 +17,8 @@ namespace LR.Game
         RectTransform _table, _rewards, _tableBox, _rewardBox, _lost;
         Button _rematch, _garage, _cont;
 
+        public override float FadeTime { get { return 0.5f; } }      // yaris goruntusunun ustune yumusak gelir
+
         protected override void Build()
         {
             UI.FullDim(Root, 0.62f).raycastTarget = false;

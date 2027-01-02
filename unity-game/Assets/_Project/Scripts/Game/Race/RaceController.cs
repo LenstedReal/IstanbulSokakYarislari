@@ -59,7 +59,7 @@ namespace LR.Game
             string id = string.IsNullOrEmpty(carIdOverride) ? p.SelectedCarId : carIdOverride;
             var own = loan ? null : p.Find(id);      // odunc arac: oyuncunun kendi yukseltmesi sayilmaz
             var e = new RaceEntry { Name = p.PlayerName, CarId = id, Player = true, Look = own };
-            if (own != null) { e.Spec = CarTuning.Build(id, own.Levels, own.Pro, own.ProSel); e.PR = UpgradeMath.PR(VehicleCatalog.Get(id), own.Levels, own.Pro); }
+            if (own != null) { e.Spec = CarTuning.Build(id, own.Levels, own.Pro, own.ProSel).Clone(); e.Spec.TorqueScale *= Ledger.WearPower(own); e.PR = UpgradeMath.PR(VehicleCatalog.Get(id), own.Levels, own.Pro); }
             else
             {
                 var c = VehicleCatalog.Get(id);
@@ -160,6 +160,7 @@ namespace LR.Game
                 PlaceCar(e);
             }
             loading.SetProgress(1f);
+            for (float w = 0f; w < 3.4f && !loading.Done; w += Time.unscaledDeltaTime) yield return null;      // gosterge yarida kesilmez
             if (s.Weather == WeatherKind.Rain) AudioSynth.I.AmbienceRain(0.45f); else AudioSynth.I.AmbienceCrowd(0.38f);
             yield return new WaitForSecondsRealtime(0.15f);
 
@@ -334,15 +335,15 @@ namespace LR.Game
             yield return WaitShot(1.7f);
             if (!IntroSkip && rv != null && rv.Rig != null)
             {
-                Stage.I.Cinematic(rv.Rig.transform, new Vector3(2.2f, 0.55f, 5.4f), new Vector3(1.0f, 0.75f, 4.2f), new Vector3(0, 0.7f, 0), new Vector3(0, 0.9f, 0.5f), 1.5f, 32f, 28f);
-                yield return WaitShot(1.5f);
+                Stage.I.Cinematic(rv.Rig.transform, new Vector3(2.2f, 0.55f, 5.4f), new Vector3(1.0f, 0.75f, 4.2f), new Vector3(0, 0.7f, 0), new Vector3(0, 0.9f, 0.5f), 1.9f, 32f, 28f, 0.75f);
+                yield return WaitShot(1.9f);
             }
             if (!IntroSkip)
             {
                 Stage.I.Cinematic(pt, new Vector3(-0.8f, 1.6f, -9.5f), new Vector3(-1.9f, 2.4f, -12.5f), new Vector3(-1.75f, 0.9f, 6f), new Vector3(-1.75f, 1.0f, 12f), 1.6f, 40f, 46f);
                 yield return WaitShot(1.6f);
             }
-            Stage.I.BeginRace(me.Rig.transform, rv != null && rv.Rig != null ? rv.Rig.transform : null);
+            Stage.I.BeginRace(me.Rig.transform, rv != null && rv.Rig != null ? rv.Rig.transform : null, IntroSkip ? 0.5f : 0.9f);      // kamera yan kadraja suzulerek oturur
 
             // ---- geri sayim + yaris
             StageNow = RaceStage.Countdown;
@@ -534,11 +535,11 @@ namespace LR.Game
                 if (close)
                 {
                     _slowmo = true;
-                    Time.timeScale = 0.35f;
                     Stage.I.FinishShot(me.Rig.transform);
                 }
             }
-            if (_slowmo && me.Sim.Phase == RacePhase.Finished) { Time.timeScale = Mathf.MoveTowards(Time.timeScale, 1f, dt * 1.5f); }
+            // agir cekime yumusak girilir, cizgiden sonra yumusak cikilir
+            if (_slowmo) Time.timeScale = Mathf.MoveTowards(Time.timeScale, me.Sim.Phase == RacePhase.Finished ? 1f : 0.35f, dt * (me.Sim.Phase == RacePhase.Finished ? 1.5f : 4.5f));
 
             if (StageNow == RaceStage.Finishing)
             {
@@ -553,6 +554,9 @@ namespace LR.Game
                 foreach (var e in S.Entries) if (e.Sim.Phase != RacePhase.Finished) allDone = false;
                 _finishWait = allDone ? 2.6f : 3.0f;      // cizgiyi gecis ve fren gorulsun
                 if (!_slowmo) Stage.I.FinishShot(me.Rig.transform);
+                bool first = true;      // cizgiyi kim once gecti: sonuc ekranindan once hemen yazilir
+                foreach (var e in S.Entries) if (!e.Player && !e.Dq && e.Sim.Phase == RacePhase.Finished && e.Sim.FinishTimeSec < me.Sim.FinishTimeSec) first = false;
+                Fire(first ? "res.won" : "res.lost", first ? Pal.Gold2 : UIX.Snow);
             }
             return false;
         }
@@ -616,6 +620,7 @@ namespace LR.Game
             if (!S.Rewardless && !fled)
             {
                 p.Races++;
+                Ledger.AddWear(me.Look, Ledger.WearPerRace + (r.Launch == LaunchQuality.WheelSpin ? 2 : 0) + (S.Rule == RaceRule.Long ? 2 : 0));
                 Prog.Report(Stat.Race);
                 if (r.Launch == LaunchQuality.Perfect) { p.PerfectLaunches++; Prog.Report(Stat.PerfectLaunch); }
                 p.PerfectShifts += r.PerfectShifts;

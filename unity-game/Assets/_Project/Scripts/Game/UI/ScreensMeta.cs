@@ -196,31 +196,32 @@ namespace LR.Game
 
     public sealed class ScreenSettings : UIScreen
     {
+        const float CW = 862f, CH = 136f, Gap = 14f;      // iki sutunlu kartlar
         int _tab;
         readonly List<Button> _tabs = new List<Button>();
-        RectTransform _body;
+        RectTransform _body, _panel;
+
         protected override void Build()
         {
-            var pn = UIX.GlassPanel(Root, "Panel", Anc.TC, 0, 120, 1680, 920);
+            UI.FullDim(Root, 0.55f).raycastTarget = false;
+            var pn = UIX.GlassPanel(Root, "Panel", Anc.TC, 0, 108, 1840, 950);
             _panel = pn.rectTransform;
-            UIX.Title(pn.transform, "settings.title", 30, 26, 600);
-            string[] t = { "settings.game", "settings.sound", "settings.controls", "settings.account", "settings.about" };
+            UIX.Title(pn.transform, "settings.title", 50, 26, 520);
+            UI.Label(pn.transform, "Ver", Anc.TR, 52, 34, 600, 36, UI.FBold, 18, UIX.Dim, TextAnchor.MiddleRight).text = Loc.T("settings.version", Application.version) + " \u00B7 by Lenstedreal";
+            string[] t = { "settings.general", "settings.display", "settings.controls", "settings.sound", "settings.account", "settings.about" };
             for (int i = 0; i < t.Length; i++)
             {
                 int k = i;
-                _tabs.Add(UI.Button(pn.transform, t[i], Anc.TL, 30, 110 + i * 76, 330, 64, UI.Btn.Tab, () => { _tab = k; Refresh(); }, 20, 10f));
+                _tabs.Add(UI.Button(pn.transform, t[i], Anc.TL, 50 + i * 292, 96, 280, 64, UI.Btn.Tab, () => { if (_tab == k) return; _tab = k; Refresh(); SlideIn.Play(_body, 90f, 0f, 0f, 0.28f); }, 19, 10f));
                 UIX.ButtonIcon(_tabs[i], SetIcons[i]);
             }
-            UI.Box(pn.transform, "Sep", Anc.TL, 380, 112, 2, 740, new Color(1f, 1f, 1f, 0.12f));
-            UI.Label(pn.transform, "Ver", Anc.BL, 30, 26, 360, 36, UI.FMed, 16, Pal.Hex("8F98A8")).text = Loc.T("settings.version", Application.version) + " · by Lenstedreal";
-            _body = UI.Rect(pn.transform, "Body"); UI.Place(_body, Anc.TL, 404, 108, 1240, 790);
+            UI.Box(pn.transform, "Line", Anc.TL, 50, 172, 1740, 2, Pal.A(UIX.Neon, 0.55f)).raycastTarget = false;
+            _body = UI.Rect(pn.transform, "Body"); UI.Place(_body, Anc.TL, 50, 192, 1740, 740);
         }
-
-        RectTransform _panel;
 
         public override void OnShow(object arg)
         {
-            if (arg is int) _tab = Mathf.Clamp((int)arg, 0, 4);
+            if (arg is int) _tab = Mathf.Clamp((int)arg, 0, 5);
             Stage.I.EnterGarage();
             Refresh();
             SlideIn.Play(_panel, 0f, -90f, 0f);
@@ -229,47 +230,54 @@ namespace LR.Game
         public override void OnHide() { GameSettings.Save(); }
 
         float _y;
-        static readonly string[] SetIcons = { "ayarlar", "ses", "bayrak", "profil", "uyari" };
+        int _card;
+        static readonly string[] SetIcons = { "ayarlar", "hiz", "yaris", "ses", "profil", "uyari" };
 
         void Refresh()
         {
             for (int i = 0; i < _tabs.Count; i++) UI.SetStyle(_tabs[i], i == _tab ? UI.Btn.TabOn : UI.Btn.Tab);
             UI.Clear(_body);
-            _y = 0;
+            _y = 0; _card = 0;
             switch (_tab)
             {
                 case 0:
                     Options("set.language", "set.language.sub", new[] { "TR", "EN", "DE", "ES" }, System.Array.IndexOf(Loc.Languages, GameSettings.Language), i => { GameSettings.Language = Loc.Languages[i]; GameSettings.LanguageChosen = true; Loc.SetLanguage(GameSettings.Language); }, true,
                         new[] { "Flags/tr", "Flags/en", "Flags/de", "Flags/es" });
-                    Options("set.quality", "set.quality.sub", new[] { "set.q0", "set.q1", "set.q2", "set.q3" }, GameSettings.QualityLevel, i => GameSettings.QualityLevel = i);
-                    Options("set.fps", "set.fps.sub", new[] { "30", "60", "120" }, GameSettings.Fps == 30 ? 0 : (GameSettings.Fps == 120 ? 2 : 1), i => GameSettings.Fps = i == 0 ? 30 : (i == 2 ? 120 : 60), true);
                     Options("set.units", "set.units.sub", new[] { "unit.kmh", "unit.mph" }, GameSettings.Mph ? 1 : 0, i => GameSettings.Mph = i == 1);
-                    Toggle("set.reflections", "set.reflections.sub", GameSettings.Reflections, v => GameSettings.Reflections = v);
-                    Toggle("set.blur", "set.blur.sub", GameSettings.MotionBlur, v => GameSettings.MotionBlur = v);
-                    Toggle("set.bloom", "set.bloom.sub", GameSettings.Bloom, v => GameSettings.Bloom = v);
-                    Toggle("set.battery", "set.battery.sub", GameSettings.BatterySaver, v => { GameSettings.BatterySaver = v; if (v) GameSettings.Fps = 30; });
-                    Options("set.shake", "set.shake.sub", new[] { "set.off", "set.low", "set.normal" }, GameSettings.CameraShake, i => GameSettings.CameraShake = i);
+                    Toggle("set.vibrate", "set.vibrate.sub", GameSettings.Vibrate, v => { GameSettings.Vibrate = v; if (v) Haptics.Pulse(30); });
+                    Toggle("set.mutebg", "set.mutebg.sub", GameSettings.MuteInBackground, v => GameSettings.MuteInBackground = v);
+                    Toggle("set.battery", "set.battery.sub", GameSettings.BatterySaver, v => { GameSettings.BatterySaver = v; GameSettings.Fps = v ? 30 : 60; });
+                    Wide("set.howto", UI.Btn.Gold, () => Popups.HowTo());
+                    Wide("set.defaults", UI.Btn.Dark, () => UIRoot.I.Confirm("set.defaults", Loc.T("set.defaults_body"), "set.defaults_yes", () => { GameSettings.Defaults(); Refresh(); UIRoot.I.Toast("set.defaults_done"); }));
                     break;
                 case 1:
-                    Slider("set.vol.master", GameSettings.Master, v => GameSettings.Master = v);
-                    Slider("set.vol.music", GameSettings.Music, v => GameSettings.Music = v);
-                    Slider("set.vol.sfx", GameSettings.Sfx, v => GameSettings.Sfx = v);
-                    Slider("set.vol.engine", GameSettings.Engine, v => GameSettings.Engine = v);
-                    Slider("set.vol.ui", GameSettings.UiVol, v => GameSettings.UiVol = v);
-                    Toggle("set.vibrate", "set.vibrate.sub", GameSettings.Vibrate, v => GameSettings.Vibrate = v);
-                    Toggle("set.mutebg", "set.mutebg.sub", GameSettings.MuteInBackground, v => GameSettings.MuteInBackground = v);
+                    Options("set.quality", "set.quality.sub", new[] { "set.q0", "set.q1", "set.q2", "set.q3" }, GameSettings.QualityLevel, i => GameSettings.QualityLevel = i);
+                    Options("set.fps", "set.fps.sub", new[] { "30", "60", "120" }, GameSettings.Fps == 30 ? 0 : (GameSettings.Fps == 120 ? 2 : 1), i => { GameSettings.Fps = i == 0 ? 30 : (i == 2 ? 120 : 60); if (i > 0) GameSettings.BatterySaver = false; }, true);
+                    Toggle("set.reflections", "set.reflections.sub", GameSettings.Reflections, v => GameSettings.Reflections = v);
+                    Toggle("set.bloom", "set.bloom.sub", GameSettings.Bloom, v => GameSettings.Bloom = v);
+                    Toggle("set.blur", "set.blur.sub", GameSettings.MotionBlur, v => GameSettings.MotionBlur = v);
+                    Options("set.shake", "set.shake.sub", new[] { "set.off", "set.low", "set.normal" }, GameSettings.CameraShake, i => GameSettings.CameraShake = i);
                     break;
                 case 2:
+                    Options("set.swap", "set.swap.sub", new[] { "set.swap.right", "set.swap.left" }, GameSettings.SwapPedals ? 1 : 0, i => GameSettings.SwapPedals = i == 1);
+                    Options("set.pedal", "set.pedal.sub", new[] { "set.normal", "set.big" }, GameSettings.BigPedals ? 1 : 0, i => GameSettings.BigPedals = i == 1);
                     Info("set.ctrl.left", "set.ctrl.left.body");
                     Info("set.ctrl.right", "set.ctrl.right.body");
                     Info("set.ctrl.launch", "set.ctrl.launch.body");
                     Info("set.ctrl.shift", "set.ctrl.shift.body");
-                    UI.Button(_body, "set.howto", Anc.TL, 0, _y + 10, 420, 70, UI.Btn.Gold, () => Popups.HowTo(), 24);
                     break;
                 case 3:
+                    Slider("set.vol.master", GameSettings.Master, v => GameSettings.Master = v);
+                    Slider("set.vol.music", GameSettings.Music, v => GameSettings.Music = v);
+                    Slider("set.vol.engine", GameSettings.Engine, v => GameSettings.Engine = v);
+                    Slider("set.vol.sfx", GameSettings.Sfx, v => GameSettings.Sfx = v);
+                    Slider("set.vol.ui", GameSettings.UiVol, v => GameSettings.UiVol = v);
+                    break;
+                case 4:
                     {
                         var p = SaveSystem.P;
                         Info("set.acc.mode", "set.acc.mode.body");
+                        _y = 236f;
                         var nm = UI.Label(_body, "Name", Anc.TL, 0, _y, 700, 50, UI.FBlack, 30, Color.white);
                         nm.text = Loc.T("set.acc.name", p.PlayerName);
                         UI.Button(_body, "set.acc.rename", Anc.TL, 720, _y - 4, 260, 56, UI.Btn.Dark, () => Popups.AskName(false, Refresh), 20);
@@ -287,7 +295,7 @@ namespace LR.Game
                                 UIRoot.I.Toast(ok ? "set.acc.imported" : "set.acc.import_fail");
                                 Prog.Notify();
                                 // yeni profildeki secili araci garaja yukle (eski profilin araci sahnede kalmasin)
-                                if (ok) GameFlow.ReturnToGarage("settings", 3);
+                                if (ok) GameFlow.ReturnToGarage("settings", 4);
                             });
                         }, 22);
                         _y += 90;
@@ -310,7 +318,7 @@ namespace LR.Game
                                     bool ok = SaveSystem.UndoImport();
                                     UIRoot.I.Toast(ok ? "set.acc.imported" : "err.generic");
                                     Prog.Notify();
-                                    if (ok) GameFlow.ReturnToGarage("settings", 3);
+                                    if (ok) GameFlow.ReturnToGarage("settings", 4);
                                 });
                             }, 22);
                         break;
@@ -338,54 +346,67 @@ namespace LR.Game
             }
         }
 
-        void Row(string key, string sub, float h = 76f)
+        // ---------- kart: solda ad ve aciklama, sagda ya da altta denetim
+        Transform Card(string key, string sub, float h = CH)
         {
-            UI.L(_body, key, Anc.TL, 0, _y + 4, 520, 36, UI.FXB, 22, Color.white, TextAnchor.MiddleLeft, true);
-            if (sub != null) UI.L(_body, sub, Anc.TL, 0, _y + 38, 560, 28, UI.FMed, 15, UIX.Dim, TextAnchor.MiddleLeft);
-            UI.Box(_body, "Line", Anc.TL, 0, _y + h - 2, 1240, 1, new Color(1, 1, 1, 0.08f));
+            int col = _card % 2, row = _card / 2;
+            _card++;
+            var c = UIX.GlassRow(_body, "Card" + _card, Anc.TL, col * (CW + Gap), row * (h + Gap), CW, h, UIX.Neon, 0.88f);
+            UI.L(c.transform, key, Anc.TL, 28, 14, 560, 38, UI.FBlack, 24, UIX.Snow, TextAnchor.MiddleLeft, true);
+            if (sub != null) UI.L(c.transform, sub, Anc.TR, 26, 16, 400, 34, UI.FBold, 17, UIX.Dim, TextAnchor.MiddleRight);
+            return c.transform;
         }
 
         void Options(string key, string sub, string[] labels, int sel, System.Action<int> set, bool literal = false, string[] icons = null)
         {
-            Row(key, sub);
-            float w = Mathf.Min(150f, 640f / labels.Length);
+            var c = Card(key, sub);
+            const float X = 28f, W = CW - 56f;
+            float w = (W - 8f * (labels.Length - 1)) / labels.Length;
             for (int i = 0; i < labels.Length; i++)
             {
                 int k = i;
                 bool lit = literal || !Loc.Has(labels[i]);
-                var b = UI.Button(_body, lit ? "" : labels[i], Anc.TR, (labels.Length - 1 - i) * (w + 8), _y + 12, w, 50, i == sel ? UI.Btn.TabOn : UI.Btn.Tab, () => { set(k); GameSettings.Apply(); GameSettings.Save(); Refresh(); }, 17, 8f);
+                var b = UI.Button(c, lit ? "" : labels[i], Anc.BL, X + i * (w + 8f), 16, w, 58, i == sel ? UI.Btn.TabOn : UI.Btn.Tab, () => { set(k); GameSettings.Apply(); GameSettings.Save(); Refresh(); }, 20, 8f);
                 bool ic = icons != null && i < icons.Length && UI.Sprite(icons[i]) != null;
-                if (ic) UI.Img(b.transform, "Flag", Anc.ML, 10, 0, 51, 34, icons[i], false);   // bayrak
-                if (lit) UI.Label(b.transform, "Label", ic ? Anc.MR : Anc.C, ic ? 8 : 0, 0, ic ? w - 70 : w - 10, 46, UI.FXB, 18, Color.white, TextAnchor.MiddleCenter).text = labels[i];
+                if (ic) UI.Img(b.transform, "Flag", Anc.ML, 22, 0, 54, 36, icons[i], false);   // bayrak
+                if (lit) UI.Label(b.transform, "Label", ic ? Anc.MR : Anc.C, ic ? 18 : 0, 0, ic ? w - 96 : w - 10, 50, UI.FBlack, 21, Color.white, TextAnchor.MiddleCenter).text = labels[i];
             }
-            _y += 76f;
         }
 
         void Toggle(string key, string sub, bool on, System.Action<bool> set)
         {
-            Row(key, sub);
-            // egik salter: acikken turuncu
-            var sw = UI.Box(_body, "Sw", Anc.TR, 8, _y + 16, 104, 44, on ? UIX.Neon : new Color(1f, 1f, 1f, 0.12f), 12f);
-            UI.Box(sw.transform, "K", on ? Anc.MR : Anc.ML, 5, 0, 44, 34, on ? UIX.Coal : UIX.Dim, 9f);
+            var c = Card(key, sub);
+            // egik salter: acikken turuncu. Kartin tamami dokunma alanidir.
+            var sw = UI.Box(c, "Sw", Anc.BL, 28, 20, 124, 50, on ? UIX.Neon : new Color(1f, 1f, 1f, 0.12f), 13f);
+            sw.raycastTarget = false;
+            UI.Box(sw.transform, "K", on ? Anc.MR : Anc.ML, 6, 0, 52, 38, on ? UIX.Coal : UIX.Dim, 10f).raycastTarget = false;
+            UI.L(c, on ? "set.on" : "set.off", Anc.BL, 172, 20, 300, 50, UI.FBlack, 22, on ? UIX.Neon : UIX.Dim, TextAnchor.MiddleLeft, true);
             bool cur = on;
-            UI.Hit(sw.rectTransform, () => { set(!cur); GameSettings.Apply(); GameSettings.Save(); Refresh(); });
-            _y += 76f;
+            UI.Hit((RectTransform)c, () => { set(!cur); GameSettings.Apply(); GameSettings.Save(); Refresh(); });
+        }
+
+        void Wide(string key, UI.Btn style, System.Action click)
+        {
+            int col = _card % 2, row = _card / 2;
+            _card++;
+            UI.Button(_body, key, Anc.TL, col * (CW + Gap), row * (CH + Gap) + 24, CW, 88, style, click, 28);
         }
 
         void Slider(string key, float v, System.Action<float> set)
         {
-            Row(key, null, 90f);
-            var rt = UI.Place(UI.Rect(_body, "Slider"), Anc.TR, 90, _y + 30, 620, 34);
+            var c = Card(key, null);
+            const float W = CW - 56f;
+            var rt = UI.Place(UI.Rect(c, "Slider"), Anc.BL, 28, 18, W, 56);
             var s = rt.gameObject.AddComponent<UnityEngine.UI.Slider>();
-            var bg = UI.Box(rt, "Bg", Anc.ML, 0, 0, 620, 10, new Color(1, 1, 1, 0.14f));
+            var bg = UI.Box(rt, "Bg", Anc.ML, 0, 0, W, 14, new Color(1, 1, 1, 0.14f));
             bg.raycastTarget = true;   // cubuga dokununca da deger degissin (yalniz tutamac degil)
-            bg.rectTransform.anchorMin = new Vector2(0, 0.5f); bg.rectTransform.anchorMax = new Vector2(1, 0.5f); bg.rectTransform.sizeDelta = new Vector2(0, 10);
-            var fillArea = UI.Rect(rt, "FillArea"); UI.Stretch(fillArea, 0, 12, 0, 12);
+            bg.rectTransform.anchorMin = new Vector2(0, 0.5f); bg.rectTransform.anchorMax = new Vector2(1, 0.5f); bg.rectTransform.sizeDelta = new Vector2(0, 14);
+            var fillArea = UI.Rect(rt, "FillArea"); UI.Stretch(fillArea, 0, 21, 0, 21);
             var fill = UI.Box(fillArea, "Fill", Anc.ML, 0, 0, 10, 10, UIX.Neon);
             fill.SetFill(UIX.Neon);
             fill.rectTransform.anchorMin = Vector2.zero; fill.rectTransform.anchorMax = new Vector2(0, 1); fill.rectTransform.sizeDelta = Vector2.zero;
-            var handleArea = UI.Rect(rt, "HandleArea"); UI.Stretch(handleArea, 14, 0, 14, 0);
-            var handle = UI.Box(handleArea, "Handle", Anc.C, 0, 0, 32, 32, Color.white);
+            var handleArea = UI.Rect(rt, "HandleArea"); UI.Stretch(handleArea, 20, 0, 20, 0);
+            var handle = UI.Box(handleArea, "Handle", Anc.C, 0, 0, 42, 42, Color.white);
             handle.Circle = true; handle.raycastTarget = true;
             handle.rectTransform.anchorMin = new Vector2(0, 0.5f); handle.rectTransform.anchorMax = new Vector2(0, 0.5f);
             s.fillRect = fill.rectTransform;
@@ -394,18 +415,20 @@ namespace LR.Game
             s.direction = UnityEngine.UI.Slider.Direction.LeftToRight;
             s.minValue = 0f; s.maxValue = 1f;
             s.value = v;
-            var val = UI.Label(_body, "V", Anc.TR, 0, _y + 22, 70, 50, UI.FBlack, 24, Color.white, TextAnchor.MiddleRight);
+            var val = UI.Label(c, "V", Anc.TR, 28, 10, 120, 46, UI.FBlack, 30, UIX.Neon, TextAnchor.MiddleRight);
             val.text = Mathf.RoundToInt(v * 100f).ToString();
             // surukleme sirasinda yalniz ses uygulanir (kalite ayarlari her karede yeniden kurulmaz); kayit OnHide'da
             s.onValueChanged.AddListener(x => { set(x); val.text = Mathf.RoundToInt(x * 100f).ToString(); GameSettings.ApplyAudio(); });
-            _y += 90f;
         }
 
         void Info(string key, string body)
         {
-            UI.L(_body, key, Anc.TL, 0, _y, 1240, 36, UI.FBlack, 23, UIX.Neon, TextAnchor.MiddleLeft, true);
-            UI.L(_body, body, Anc.TL, 0, _y + 38, 1240, 92, UI.FBold, 20, UIX.Dim, TextAnchor.UpperLeft);
-            _y += 140f;
+            bool wide = _tab == 4;
+            int col = _card % 2, row = (_card - 2) / 2;
+            _card++;
+            var c = UIX.GlassRow(_body, "Info" + _card, Anc.TL, wide ? 0f : col * (CW + Gap), wide ? 0f : CH + Gap + row * (210f + Gap), wide ? CW * 2f + Gap : CW, wide ? 190f : 210f, UIX.Snow, 0.72f);
+            UI.L(c.transform, key, Anc.TL, 28, 16, 780, 38, UI.FBlack, 24, UIX.Neon, TextAnchor.MiddleLeft, true);
+            UI.L(c.transform, body, Anc.TL, 28, 60, (wide ? CW * 2f + Gap : CW) - 56f, 140, UI.FBold, 20, UIX.Dim, TextAnchor.UpperLeft);
         }
     }
 
