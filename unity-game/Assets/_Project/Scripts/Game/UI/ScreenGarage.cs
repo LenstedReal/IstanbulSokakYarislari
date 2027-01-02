@@ -43,8 +43,10 @@ namespace LR.Game
         const float M = 44f;                       // kenar payi
         const float RaceW = 600f;                  // sag alt blok
         const float CardW = 218f, CardH = 122f, CardGap = 14f;
-        const float StripLeft = M + 44f, StripRight = M + RaceW + 30f + 48f;   // oklar seridin iki ucunda
+        const float StripLeft = M + 66f, StripRight = M + RaceW + 30f + 48f;   // oklar seridin iki ucunda
         const float BarW = 180f;
+        const float CareBarW = 230f;
+        const float Cut = 12f;                     // tum kutularda ayni kose
 
         string _viewId;
         int _filter;                               // 0 tumu, 1 B, 2 A, 3 S
@@ -104,8 +106,8 @@ namespace LR.Game
             side.SetGradient(new Color(0.03f, 0.035f, 0.05f, 0.80f), new Color(0.03f, 0.035f, 0.05f, 0f));
 
             BuildIdentity();
+            BuildLiftTag();                        // once: liftin dokunma alani onarim kutusunun altinda kalir
             BuildCare();
-            BuildLiftTag();
             BuildShortcuts();
             BuildStripArea();
             BuildTabs();
@@ -117,6 +119,14 @@ namespace LR.Game
 
             Prog.Changed += () => { if (isActiveAndEnabled && Root.gameObject.activeInHierarchy) RefreshAll(); };
             Loc.Changed += () => { if (isActiveAndEnabled && Root.gameObject.activeInHierarchy) { RefreshAll(); UpdateInfo(); } };
+        }
+
+        /// <summary>Menudeki tum kutularin ortak gorunumu: ayni kose, ayni dolgu, ince kenar.</summary>
+        Shape Plate(string name, Anc a, float x, float y, float w, float h)
+        {
+            var s = UI.Box(Root, name, a, x, y, w, h, Pal.A(UIX.Coal, 0.82f), 0f, Cut);
+            s.Border = 1.5f; s.BorderColor = new Color(1f, 1f, 1f, 0.16f);
+            return s;
         }
 
         // ---------- sol: sinif + PR + isim + 4 deger
@@ -151,14 +161,16 @@ namespace LR.Game
         Shape _careBox, _careBar;
         Text _careT, _careP;
 
+        const float CareW = 500f;
+
         void BuildCare()
         {
-            _careBox = UI.Box(Root, "Care", Anc.BL, M, 682, 452, 72, Pal.A(UIX.Coal, 0.82f), 0f, 12f);
+            _careBox = Plate("Care", Anc.BL, M, 682, CareW, 72);
             UI.Img(_careBox.transform, "I", Anc.ML, 14, 0, 44, 44, UIX.Icon("anahtar"));
-            _careT = UI.Label(_careBox.transform, "T", Anc.TL, 70, 10, 200, 30, UI.FBlack, 20, UIX.Snow);
-            var bg = UI.Box(_careBox.transform, "Bg", Anc.BL, 70, 16, BarW, 7, new Color(1f, 1f, 1f, 0.18f));
-            _careBar = UI.Box(bg.transform, "Fill", Anc.ML, 0, 0, BarW, 7, UIX.Neon);
-            var b = UI.Box(_careBox.transform, "Go", Anc.MR, 10, 0, 176, 52, UIX.Neon, 10f);
+            _careT = UI.Label(_careBox.transform, "T", Anc.TL, 72, 10, CareBarW, 30, UI.FBlack, 20, UIX.Snow);
+            var bg = UI.Box(_careBox.transform, "Bg", Anc.BL, 72, 16, CareBarW, 7, new Color(1f, 1f, 1f, 0.18f));
+            _careBar = UI.Box(bg.transform, "Fill", Anc.ML, 0, 0, CareBarW, 7, UIX.Neon);
+            var b = UI.Box(_careBox.transform, "Go", Anc.MR, 10, 0, 176, 52, UIX.Neon, 0f, Cut);
             _careP = UI.Label(b.transform, "P", Anc.C, 0, 0, 166, 50, UI.FBlack, 19, UIX.Coal, TextAnchor.MiddleCenter);
             UI.Hit(_careBox.rectTransform, OnRepair);
             _careBox.gameObject.SetActive(false);
@@ -172,7 +184,7 @@ namespace LR.Game
             bool weak = own.Wear > Ledger.WearFree;
             _careT.text = Loc.T(weak ? (own.Wear > 70 ? "care.bad" : "care.worn") : "care.ok");
             _careT.color = weak ? UIX.Neon : UIX.Snow;
-            _careBar.rectTransform.sizeDelta = new Vector2(Mathf.Max(6f, BarW * (100 - own.Wear) / 100f), 7f);
+            _careBar.rectTransform.sizeDelta = new Vector2(Mathf.Max(6f, CareBarW * (100 - own.Wear) / 100f), 7f);
             _careBar.SetFill(own.Wear > 70 ? Pal.Red2 : (weak ? UIX.Neon : Pal.Green));
             _careP.text = Loc.T("care.fix", Loc.Money(Ledger.RepairCost(own)));
         }
@@ -197,7 +209,7 @@ namespace LR.Game
             var hit = UI.Place(UI.Rect(Root, "LiftHit"), Anc.C, 0, 0, 430, 220);
             UI.Hit(hit, OnLift);
             _liftHit = hit;
-            _liftBox = UI.Box(Root, "LiftTag", Anc.C, 0, 0, 340, 100, Pal.A(UIX.Coal, 0.80f), 0f, 12f);
+            _liftBox = Plate("LiftTag", Anc.C, 0, 0, 340, 100);
             _liftBox.rectTransform.pivot = new Vector2(0.5f, 0f);
             var t = _liftBox.transform;
             _liftHead = UI.Label(t, "H", Anc.TL, 16, 7, 308, 22, UI.FBold, 15, UIX.Neon);
@@ -248,7 +260,11 @@ namespace LR.Game
             if (!ToScreen(room.LiftTagPoint, out a) || !ToScreen(room.LiftCarPoint, out b)) return;
             _liftHit.anchoredPosition = b;
             float hw = Root.rect.width * 0.5f - M - 170f, top = Root.rect.height * 0.5f - 194f - _liftBox.rectTransform.sizeDelta.y;
-            _liftBox.rectTransform.anchoredPosition = new Vector2(Mathf.Clamp(a.x, -hw, hw), Mathf.Min(a.y, top));
+            float x = Mathf.Clamp(a.x, -hw, hw), y = a.y;
+            // solda onarim kutusunun ya da kimlik yazilarinin ustune binmez
+            if (x - 170f < -Root.rect.width * 0.5f + M + CareW + 12f)
+                y = Mathf.Max(y, -Root.rect.height * 0.5f + (_careBox.gameObject.activeSelf ? 766f : 678f));
+            _liftBox.rectTransform.anchoredPosition = new Vector2(x, Mathf.Min(y, top));
         }
 
         bool ToScreen(Vector3 world, out Vector2 local)
@@ -286,7 +302,7 @@ namespace LR.Game
             };
             for (int i = 0; i < 5; i++)
             {
-                var b = UI.Box(Root, "Q" + i, Anc.TR, M + (4 - i) * 124f, 98, 116, 86, Pal.A(UIX.Coal, 0.62f), 0f, 12f);   // yatay sira: liftteki arabayi kapatmaz
+                var b = Plate("Q" + i, Anc.TR, M + (4 - i) * 124f, 98, 116, 86);   // yatay sira: liftteki arabayi kapatmaz
                 UI.Img(b.transform, "I", Anc.TC, 0, 6, 46, 46, ico[i]);
                 UI.L(b.transform, key[i], Anc.BC, 0, 5, 108, 24, UI.FBold, 15, UIX.Snow, TextAnchor.MiddleCenter, true);
                 UI.Hit(b.rectTransform, act[i]);
@@ -305,19 +321,19 @@ namespace LR.Game
             var vp = _scroll.viewport;             // iki yana esner: 16:9'dan 21:9'a kadar bos yer kalmaz
             vp.anchorMin = new Vector2(0, 0); vp.anchorMax = new Vector2(1, 0);
             vp.offsetMin = new Vector2(StripLeft, 84); vp.offsetMax = new Vector2(-StripRight, 84 + CardH + 12f);
-            Arrow(Anc.BL, M - 12f, "\u2039", -1);
-            Arrow(Anc.BR, StripRight - 52f, "\u203A", 1);
+            Arrow(Anc.BL, M, "\u2039", -1);
+            Arrow(Anc.BR, StripRight - 66f, "\u203A", 1);
 
             string[] f = { null, "B", "A", "S" };
-            float[] w = { 170f, 58f, 58f, 58f };
+            float[] w = { 170f, 64f, 64f, 64f };
             float x = StripRight;
             for (int i = 3; i >= 0; i--)
             {
                 int k = i;
-                var b = UI.Box(Root, "F" + i, Anc.BR, x, 230, w[i], 46, Pal.A(UIX.Coal, 0.62f), 8f);
+                var b = Plate("F" + i, Anc.BR, x, 230, w[i], 62);
                 var t = UI.Label(b.transform, "T", Anc.C, 0, 0, w[i] - 16f, 42, UI.FBlack, i == 0 ? 20 : 24, UIX.Snow, TextAnchor.MiddleCenter);
                 if (i > 0) t.text = f[i];
-                var ln = UI.Box(b.transform, "Line", Anc.BC, -4f, 0, w[i], 4, UIX.Neon);
+                var ln = UI.Box(b.transform, "Line", Anc.BC, 0, 0, w[i] - Cut * 2f, 4, UIX.Neon);
                 UI.Hit(b.rectTransform, () => SetFilter(k));
                 _filterT.Insert(0, t); _filterLine.Insert(0, ln);
                 x += w[i] + 10f;
@@ -326,8 +342,8 @@ namespace LR.Game
 
         void Arrow(Anc a, float x, string sign, int step)
         {
-            var b = UI.Box(Root, "Arrow", a, x, 84, 52, CardH + 12f, new Color(0, 0, 0, 0));
-            var t = UI.Label(b.transform, "T", Anc.C, 0, -6, 52, 100, UI.FBlack, 64, UIX.Snow, TextAnchor.MiddleCenter);
+            var b = Plate("Arrow", a, x, 90, 56, CardH);
+            var t = UI.Label(b.transform, "T", Anc.C, 0, -6, 52, 100, UI.FBlack, 56, UIX.Snow, TextAnchor.MiddleCenter);
             t.text = sign;
             UI.Hit(b.rectTransform, () => Step(step));
         }
@@ -344,10 +360,10 @@ namespace LR.Game
             };
             for (int i = 0; i < 5; i++)
             {
-                var b = UI.Box(Root, "Tab" + i, Anc.BL, M + i * 232f, 10, 222, 62, new Color(0, 0, 0, 0));
-                UI.Img(b.transform, "I", Anc.ML, 0, 0, 40, 40, UIX.Icon(ico[i]));
-                UI.L(b.transform, key[i], Anc.ML, 50, 0, 166, 44, UI.FBlack, 24, i == 0 ? UIX.Neon : UIX.Snow, TextAnchor.MiddleLeft, true);
-                if (i == 0) UI.Box(b.transform, "Line", Anc.BL, 0, 0, 196, 5, UIX.Neon);
+                var b = Plate("Tab" + i, Anc.BL, M + i * 232f, 12, 222, 62);
+                UI.Img(b.transform, "I", Anc.ML, 14, 0, 38, 38, UIX.Icon(ico[i]));
+                UI.L(b.transform, key[i], Anc.ML, 62, 0, 150, 44, UI.FBlack, 23, i == 0 ? UIX.Neon : UIX.Snow, TextAnchor.MiddleLeft, true);
+                if (i == 0) UI.Box(b.transform, "Line", Anc.BC, 0, 0, 222f - Cut * 2f, 4, UIX.Neon);
                 UI.Hit(b.rectTransform, act[i]);
             }
         }
@@ -355,7 +371,7 @@ namespace LR.Game
         // ---------- sag alt: siradaki rakip + YARIS (kilitli aracta fiyat + SATIN AL)
         void BuildRace()
         {
-            _rivalBox = UI.Box(Root, "Rival", Anc.BR, M, 178, RaceW, 96, Pal.A(UIX.Coal, 0.88f), 15f);
+            _rivalBox = Plate("Rival", Anc.BR, M, 178, RaceW, 96);
             _rivalCard = _rivalBox.gameObject;
             var fb = UI.Rect(_rivalBox.transform, "Face");
             UI.Place(fb, Anc.ML, 14, 0, 88, 88);
@@ -366,7 +382,7 @@ namespace LR.Game
             _rivalNo = UI.Label(_rivalBox.transform, "No", Anc.MR, 24, 0, 90, 60, UI.FBlack, 31, UIX.Neon, TextAnchor.MiddleRight);
             UI.Hit(_rivalBox.rectTransform, () => UIRoot.I.Go("career"));
 
-            var pb = UI.Box(Root, "Price", Anc.BR, M, 178, RaceW, 96, Pal.A(UIX.Coal, 0.88f), 15f);
+            var pb = Plate("Price", Anc.BR, M, 178, RaceW, 96);
             _priceCard = pb.gameObject;
             pb.raycastTarget = true;
             _priceIcon = UI.Img(pb.transform, "I", Anc.ML, 26, 0, 60, 60, UIX.Icon("nakit"));
@@ -374,9 +390,10 @@ namespace LR.Game
             _priceSub = UI.Label(pb.transform, "S", Anc.TL, 120, 54, 450, 30, UI.FMed, 19, UIX.Dim);
             _priceCard.SetActive(false);
 
-            var r = UI.Box(Root, "Race", Anc.BR, M + 16f, 22, RaceW, 144, Color.white, 23f);
+            var r = UI.Box(Root, "Race", Anc.BR, M, 12, RaceW, 154, Color.white, 0f, Cut);
+            r.Border = 2f; r.BorderColor = new Color(1f, 1f, 1f, 0.35f);
             r.SetGradient(Pal.Hex("FF8431"), Pal.Hex("F5560A"));
-            _sweepS = UI.Box(r.transform, "Sweep", Anc.ML, 0, 0, 90, 144, new Color(1f, 1f, 1f, 0.28f), 23f);
+            _sweepS = UI.Box(r.transform, "Sweep", Anc.ML, 0, 0, 90, 150, new Color(1f, 1f, 1f, 0.28f), 23f);
             _sweep = _sweepS.rectTransform;
             _raceT = UI.L(r.transform, "garage.race", Anc.C, 0, 0, RaceW - 90f, 124, UI.FBlack, 84, UIX.Coal, TextAnchor.MiddleCenter, true);
             UI.Hit(r.rectTransform, OnAction, Sfx.Confirm);

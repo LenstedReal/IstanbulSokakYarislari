@@ -294,15 +294,16 @@ namespace LR.Game
             else
             {
                 float m = part == DayPart.Noon ? 1f : 0.88f;
-                RenderSettings.ambientSkyColor = Color.Lerp(new Color(0.60f, 0.70f, 0.84f), new Color(0.68f, 0.70f, 0.74f), grey) * m;
-                RenderSettings.ambientEquatorColor = new Color(0.52f, 0.54f, 0.56f) * m;
-                RenderSettings.ambientGroundColor = new Color(0.26f, 0.25f, 0.24f) * m;
+                RenderSettings.ambientSkyColor = Color.Lerp(new Color(0.50f, 0.60f, 0.74f), new Color(0.55f, 0.57f, 0.61f), grey) * m;
+                RenderSettings.ambientEquatorColor = new Color(0.42f, 0.44f, 0.46f) * m;
+                RenderSettings.ambientGroundColor = new Color(0.20f, 0.19f, 0.18f) * m;
             }
             // gunduz: pencere ve tabela isimalari soner (yalniz dunya malzemeleri)
             _lampsOn = night || part == DayPart.Evening;
             Shader.SetGlobalFloat("_LRDay", night ? 0f : (part == DayPart.Evening ? 0.45f : 1f));
             if (_poolMat != null) _poolMat.SetColor("_TintColor", new Color(1f, 0.74f, 0.48f, 0.16f) * (night ? 1f : (part == DayPart.Evening ? 0.55f : 0f)));
             ApplySky(t, grey);
+            if (Stage.I != null && Stage.I.Post != null) Stage.I.Post.Exposure = night ? 1f : (part == DayPart.Evening ? 0.96f : 0.90f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = Weather.FogColor(t, Weather.Now);
@@ -322,9 +323,9 @@ namespace LR.Game
             // gece: govde hatlarini belirginlestiren serin ay. Gunduz: kameranin arkasindan gelen gunes; kapali havada yumusar.
             float sun = 1f - 0.72f * grey;
             _moon.color = night ? new Color(0.76f, 0.86f, 1f) : (part == DayPart.Morning ? new Color(1f, 0.87f, 0.70f) : (part == DayPart.Noon ? new Color(1f, 0.97f, 0.91f) : new Color(1f, 0.62f, 0.40f)));
-            _moon.intensity = night ? 0.72f : (part == DayPart.Noon ? 1.12f : (part == DayPart.Morning ? 1.0f : 0.85f)) * sun;
+            _moon.intensity = night ? 0.72f : (part == DayPart.Noon ? 0.95f : (part == DayPart.Morning ? 0.88f : 0.75f)) * sun;
             _moon.transform.rotation = night ? Quaternion.Euler(48f, -35f, 0f) : (part == DayPart.Morning ? Quaternion.Euler(30f, -58f, 0f) : (part == DayPart.Noon ? Quaternion.Euler(58f, -48f, 0f) : Quaternion.Euler(20f, -28f, 0f)));
-            _moon.shadows = GameSettings.QualityLevel >= 2 ? LightShadows.Soft : (GameSettings.QualityLevel == 1 ? LightShadows.Hard : LightShadows.None);
+            _moon.shadows = GameSettings.QualityLevel >= 3 ? LightShadows.Soft : (GameSettings.QualityLevel >= 1 ? LightShadows.Hard : LightShadows.None);
             _moon.shadowStrength = night ? 0.75f : 0.82f * (1f - 0.65f * grey);
 
             if (_probe == null)
@@ -541,7 +542,7 @@ namespace LR.Game
 
         void BuildStartLine()
         {
-            var g = Quad("StartLine", new Vector3(0f, 0.012f, 0f), new Vector2(10.5f, 0.7f), LRMaterials.Checker, new Vector2(30f, 2f));
+            var g = Quad("StartLine", new Vector3(0f, 0.012f, 0f), new Vector2(10.5f, 0.7f), LRMaterials.Checker, new Vector2(15f, 1f));      // 35 cm kareler, iki sira
             g.transform.SetParent(_root.transform, true);
             // sahneleme kutulari: her serit icin beyaz cerceve (cizginin hemen gerisi)
             for (int i = -1; i <= 1; i += 2)
@@ -595,7 +596,7 @@ namespace LR.Game
             Confetti.Build(_finish.transform, distance);
             Crowd.BuildLine(_finish.transform, "ExtrasYolSeyirci", 15.5f, distance - 14.5f, 77);
             Crowd.Build(_finish.transform, "ExtrasBitisSeyirci", distance, -14f, 14f, -0.8f, 0.8f, 61, true);   // bitiste ikinci grup
-            var line = Quad("FinishLine", new Vector3(0f, 0.012f, distance), new Vector2(10.5f, 1.2f), LRMaterials.Checker, new Vector2(30f, 4f));
+            var line = Quad("FinishLine", new Vector3(0f, 0.012f, distance), new Vector2(10.5f, 1.4f), LRMaterials.Checker, new Vector2(15f, 2f));      // 35 cm kareler, dort sira
             line.transform.SetParent(_finish.transform, true);
             // mesafe isaretleri: her 100 m'de serit kenarlarinda boyali enine cizgiler (cizgi sayisi = yuz metre)
             for (float d = 100f; d < distance - 1f; d += 100f)
@@ -609,8 +610,8 @@ namespace LR.Game
                     }
             }
             var pole = new Material(LRMaterials.Lit); pole.SetColor("_Color", new Color(0.08f, 0.08f, 0.09f)); pole.SetFloat("_Metallic", 0.8f); pole.SetFloat("_Glossiness", 0.6f);
-            var red = new Material(LRMaterials.Lit); red.SetColor("_Color", new Color(0.6f, 0.02f, 0.04f)); red.SetColor("_EmissionColor", new Color(2.6f, 0.08f, 0.12f));
-            var white = new Material(LRMaterials.Lit); white.SetColor("_Color", Color.white); white.SetColor("_EmissionColor", new Color(1.6f, 1.6f, 1.6f));
+            var red = new Material(LRMaterials.Lit); red.SetColor("_Color", new Color(0.6f, 0.02f, 0.04f)); red.SetColor("_EmissionColor", new Color(1.1f, 0.05f, 0.08f));
+            var white = new Material(LRMaterials.Lit); white.SetColor("_Color", Color.white); white.SetColor("_EmissionColor", new Color(0.85f, 0.85f, 0.85f));
             for (int s = -1; s <= 1; s += 2)
             {
                 var p = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -744,7 +745,7 @@ namespace LR.Game
             if (_cullTimer <= 0f)
             {
                 _cullTimer = 0.15f;
-                int maxOn = !_lampsOn ? 0 : GameSettings.QualityLevel == 0 ? 10 : (GameSettings.QualityLevel == 1 ? 18 : 28);
+                int maxOn = !_lampsOn ? 0 : GameSettings.QualityLevel <= 1 ? 10 : (GameSettings.QualityLevel == 2 ? 15 : 22);
                 float radius = 70f;
                 // en yakin isiklari ac
                 _tmp.Clear();
@@ -758,12 +759,12 @@ namespace LR.Game
                 for (int k = 0; k < _tmp.Count; k++) _lights[_tmp[k].Value].enabled = k < maxOn;
             }
             // dilimli periyodik prob yenileme (ULTRA sik, YUKSEK orta, ORTA seyrek; DUSUK'te gercek zamanli prob kapali)
-            if (GameSettings.QualityLevel >= 1)
+            if (GameSettings.QualityLevel >= 2)
             {
                 _probeTimer -= Time.unscaledDeltaTime;
                 if (_probeTimer <= 0f)
                 {
-                    _probeTimer = GameSettings.QualityLevel >= 3 ? 0.5f : (GameSettings.QualityLevel == 2 ? 1.0f : 2.5f);
+                    _probeTimer = GameSettings.QualityLevel >= 3 ? 1.1f : 2.4f;
                     RefreshProbe(true);
                 }
             }
@@ -881,6 +882,8 @@ namespace LR.Game
             RenderSettings.ambientEquatorColor = new Color(0.27f, 0.23f, 0.21f);
             RenderSettings.ambientGroundColor = new Color(0.09f, 0.09f, 0.10f);
             RenderSettings.fog = false;
+            if (Stage.I != null && Stage.I.Post != null) Stage.I.Post.Exposure = 1f;      // garaj gunduz ayarini tasimaz
+            Shader.SetGlobalFloat("_LRDay", 0f);
             RenderSettings.reflectionIntensity = 1f;
             if (_moon == null) return;
             _moon.color = new Color(1f, 0.98f, 0.95f);

@@ -27,6 +27,8 @@ Shader "LR/WetRoad"
         float _LRWet;              // global: 0 kuru .. 1 cok islak
         float _LRReflOn;           // global: 0/1
         float _LRSnow;             // global: 0/1 kar ortusu
+        float _LRDay;              // global: 0 gece .. 1 gunduz
+        float _LRReflK;            // global: yansima gucu (ayar)
         fixed4 _Color;
         half _Metallic;
         half _Glossiness;
@@ -82,7 +84,7 @@ Shader "LR/WetRoad"
 
             // islak asfalt koyulasir (gozenekler suyla dolar), birikinti daha da koyu
             o.Albedo = c.rgb * lerp(1.0, 0.62, wet) * lerp(1.0, 0.55, puddle);
-            o.Albedo = lerp(o.Albedo, float3(0.60, 0.66, 0.76) * (0.85 + 0.15 * nz), snow);
+            o.Albedo = lerp(o.Albedo, float3(0.44, 0.49, 0.57) * (0.85 + 0.15 * nz) * (1.0 - 0.12 * _LRDay), snow);
             o.Metallic = _Metallic;
             // kuru asfaltta puruz de degisir: her yer ayni parlamaz
             float dry = saturate(_Glossiness * lerp(0.70, 1.15, nz));
@@ -94,7 +96,7 @@ Shader "LR/WetRoad"
             float nv = saturate(abs(v.y));
             float x = 1.0 - nv;
             float x2 = x * x;
-            float fres = 0.08 + 0.92 * x2 * x2 * x;
+            float fres = min(0.06 + 0.94 * x2 * x2 * x, 0.62);      // sivri acida ayna gibi beyazlamaz
 
             float2 suv = IN.screenPos.xy / max(IN.screenPos.w, 0.0001);
             suv.x += (nz - 0.5) * 0.008 * (1.0 - puddle);   // puruzlu islak yuzeyde hafif kirilma
@@ -104,7 +106,10 @@ Shader "LR/WetRoad"
             refl += tex2D(_LRReflTex, suv + float2(0, k)).rgb * 0.3;
             refl += tex2D(_LRReflTex, suv + float2(0, k * 2.2)).rgb * 0.2;
             float reflAmt = lerp(wet * 0.45, 1.0, puddle);
-            o.Emission = refl * (reflAmt * fres * _LRReflOn * (1.0 - snow * 0.9));
+            refl = min(refl, 0.90);                                     // parlak gok ve panolar yolu agartmaz
+            o.Emission = refl * (reflAmt * fres * _LRReflOn * _LRReflK * (1.0 - 0.45 * _LRDay) * (1.0 - snow * 0.9));
+            o.Smoothness *= 1.0 - 0.30 * _LRDay;                        // gunduz gunes ve gok parlamasi yumusar
+            o.Occlusion = 1.0 - 0.60 * saturate(reflAmt) * _LRReflOn;   // ayni yansima iki kez eklenmez
             o.Alpha = 1;
         }
         ENDCG

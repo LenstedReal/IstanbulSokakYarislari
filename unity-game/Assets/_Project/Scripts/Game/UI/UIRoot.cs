@@ -189,6 +189,7 @@ namespace LR.Game
         // ---------- dokunma kapisi: gecis, film ya da yukleme surerken hicbir dugme calismaz
         float _openedAt = -1f;
         bool _shutter;
+        int _wipeRun;
         static int _tapFrame = -1;
 
         /// <summary>Dokunma su an gecerli mi? Ekran gecisinde, panjurda ve ekran yeni acilirken hayir; ayni karede iki dugme calismaz.</summary>
@@ -238,6 +239,7 @@ namespace LR.Game
                 _slat[i].sizeDelta = new Vector2(step + 3f, h);
             }
             _shutter = true;
+            int run = ++_wipeRun;      // yeni panjur eskisini gecersiz kilar
             if (close) AudioSynth.I.Play(Sfx.Whoosh, 0.6f);
             const float dur = 0.24f, lag = 0.022f;
             float t = 0f, end = dur + lag * Slats;
@@ -253,17 +255,18 @@ namespace LR.Game
                 if (t >= end) break;
                 t += Mathf.Min(Time.unscaledDeltaTime, 0.05f);   // agir karede ziplamaz
                 yield return null;
+                if (run != _wipeRun) yield break;
             }
             if (!close) { for (int i = 0; i < Slats; i++) _slat[i].gameObject.SetActive(false); _shutter = false; }
         }
 
         // kapat / ac ayri ayri: aradaki is (sahne kurma, arac dizme) panjur arkasinda olur.
-        // Arayuz nesnesinde yurur: cagiran durdurulsa da yarida kalmaz; acan olmazsa 5 sn sonra kendiliginden acilir.
+        // Arayuz nesnesinde yurur: cagiran durdurulsa da yarida kalmaz; acan olmazsa 12 sn sonra kendiliginden acilir.
         float _wipeGuard = -1f;
 
         public Coroutine WipeClose()
         {
-            _wipeGuard = 5f;
+            _wipeGuard = 12f;
             return StartCoroutine(Shutter(true));
         }
 

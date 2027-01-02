@@ -69,7 +69,7 @@ namespace LR.Game
             _tip = Dot(bar, "TipGlow", 230f, 230f, new Color(1f, 0.52f, 0.16f, 0.85f));
             for (int i = 0; i < Sparks; i++) _spark[i] = Dot(bar, "Spark", 14f, 14f, Color.clear);
             _flash = Dot(flashHost, "Flash", 2300f, 1500f, Color.clear);
-            _flash.rectTransform.anchorMin = _flash.rectTransform.anchorMax = new Vector2(0.35f, 0.50f);   // karanlikta bekleyen aracin farlari
+            _flash.rectTransform.anchorMin = _flash.rectTransform.anchorMax = new Vector2(0.56f, 0.50f);   // karanlikta bekleyen aracin farlari
         }
 
         public void Begin(bool rain)

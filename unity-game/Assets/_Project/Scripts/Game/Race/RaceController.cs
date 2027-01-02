@@ -332,6 +332,7 @@ namespace LR.Game
 
             // ---- sinematik giris (dokunarak atlanabilir)
             StageNow = RaceStage.Intro;
+            if (S.Mode == RaceMode.PinkSlip) PinkGuard.Arm(S.PlayerEntry.CarId);   // tanitim dahil: uygulama kapatilirsa hukmen yenilgi
             AudioSynth.I.RaceMusic(true);
             IntroSkip = false;
             UIRoot.I.Go("race", this, false);
@@ -353,7 +354,6 @@ namespace LR.Game
 
             // ---- geri sayim + yaris
             StageNow = RaceStage.Countdown;
-            if (S.Mode == RaceMode.PinkSlip) PinkGuard.Arm(S.PlayerEntry.CarId);   // uygulama kapatilirsa hukmen yenilgi
             Clock = 0f; CountNumber = 4; _acc = 0f; _finishWait = 0f; _slowmo = false;
             _leftSeen = LeftBtn != null ? LeftBtn.PressCount : 0;
             _rightSeen = RightBtn != null ? RightBtn.PressCount : 0;

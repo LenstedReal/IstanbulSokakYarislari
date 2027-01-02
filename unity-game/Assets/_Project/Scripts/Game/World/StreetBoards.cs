@@ -10,11 +10,23 @@ namespace LR.Game
     public sealed class StreetBoards : MonoBehaviour
     {
         const float X = -5.45f, High = 0.95f, Len = High * 6.4f, Bottom = 0.20f;   // m; bir reklam 1024x160
-        const float Hold = 2.2f, Roll = 0.55f, Flow = 4.2f;                        // sn: bekleme, dikey donus, akis
-        const float Glow = 1.05f;
+        const float Hold = 1.15f, Roll = 0.30f;                                    // sn: bekleme ve dikey donus
+        const float Long = 6.0f, Short = 3.0f;                                     // sn: uzun akis (iki tur), ters akis (bir tur)
+        const float Glow = 0.88f;                                                  // ton eslemede beyaza kacmayan en parlak duzey
 
         Material _mat;
         float _t;
+        static float Step(float t) { int k = (int)(t / (Hold + Roll)); return k + Ease((t - k * (Hold + Roll) - Hold) / Roll); }
+        /// <summary>Kisa kalkis ve durus, arada sabit hiz: yazi akarken okunur.</summary>
+        static float Glide(float p)
+        {
+            const float A = 0.12f;
+            p = Mathf.Clamp01(p);
+            float v = 1f / (1f - A);
+            if (p < A) return 0.5f * v * p * p / A;
+            if (p > 1f - A) { float q = 1f - p; return 1f - 0.5f * v * q * q / A; }
+            return v * (p - 0.5f * A);
+        }
         static float Ease(float p) { p = Mathf.Clamp01(p); return p * p * (3f - 2f * p); }
 
         public static void Build(Transform parent, float distance)
@@ -51,14 +63,13 @@ namespace LR.Game
         {
             if (_mat == null) return;
             _t += Time.deltaTime;
-            const float Turn = Hold + Roll, Cycle = 3f * Turn + Flow;
-            float t = Mathf.Repeat(_t, Cycle), u = 0f, v;
-            if (t < 3f * Turn)                                   // uc reklam sirayla asagidan yukari doner
-            {
-                int k = (int)(t / Turn);
-                v = (k + Ease((t - k * Turn - Hold) / Roll)) / 3f;
-            }
-            else { v = 0f; u = Ease((t - 3f * Turn) / Flow); }   // butun serit bir tam tur akar
+            // saha panosu gibi hic durmaz: uc hizli donus, uzun akis, uc ters donus, ters akis
+            const float Turn = Hold + Roll, Rolls = 3f * Turn, Cycle = 2f * Rolls + Long + Short;
+            float t = Mathf.Repeat(_t, Cycle), u = 0f, v = 0f;
+            if (t < Rolls) v = Step(t) / 3f;
+            else if (t < Rolls + Long) u = 2f * Glide((t - Rolls) / Long);
+            else if (t < 2f * Rolls + Long) v = -Step(t - Rolls - Long) / 3f;
+            else u = -Glide((t - 2f * Rolls - Long) / Short);
             _mat.SetTextureOffset("_EmissionMap", new Vector2(u, v));
 
             float glow = Glow;
@@ -67,7 +78,7 @@ namespace LR.Game
             {
                 float since = rc.Clock - RaceController.GoAt;
                 bool go = rc.StageNow == RaceStage.Racing && since >= 0f && since < 1f;
-                if (go || rc.StageNow == RaceStage.Finishing) glow *= 1.25f + 0.55f * Mathf.Sin((go ? since : _t) * 24f);
+                if (go || rc.StageNow == RaceStage.Finishing) glow = 0.94f + 0.10f * Mathf.Sin((go ? since : _t) * 14f);      // parlar ama yazi beyazlamaz
             }
             _mat.SetColor("_EmissionColor", new Color(glow, glow, glow));
         }

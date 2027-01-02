@@ -17,20 +17,22 @@ namespace LR.Game
         static List<Part>[] _parts;                 // ture gore; bir kez okunur
 
         static readonly Color32[] Wear = {
-            new Color32(196, 90, 38, 0), new Color32(44, 45, 50, 0), new Color32(220, 222, 228, 0), new Color32(63, 90, 139, 0), new Color32(148, 55, 65, 0),
-            new Color32(62, 111, 104, 0), new Color32(123, 90, 152, 0), new Color32(164, 143, 104, 0), new Color32(90, 96, 104, 0) };
+            new Color32(208, 88, 30, 0), new Color32(44, 45, 50, 0), new Color32(206, 208, 214, 0), new Color32(50, 88, 156, 0), new Color32(166, 46, 58, 0),
+            new Color32(42, 122, 110, 0), new Color32(124, 80, 164, 0), new Color32(178, 146, 88, 0), new Color32(90, 96, 104, 0) };
         static readonly Color32[] Masks = {
-            new Color32(230, 233, 238, 0), new Color32(230, 233, 238, 0), new Color32(68, 70, 76, 0), new Color32(243, 138, 52, 0), new Color32(205, 62, 65, 0),
+            new Color32(214, 217, 222, 0), new Color32(214, 217, 222, 0), new Color32(68, 70, 76, 0), new Color32(243, 138, 52, 0), new Color32(205, 62, 65, 0),
             new Color32(90, 148, 205, 0), new Color32(217, 190, 97, 0), new Color32(172, 176, 183, 0), new Color32(90, 172, 160, 0) };
         static readonly Color32[] Leds = {
             new Color32(255, 172, 71, 255), new Color32(237, 249, 255, 255), new Color32(90, 237, 255, 255), new Color32(255, 90, 111, 255),
             new Color32(158, 255, 148, 255), new Color32(255, 136, 237, 255), new Color32(255, 237, 136, 255) };
-        static readonly Color32 Dark = new Color32(45, 46, 51, 0), Glass = new Color32(28, 30, 34, 0), Steel = new Color32(186, 188, 191, 0),
+        static readonly Color32 Dark = new Color32(45, 46, 51, 0), Glass = new Color32(20, 22, 27, 0), Steel = new Color32(186, 188, 191, 0),
             Jean = new Color32(43, 49, 65, 0), Black = new Color32(41, 41, 43, 0), Screen = new Color32(178, 202, 230, 255), Amber = new Color32(255, 168, 65, 255),
             FlagOrange = new Color32(255, 130, 40, 0), FlagDark = new Color32(30, 30, 34, 0);
 
         MeshRenderer _mr;
         MaterialPropertyBlock _pb;
+        Mesh _mesh;
+        Material _mat;
         float _cheer = 0.2f;
         bool _finish, _line;
         readonly List<MeshRenderer> _more = new List<MeshRenderer>();
@@ -205,21 +207,30 @@ namespace LR.Game
             _v.Clear(); _n.Clear(); _c.Clear(); _a.Clear(); _b.Clear(); _t.Clear();
             gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
             _mr = gameObject.AddComponent<MeshRenderer>();
-            _mr.sharedMaterial = new Material(LRMaterials.Find("LR/Crowd")) { name = "Kalabalik" };
+            _mesh = mesh;
+            _mat = new Material(LRMaterials.Find("LR/Crowd")) { name = "Kalabalik" };
+            _mr.sharedMaterial = _mat;
             _mr.shadowCastingMode = ShadowCastingMode.Off;
             _mr.lightProbeUsage = LightProbeUsage.Off;
             _pb = new MaterialPropertyBlock();
             Shader.SetGlobalVector(IdLight, DayLight(StageLight));
         }
 
-        /// <summary>Seyirciyi aydinlatan isik gunun saatine uyar: gunduz beyaza yakin ve parlak.</summary>
+        /// <summary>Seyirciyi aydinlatan isik gunun saatine uyar: gunduz gunes zaten yeter, projektor kisilir. w: parlaklik tavani.</summary>
         public static Vector4 DayLight(Vector4 v)
         {
             if (Weather.Part == DayPart.Night) return v;
-            return Vector4.Lerp(v, Weather.Part == DayPart.Evening ? new Vector4(1.35f, 1.02f, 0.88f, 0f) : new Vector4(1.75f, 1.72f, 1.66f, 0f), 0.75f);
+            return Weather.Part == DayPart.Evening ? Vector4.Lerp(v, new Vector4(0.56f, 0.44f, 0.38f, 0.84f), 0.75f) : Vector4.Lerp(v, new Vector4(0.24f, 0.23f, 0.21f, 0.82f), 0.85f);
         }
 
-        public static readonly Vector4 StageLight = new Vector4(1.15f, 1.08f, 1.0f, 0f), GoLight = new Vector4(0.85f, 1.45f, 0.95f, 0f);
+        public static readonly Vector4 StageLight = new Vector4(0.95f, 0.90f, 0.84f, 0.88f), GoLight = new Vector4(0.66f, 1.10f, 0.74f, 0.88f);
+
+        // her yarista yeniden kurulur: ag ve malzeme bellekte kalmasin
+        void OnDestroy()
+        {
+            if (_mesh != null) Destroy(_mesh);
+            if (_mat != null) Destroy(_mat);
+        }
 
         void Update()
         {
@@ -239,9 +250,9 @@ namespace LR.Game
                     case RaceStage.Racing:
                     case RaceStage.Finishing:
                         pass = 1f;
-                        if (_line) { want = rc.StageNow == RaceStage.Finishing ? 1f : 0.72f; speed = 2f; }      // cizgi gecilince butun sokak ayaga kalkar
+                        if (_line) { want = rc.StageNow == RaceStage.Finishing ? 1f : 0.85f; speed = 2f; }      // cizgi gecilince butun sokak ayaga kalkar
                         else if (_finish) want = Mathf.Abs(cp.z - transform.position.z) < 70f ? 1f : 0.35f;                  // arabalar yaklasinca ayaga kalkar
-                        else { want = since < 4f ? 1f : 0.72f; speed = 6f; }                                              // GO: patlama
+                        else { want = since < 4f ? 1f : 0.85f; speed = 6f; }                                              // GO: patlama
                         break;
                     case RaceStage.Done: want = _finish || _line ? 1f : 0.3f; break;      // arac durdugunda yanindaki seyirci de sevinir
                 }

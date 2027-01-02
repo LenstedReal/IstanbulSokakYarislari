@@ -241,14 +241,16 @@ namespace LR.Game
                 if (s.Mode == RaceMode.Career && SaveSystem.P.CareerIndex >= Career.Count) { GameFlow.ReturnToGarage("career"); return; }
                 _leaving = true;
                 RaceController.I.Cleanup();
-                if (s.Mode == RaceMode.Career) GameFlow.LaunchCareer();
+                if (s.Mode == RaceMode.Career && !_r.CareerAdvanced) GameFlow.LaunchCareer(s.CareerIndex, s.CareerStep);   // tekrar kosulan eski yaris da ayni rakiple yinelenir
+                else if (s.Mode == RaceMode.Career) GameFlow.LaunchCareer();
                 else if (s.Mode == RaceMode.Series) GameFlow.LaunchSeries();
                 else GameFlow.LaunchCup();
                 return;
             }
             if (s.Mode == RaceMode.Daily && SaveSystem.P.DailyTrialDay == SaveSystem.Today) { GameFlow.ReturnToGarage("modes"); return; }   // odul alindi: kilitli
-            var req = new MapRequest(s.Mode) { Tutorial = s.Tutorial, TestCarId = s.Mode == RaceMode.Test || s.Mode == RaceMode.Daily ? s.PlayerEntry.CarId : null };
+            var req = new MapRequest(s.Mode) { Tutorial = s.Tutorial, Tyre = s.Tyre, TestCarId = s.Mode == RaceMode.Test || s.Mode == RaceMode.Daily ? s.PlayerEntry.CarId : null };
             if (s.Mode == RaceMode.Bet && SaveSystem.P.Cash < Rewards.MinBet) { UIRoot.I.TxError(TxResult.NotEnoughCash); return; }
+            if (s.Mode == RaceMode.Test) { req.WeatherPick = (int)s.Weather; req.PartPick = (int)s.Part; }   // oyuncunun sectigi hava ve saat korunur
             _leaving = true;
             RaceController.I.Cleanup();
             GameFlow.Launch(req, s.TrackId, s.Distance);

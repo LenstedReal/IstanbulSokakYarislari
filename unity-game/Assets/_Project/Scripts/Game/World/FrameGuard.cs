@@ -25,13 +25,13 @@ namespace LR.Game
             if (!racing)
             {
                 _n = 0; _slow = 0; _rest = 1f;
-                if (rc == null || rc.StageNow != RaceStage.Intro) GameSettings.SetAutoCap(Level >= 3 ? 720 : (Level >= 2 ? 900 : 0));
+                if (rc == null || rc.StageNow != RaceStage.Intro) GameSettings.SetAutoCap(Level >= 3 ? (GameSettings.Preset == 0 ? 720 : 900) : 0);      // goruntu belirgin bozulmaz
                 return;
             }
             float dt = Time.unscaledDeltaTime;
             if (_rest > 0f) { _rest -= dt; return; }
             if (dt > 0.25f) return;                                  // arka plandan donus
-            float budget = 1f / Mathf.Clamp(GameSettings.Fps, 30, 60);
+            float budget = 1f / Mathf.Clamp(Mathf.Min(GameSettings.Fps, GameSettings.ScreenHz), 60, 120);
             _n++;
             if (dt > budget * 1.35f) _slow++;
             if (_n < Window) return;

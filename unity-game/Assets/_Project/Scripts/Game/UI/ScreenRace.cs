@@ -28,6 +28,7 @@ namespace LR.Game
         Image _nitroIcon;
         Shape[] _chev = new Shape[2];
         float _fbT, _fb2T;
+        const float TachScale = 0.72f, PedalScale = 0.78f;   // cizim olculeri sabit, ekranda kuculur
         const float TachFrom = 215f, TachTo = -35f;   // derece (0 = sag)
 
         // HUD onbellegi: deger degismedikce dize/mesh yeniden uretilmez (karede bellek ayirma yok)
@@ -101,7 +102,8 @@ namespace LR.Game
             _skip = UI.L(Root, "race.tap_skip", Anc.BC, 0, 424, 700, 40, UI.FXB, 22, new Color(1, 1, 1, 0.7f), TextAnchor.MiddleCenter, true);
 
             // devir saati
-            var tach = UI.Rect(Root, "Tach"); UI.Place(tach, Anc.BC, 0, 10, 400, 400);   // devir saati tam boyut
+            var tach = UI.Rect(Root, "Tach"); UI.Place(tach, Anc.BC, 0, 10, 400, 400);
+            tach.localScale = new Vector3(TachScale, TachScale, 1f);   // ekranda 288 px; alt kenara yasli kalir
             _tachG = tach.gameObject.AddComponent<CanvasGroup>(); _tachG.blocksRaycasts = false;
             var glow = UI.Ring(tach, "Glow", Anc.C, 0, 0, 392, 14, Pal.Hex("FF6A1A", 0.22f));
             var tbg = UI.Box(tach, "Bg", Anc.C, 0, 0, 372, 372, Color.white); tbg.Circle = true;
@@ -112,7 +114,7 @@ namespace LR.Game
             var track = UI.Ring(tach, "Track", Anc.C, 0, 0, 350, 10, new Color(1, 1, 1, 0.08f), TachFrom, TachTo);
             _rpmArc = UI.Ring(tach, "Rpm", Anc.C, 0, 0, 350, 10, new Color(1, 1, 1, 0.9f), TachFrom, TachTo);
             _rpmArc.ColorA = new Color(1, 1, 1, 0.55f); _rpmArc.ColorB = Pal.Hex("FF9A52");
-            _greenArc = UI.Ring(tach, "Green", Anc.C, 0, 0, 350, 14, Pal.Green, TachFrom, TachTo);
+            _greenArc = UI.Ring(tach, "Green", Anc.C, 0, 0, 362, 25, Pal.Green, TachFrom, TachTo);
             _redArc = UI.Ring(tach, "Red", Anc.C, 0, 0, 350, 14, Pal.Red2, Lerp(0.94f), TachTo);
             for (int i = 0; i <= 8; i++)
             {
@@ -128,7 +130,7 @@ namespace LR.Game
                     sm.rectTransform.localRotation = Quaternion.Euler(0, 0, Lerp((i + h / 4f) / 8f) - 90f);
                 }
             }
-            _rpmLbl = UI.Label(tach, "x1000", Anc.C, 0, -64, 120, 24, UI.FBold, 14, Pal.Grey, TextAnchor.MiddleCenter);
+            _rpmLbl = UI.Label(tach, "x1000", Anc.C, 0, -64, 130, 30, UI.FBold, 20, Pal.Grey, TextAnchor.MiddleCenter);
             UI.SetKey(_rpmLbl, "hud.rpm_unit");
             _needlePivot = UI.Rect(tach, "Needle"); UI.Place(_needlePivot, Anc.C, 0, 0, 10, 10);
             _needle = UI.Box(_needlePivot, "N", Anc.C, 0, 0, 160, 6, Color.white);
@@ -138,34 +140,35 @@ namespace LR.Game
             var hub = UI.Box(tach, "Hub", Anc.C, 0, 0, 34, 34, Pal.Hex("15161B")); hub.Circle = true;
             hub.Border = 3f; hub.BorderColor = Pal.Hex("FF6A1A");
             _speed = UI.Label(tach, "Spd", Anc.C, -48, 70, 170, 70, UI.FBlack, 54, Color.white, TextAnchor.MiddleRight);
-            _unit = UI.Label(tach, "Unit", Anc.C, -48, 120, 170, 28, UI.FBold, 18, Pal.Grey, TextAnchor.MiddleRight);
+            _unit = UI.Label(tach, "Unit", Anc.C, -48, 122, 170, 34, UI.FBold, 24, Pal.Grey, TextAnchor.MiddleRight);
             _gear = UI.Label(tach, "Gear", Anc.C, 94, 68, 76, 80, UI.FBlack, 62, Pal.Gold2, TextAnchor.MiddleCenter);   // hiz ile cakismaz (hiz: -133..37, vites: 56..132)
-            var gwin = UI.Box(tach, "GearWin", Anc.C, 94, 70, 80, 84, Pal.Hex("0B0B0F", 0.8f), 0f, 12f);
+            var gwin = UI.Box(tach, "GearWin", Anc.C, 94, 70, 80, 84, Pal.Hex("0B0B0F"), 0f, 12f);   // dolu zemin: alttaki 8 rakami vitesin icinden gorunmez
             gwin.Border = 2.5f; gwin.BorderColor = Pal.Hex("F2B33D"); gwin.raycastTarget = false;
             gwin.transform.SetSiblingIndex(_gear.transform.GetSiblingIndex());
 
             // sol buton: FREN/KALKIS KILIDI -> NITRO
             var lrt = UI.Place(UI.Rect(Root, "Left"), Anc.BL, 50, 50, 230, 230);
             _leftBg = lrt.gameObject.AddComponent<Shape>();
-            _leftBg.Circle = true; _leftBg.Border = 4f; _leftBg.BorderColor = Pal.Hex("FF6A1A");
+            _leftBg.Circle = true; _leftBg.Border = 5f; _leftBg.BorderColor = Pal.Hex("FF6A1A");
             _leftBg.raycastTarget = true;
             _left = lrt.gameObject.AddComponent<HoldButton>();
-            _nitroRing = UI.Ring(lrt, "NRing", Anc.C, 0, 0, 226, 10, Pal.Gold);
-            _nitroIcon = UI.Img(lrt, "NIcon", Anc.C, 0, -30, 74, 74, "Icons/icon_nitro_tupu");
-            _leftLbl = UI.Label(lrt, "L", Anc.C, 0, 18, 200, 70, UI.FBlack, 26, Color.white, TextAnchor.MiddleCenter);
-            _leftSub = UI.Label(lrt, "S", Anc.C, 0, 70, 200, 30, UI.FBold, 15, Color.white, TextAnchor.MiddleCenter);
+            UI.Ring(lrt, "Glow", Anc.C, 0, 0, 250, 8, Pal.Hex("FF6A1A", 0.22f));
+            _nitroRing = UI.Ring(lrt, "NRing", Anc.C, 0, 0, 212, 9, Pal.Gold);   // kenar cizgisiyle arasinda bosluk kalir
+            _nitroIcon = UI.Img(lrt, "NIcon", Anc.C, 0, -44, 72, 72, "Icons/icon_nitro_tupu");
+            _leftLbl = UI.Label(lrt, "L", Anc.C, 0, -14, 184, 84, UI.FBlack, 32, Color.white, TextAnchor.MiddleCenter);
+            _leftSub = UI.Label(lrt, "S", Anc.C, 0, 64, 146, 46, UI.FBold, 22, Color.white, TextAnchor.MiddleCenter);
 
             // sag buton: GAZ -> VITES (beyaz oklar)
-            var rrt = UI.Place(UI.Rect(Root, "Right"), Anc.BR, 50, 50, 240, 240);
+            var rrt = UI.Place(UI.Rect(Root, "Right"), Anc.BR, 50, 50, 230, 230);
             var rbg = rrt.gameObject.AddComponent<Shape>();
             _rightBg = rbg;
-            rbg.Circle = true; rbg.SetGradient(Pal.Hex("1A1C22", 0.78f), Pal.Hex("07080B", 0.86f)); rbg.Border = 4f; rbg.BorderColor = Pal.Hex("FF6A1A");
-            UI.Ring(rrt, "Glow", Anc.C, 0, 0, 262, 10, Pal.Hex("FF6A1A", 0.25f));
+            rbg.Circle = true; rbg.SetGradient(Pal.Hex("1A1C22", 0.78f), Pal.Hex("07080B", 0.86f)); rbg.Border = 5f; rbg.BorderColor = Pal.Hex("FF6A1A");
+            UI.Ring(rrt, "Glow", Anc.C, 0, 0, 250, 8, Pal.Hex("FF6A1A", 0.22f));
             rbg.raycastTarget = true;
             _right = rrt.gameObject.AddComponent<HoldButton>();
             for (int i = 0; i < 2; i++)
             {
-                _chev[i] = UI.Box(rrt, "Chev" + i, Anc.C, 0, -40 + i * 38, 100, 18, Color.white, 0f);
+                _chev[i] = UI.Box(rrt, "Chev" + i, Anc.C, 0, -50 + i * 36, 100, 18, Color.white, 0f);
                 _chev[i].rectTransform.localRotation = Quaternion.identity;
                 // V seklinde iki kol
                 var a = UI.Box(_chev[i].transform, "A", Anc.C, -24, 8, 62, 15, Color.white);
@@ -174,7 +177,7 @@ namespace LR.Game
                 b2.rectTransform.localRotation = Quaternion.Euler(0, 0, -35f);
                 _chev[i].SetFill(new Color(1, 1, 1, 0f));
             }
-            _rightLbl = UI.Label(rrt, "R", Anc.C, 0, 56, 220, 44, UI.FBlack, 26, Color.white, TextAnchor.MiddleCenter);
+            _rightLbl = UI.Label(rrt, "R", Anc.C, 0, 62, 180, 44, UI.FBlack, 32, Color.white, TextAnchor.MiddleCenter);
 
             // sinematik atlama: tum ekrana dokunma
             var skipHit = UI.Stretch(UI.Rect(Root, "SkipHit"));
@@ -210,7 +213,8 @@ namespace LR.Game
             _sub.text = Loc.T("race.sub", Mathf.RoundToInt(s.Distance), Loc.T(Weather.PartKey(s.Part)), Loc.T(Weather.Key(s.Weather, s.Part)));
             var dist = Root.Find("Prog/Dist");
             if (dist != null) dist.GetComponent<Text>().text = Mathf.RoundToInt(s.Distance) + " m";
-            _fb.text = ""; _fb2.text = "";
+            _fb.text = ""; _fb2.text = ""; _fbT = _fb2T = 0f;   // onceki yaristan yazi/sure kalmasin
+            _tachG.alpha = 0f;
             ResetHudCache();
             _unit.text = Loc.T(GameSettings.SpeedUnitKey);
         }
@@ -219,7 +223,7 @@ namespace LR.Game
         void PlacePedals()
         {
             bool swap = GameSettings.SwapPedals;
-            float k = GameSettings.BigPedals ? 1.22f : 1f;
+            float k = PedalScale * (GameSettings.BigPedals ? 1.22f : 1f);
             _left.BaseScale = k; _right.BaseScale = k;
             Pedal((RectTransform)_left.transform, !swap, k);
             Pedal((RectTransform)_right.transform, swap, k);
@@ -265,7 +269,9 @@ namespace LR.Game
             float info = pre || intro ? 1f : Mathf.Clamp01(1f - (_rc.Clock - RaceController.GoAt - 1.2f) / 0.8f);
             _city.canvasRenderer.SetAlpha(info); _sub.canvasRenderer.SetAlpha(info);
             bool over = st == RaceStage.Finishing || st == RaceStage.Done;      // cizgiden sonra pedallar ve devir saati cekilir, sahne acilir
-            _left.gameObject.SetActive(!intro && !over);
+            // nitro yoksa (kural kapatti ya da aracta acilmadi) kalkistan sonra sol dugme tumden gizli
+            bool noNitro = sim.Spec.NitroStartCharge <= 0f && sim.Spec.NitroChargePerPerfect <= 0f;
+            _left.gameObject.SetActive(!intro && !over && !(noNitro && sim.LeftMode == LeftButtonMode.Nitro));
             _right.gameObject.SetActive(!intro && !over);
             _tachG.alpha = Mathf.MoveTowards(_tachG.alpha, intro || over ? 0f : 1f, Time.unscaledDeltaTime * 3f);
 
@@ -330,7 +336,8 @@ namespace LR.Game
 
             // butonlar
             var mode = sim.LeftMode;
-            if (mode == LeftButtonMode.Nitro)
+            if (mode == LeftButtonMode.Nitro && noNitro) { }   // dugme gizli: yazacak bir sey yok
+            else if (mode == LeftButtonMode.Nitro)
             {
                 bool ready = sim.NitroCharge >= 1f && !sim.NitroActive;
                 int state = ready || sim.NitroActive ? 1 : 2;
@@ -341,16 +348,14 @@ namespace LR.Game
                     if (state == 1) _leftBg.SetGradient(NitroOnA, NitroOnB); else _leftBg.SetGradient(DarkA, DarkB);
                     _nitroRing.gameObject.SetActive(true);
                     _nitroIcon.gameObject.SetActive(true);
+                    PlaceLeftLbl(-20f, 44f);      // ikonun altinda tek satir
                 }
                 float f = sim.NitroActive ? sim.NitroRemainingSec / Mathf.Max(0.01f, spec.NitroDurationSec) : sim.NitroCharge;
                 var rc = sim.NitroActive ? Pal.Cyan : Pal.Gold;
                 if (_nitroRing.ColorA != rc) { _nitroRing.ColorA = _nitroRing.ColorB = rc; _nitroRing.SetVerticesDirty(); }
                 _nitroRing.SetFill(Mathf.Clamp01(f));
                 SetLeftLbl("race.nitro");
-                bool none = spec.NitroStartCharge <= 0f && spec.NitroChargePerPerfect <= 0f;      // kural kapatti ya da aracta acilmadi
-                _leftBg.color = new Color(1f, 1f, 1f, none ? 0.55f : 1f);
-                if (none) SetLeftSub(_rc.S.Rule == RaceRule.NoNitro ? "rule.nonitro" : "race.nitro_locked");
-                else if (sim.NitroActive) SetLeftSub("race.nitro_active");
+                if (sim.NitroActive) SetLeftSub("race.nitro_active");
                 else if (ready) SetLeftSub("race.nitro_ready");
                 else
                 {
@@ -365,10 +370,10 @@ namespace LR.Game
                 {
                     _cLeftState = 0;
                     _leftBg.SetGradient(LaunchA, LaunchB);
-                    _leftBg.color = Color.white;
                     _leftBg.BorderColor = GoldBorder;
                     _nitroRing.gameObject.SetActive(false);
                     _nitroIcon.gameObject.SetActive(false);
+                    PlaceLeftLbl(14f, 84f);       // ikon yok: iki satirlik yazi ortada
                 }
                 bool armed = sim.Armed;
                 SetLeftLbl(mode == LeftButtonMode.Launch ? (armed ? "race.locked" : "race.launch_lock") : "race.brake");
@@ -380,6 +385,7 @@ namespace LR.Game
                 _cRightState = rightState;
                 UI.SetKey(_rightLbl, rightState == 0 ? "race.gas" : "race.shift");
                 _chev[1].gameObject.SetActive(rightState == 1);
+                _chev[0].rectTransform.anchoredPosition = new Vector2(0f, rightState == 1 ? 50f : 30f);   // tek ok ortalanir
             }
 
             // vites ani: ibre yesildeyken sag dugme yesil yanar ve hafif nabiz atar
@@ -391,7 +397,7 @@ namespace LR.Game
                 if (now == 1) { _rightBg.BorderColor = Pal.Green; _rightBg.SetGradient(ShiftA, ShiftB); }
                 else { _rightBg.BorderColor = EdgeBorder; _rightBg.SetGradient(DarkA, DarkB); }
             }
-            bool nitroReady = mode == LeftButtonMode.Nitro && sim.NitroCharge >= 1f && !sim.NitroActive;
+            bool nitroReady = !noNitro && mode == LeftButtonMode.Nitro && sim.NitroCharge >= 1f && !sim.NitroActive;
             float beat = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 9f);
             _nitroIcon.rectTransform.localScale = Vector3.one * (nitroReady ? 1f + 0.14f * beat : 1f);
 
@@ -404,8 +410,8 @@ namespace LR.Game
                 _fb.rectTransform.localScale = Vector3.one * Mathf.Lerp(1f, 1.25f, Mathf.Clamp01((_fbT - 1.1f) / 0.2f));
                 if (_fbT <= 0f) _fb.text = "";
             }
-            if (_fb2T > 0f) { _fb2T -= Time.unscaledDeltaTime; }
-            else if (!sim.NitroActive) _fb2.text = "";
+            if (!sim.NitroActive) { _fb2T = 0f; _fb2.text = ""; }   // ayni satirdaki yonlendirmeyle ust uste binmez
+            else if (_fb2T > 0f) _fb2T -= Time.unscaledDeltaTime;
 
             // titresim efekti limiter'da
             if (sim.OnLimiter) _needlePivot.localRotation *= Quaternion.Euler(0, 0, Random.Range(-2f, 2f));
@@ -452,6 +458,12 @@ namespace LR.Game
             if (key == _cLeftLbl) return;
             _cLeftLbl = key;
             UI.SetKey(_leftLbl, key);
+        }
+
+        void PlaceLeftLbl(float y, float h)
+        {
+            _leftLbl.rectTransform.anchoredPosition = new Vector2(0f, y);
+            _leftLbl.rectTransform.sizeDelta = new Vector2(184f, h);
         }
 
         void SetLeftSub(string key)

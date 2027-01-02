@@ -79,7 +79,7 @@ namespace LR.Game
                 if (c.Subs == null || c.Subs.Length != 24) c.Subs = new int[24];
                 UpgradeMath.FitSubs(c.Levels, c.Subs);
                 bool anySel = false;
-                for (int k = 0; k < 8; k++) if (c.ProSel[k] > 0) anySel = true;
+                for (int k = 0; k < 8; k++) if (c.ProSel[k] > 0 || (c.ProOpen != null && k < c.ProOpen.Length && c.ProOpen[k] != 0)) anySel = true;   // ProOpen doluysa kayit yenidir: oyuncunun cikardigi ayar geri takilmaz
                 // 2.0 kaydi: acilmis pro ayarlar takili gelsin, guc kaybi olmasin
                 if (!anySel) for (int k = 0; k < 8; k++) c.ProSel[k] = c.Pro[k];
                 for (int k = 0; k < 8; k++) { c.ProSel[k] = Mathf.Clamp(c.ProSel[k], 0, UpgradeMath.ProTiers); if (c.ProSel[k] > 0 && !Ledger.HasPro(c, k, c.ProSel[k])) c.ProSel[k] = 0; }

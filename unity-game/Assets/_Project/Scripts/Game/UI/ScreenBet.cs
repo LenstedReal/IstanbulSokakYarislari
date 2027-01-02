@@ -416,6 +416,7 @@ namespace LR.Game
             UIRoot.I.Confirm("bet.flee_title", Loc.T("bet.flee_body"), "bet.flee", () =>
             {
                 if (_busy || _over) return;   // onay beklerken geri sayim basladiysa kacilamaz
+                _over = true;                  // cikis surerken sure dolup ikinci kez iptal etmesin
                 _s.PlayerFled = true;
                 RaceController.I.Abort();
             }, UI.Btn.Red);

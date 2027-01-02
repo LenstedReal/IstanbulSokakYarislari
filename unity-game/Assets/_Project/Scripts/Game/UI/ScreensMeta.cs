@@ -246,16 +246,13 @@ namespace LR.Game
                     Options("set.units", "set.units.sub", new[] { "unit.kmh", "unit.mph" }, GameSettings.Mph ? 1 : 0, i => GameSettings.Mph = i == 1);
                     Toggle("set.vibrate", "set.vibrate.sub", GameSettings.Vibrate, v => { GameSettings.Vibrate = v; if (v) Haptics.Pulse(30); });
                     Toggle("set.mutebg", "set.mutebg.sub", GameSettings.MuteInBackground, v => GameSettings.MuteInBackground = v);
-                    Toggle("set.battery", "set.battery.sub", GameSettings.BatterySaver, v => { GameSettings.BatterySaver = v; GameSettings.Fps = v ? 30 : 60; });
                     Wide("set.howto", UI.Btn.Gold, () => Popups.HowTo());
                     Wide("set.defaults", UI.Btn.Dark, () => UIRoot.I.Confirm("set.defaults", Loc.T("set.defaults_body"), "set.defaults_yes", () => { GameSettings.Defaults(); Refresh(); UIRoot.I.Toast("set.defaults_done"); }));
                     break;
                 case 1:
-                    Options("set.quality", "set.quality.sub", new[] { "set.q0", "set.q1", "set.q2", "set.q3" }, GameSettings.QualityLevel, i => GameSettings.QualityLevel = i);
-                    Options("set.fps", "set.fps.sub", new[] { "30", "60", "120" }, GameSettings.Fps == 30 ? 0 : (GameSettings.Fps == 120 ? 2 : 1), i => { GameSettings.Fps = i == 0 ? 30 : (i == 2 ? 120 : 60); if (i > 0) GameSettings.BatterySaver = false; }, true);
-                    Toggle("set.reflections", "set.reflections.sub", GameSettings.Reflections, v => GameSettings.Reflections = v);
-                    Toggle("set.bloom", "set.bloom.sub", GameSettings.Bloom, v => GameSettings.Bloom = v);
-                    Toggle("set.blur", "set.blur.sub", GameSettings.MotionBlur, v => GameSettings.MotionBlur = v);
+                    Options("set.gfx", "set.gfx.sub", new[] { "set.gfx.0", "set.gfx.1", "set.gfx.2" }, GameSettings.Preset, i => GameSettings.Preset = i);
+                    Options("set.fps", "set.fps.sub", new[] { "60", "90", "120" }, GameSettings.Fps == 120 ? 2 : (GameSettings.Fps == 90 ? 1 : 0), i => GameSettings.Fps = i == 2 ? 120 : (i == 1 ? 90 : 60), true);
+                    Options("set.fx", GameSettings.Preset == 0 ? "set.fx.smooth" : "set.fx.sub", new[] { "set.off", "set.low", "set.normal" }, GameSettings.Preset == 0 ? 0 : GameSettings.Fx, i => GameSettings.Fx = i);
                     Options("set.shake", "set.shake.sub", new[] { "set.off", "set.low", "set.normal" }, GameSettings.CameraShake, i => GameSettings.CameraShake = i);
                     break;
                 case 2:

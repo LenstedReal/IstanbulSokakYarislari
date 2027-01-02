@@ -1468,11 +1468,19 @@ namespace UnityEngine
         public static bool inFixedTimeStep => throw null;
     }
 
+    public struct RefreshRate
+    {
+        public uint numerator;
+        public uint denominator;
+        public double value => throw null;
+    }
+
     public struct Resolution
     {
         public int width { get => throw null; set { } }
         public int height { get => throw null; set { } }
         public int refreshRate { get => throw null; set { } }
+        public RefreshRate refreshRateRatio { get => throw null; set { } }
     }
 
     public sealed class Screen
@@ -1495,6 +1503,7 @@ namespace UnityEngine
         public static float brightness { get => throw null; set { } }
         public static void SetResolution(int width, int height, bool fullscreen) { }
         public static void SetResolution(int width, int height, FullScreenMode fullscreenMode) { }
+        public static void SetResolution(int width, int height, FullScreenMode fullscreenMode, RefreshRate preferredRefreshRate) { }
     }
 
     public struct Touch

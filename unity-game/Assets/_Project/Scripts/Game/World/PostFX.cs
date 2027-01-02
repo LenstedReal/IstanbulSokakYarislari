@@ -10,7 +10,8 @@ namespace LR.Game
         public float Intensity = 0.20f;
         public float Saturation = 1.04f;  // hafif; sodyum isiklarini turuncuya itmesin
         public float Contrast = 1.06f;    // orta tona gore us egrisi (siyah sabit)
-        public float Vignette = 0.20f;    // ince kenar kararmasi
+        public float Exposure = 1f;       // gunduz kisilir: asfalt ve panolar beyaza kacmaz
+        public float Vignette = 0.14f;    // ince kenar kararmasi
         public float SpeedBlur;          // RaceCamera ayarlar (0..1)
         public Color Tint = new Color(0.99f, 1f, 1.015f);   // notr, cok hafif serin; turuncu kayma yok
         public float BloomSaturation = 0.7f;  // parlama rengi kismen notrlenir (turuncu hale olmaz)
@@ -46,6 +47,7 @@ namespace LR.Game
             _mat.SetFloat("_Contrast", Contrast);
             _mat.SetFloat("_Vignette", Vignette);
             _mat.SetFloat("_Blur", SpeedBlur);
+            _mat.SetFloat("_Exposure", Exposure);
             _mat.SetColor("_Tint", Tint);
             _mat.SetFloat("_BloomSat", BloomSaturation);
 

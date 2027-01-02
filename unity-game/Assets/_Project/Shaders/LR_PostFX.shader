@@ -12,6 +12,7 @@ Shader "Hidden/LR/PostFX"
     float _Saturation;
     float _Contrast;
     float _Vignette;
+    float _Exposure;
     float _Blur;        // 0..1 kenar hareket bulanikligi (yatay)
     float4 _Tint;
     float _BloomSat;    // parlama doygunlugu (1 = oldugu gibi)
@@ -79,6 +80,7 @@ Shader "Hidden/LR/PostFX"
                 half3 b = tex2D(_BloomTex, uv).rgb;
                 half bl = dot(b, half3(0.2126, 0.7152, 0.0722));
                 c += lerp(bl.xxx, b, _BloomSat) * _Intensity;
+                c *= _Exposure;
                 // ton esleme (ACES yaklasimi)
                 c = saturate((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14));
                 half l = dot(c, half3(0.2126, 0.7152, 0.0722));

@@ -80,8 +80,10 @@ namespace LR.Game
             Cam.allowMSAA = GameSettings.QualityLevel >= 1;
             Refl.enabled = GameSettings.Reflections && GameSettings.QualityLevel >= 1;
             Post.enabled = true;       // ton esleme her kademede acik: lamba ve far beyaza patlamaz
-            Post.Intensity = GameSettings.Bloom && GameSettings.QualityLevel >= 1 ? 0.20f : 0f;   // abartili turuncu parlama kaldirildi
+            Post.Intensity = GameSettings.Bloom ? 0.14f * GameSettings.FxAmount : 0f;
             Post.Threshold = 1.15f;
+            Post.Vignette = 0.14f;
+            Shader.SetGlobalFloat("_LRReflK", 0.75f * GameSettings.FxAmount);      // islak yol yansimasinin gucu
             ApplyTrim();
             if (WorldManager.I != null && WorldManager.I.Current != null)
                 Shader.SetGlobalFloat("_LRWet", Weather.Wet(WorldManager.I.Current, Weather.Now));
@@ -91,12 +93,12 @@ namespace LR.Game
         public void ApplyTrim()
         {
             int lv = FrameGuard.Level, q = GameSettings.QualityLevel;
-            Refl.ResolutionScale = (q >= 3 ? 0.75f : 0.5f) * (lv >= 1 ? 0.7f : 1f);
-            Refl.HalfRate = lv >= 3;
+            Refl.ResolutionScale = (q >= 3 ? 0.5f : 0.36f) * (lv >= 1 ? 0.75f : 1f);
+            Refl.HalfRate = false;      // iki karede bir cizilen yansima 120 FPS'te titrer
             Post.Iterations = Mathf.Max(3, (q >= 2 ? 5 : 4) - (lv >= 3 ? 2 : lv >= 1 ? 1 : 0));
-            int lights = q == 0 ? 2 : (q == 1 ? 4 : (q == 2 ? 6 : 8));
-            QualitySettings.pixelLightCount = lv >= 2 ? Mathf.Max(2, lights - 2) : lights;
-            if (q > 0) QualitySettings.shadowDistance = lv >= 2 ? 22f : (q == 1 ? 25f : 45f);
+            int lights = q <= 1 ? 2 : (q == 2 ? 3 : 5);
+            QualitySettings.pixelLightCount = lv >= 2 ? Mathf.Max(1, lights - 2) : lights;
+            if (q > 0) QualitySettings.shadowDistance = lv >= 2 ? 16f : (q == 1 ? 18f : (q == 2 ? 28f : 42f));
         }
 
         // ---------- garaj
@@ -561,12 +563,12 @@ namespace LR.Game
             Vector3 look = new Vector3(-3.0f, camY + (0.95f - camY) / 0.89f, _followX);
             Cam.transform.position = pos;
             Cam.transform.LookAt(look);
-            ApplyShake(dt, 0.05f * Mathf.Clamp01((speed - 45f) / 45f));
+            ApplyShake(dt, 0.02f * Mathf.Clamp01((speed - 45f) / 45f));      // surekli titresim goz yormasin
             float fovTarget = 39f + 7f * fast + _gapZoom;   // rakip uzaklasinca ikisini de kadraja al
             if (rig != null && rig.Sim != null && rig.Sim.NitroActive) fovTarget += 3.5f;
             _kick = Mathf.Lerp(_kick, 0f, 1f - Mathf.Exp(-dt * 7f));
             Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, Fov(Mathf.Min(fovTarget, 64f) + _kick), 1f - Mathf.Exp(-dt * (_kick > 0.3f ? 12f : 4f)));
-            if (Post != null) Post.SpeedBlur = GameSettings.MotionBlur ? Mathf.Clamp01((speed - 30f) / 70f) * 0.22f : 0f;   // eskisinin ~%20'si: goz yormaz
+            if (Post != null) Post.SpeedBlur = GameSettings.MotionBlur ? Mathf.Clamp01((speed - 30f) / 70f) * 0.15f : 0f;   // eskisinin ~%20'si: goz yormaz
         }
 
         float _finT, _finFov, _finAge;
@@ -589,7 +591,7 @@ namespace LR.Game
             Cam.transform.LookAt(p + look);
             ApplyShake(dt, 0f);
             Cam.fieldOfView = Mathf.Lerp(_finFov, Fov(37f), k);
-            if (Post != null) Post.SpeedBlur = Mathf.MoveTowards(Post.SpeedBlur, GameSettings.MotionBlur ? 0.06f : 0f, dt);
+            if (Post != null) Post.SpeedBlur = Mathf.MoveTowards(Post.SpeedBlur, GameSettings.MotionBlur ? 0.04f : 0f, dt);
         }
     }
 }

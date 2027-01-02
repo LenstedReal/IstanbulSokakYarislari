@@ -596,7 +596,7 @@ namespace LR.Game
                 if (anim) SlideIn.Play(c.rectTransform, 120f, 0f, 0.10f, 0.34f);
             }
             if (_sel == Career.Count - 1)
-                UI.L(_detail, p.EventCarUnlocked ? "career.final_done" : "career.final", Anc.TR, 20, 100, 480, 36, UI.FBlack, 22, UIX.Gold, TextAnchor.MiddleRight);
+                UI.L(_detail, p.EventCarUnlocked ? "career.final_done" : "career.final", Anc.TR, 20, 410, 480, 36, UI.FBlack, 22, UIX.Gold, TextAnchor.MiddleRight);
         }
 
         static void Facts(Transform t, float x, float y, CareerRace r, int boss, int step, bool done)

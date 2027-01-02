@@ -220,13 +220,15 @@ namespace LR.Game
             get
             {
                 if (_checker != null) return _checker;
-                _checker = new Texture2D(16, 4, TextureFormat.RGBA32, false);
-                for (int y = 0; y < 4; y++)
-                    for (int x = 0; x < 16; x++)
-                        _checker.SetPixel(x, y, ((x + y) & 1) == 0 ? new Color(0.92f, 0.92f, 0.92f) : new Color(0.05f, 0.05f, 0.05f));
-                _checker.filterMode = FilterMode.Point;
+                // 2 x 2 kare, kare basina 32 piksel ve mip: hizla gecerken titremez, uzakta griye donmez
+                _checker = new Texture2D(64, 64, TextureFormat.RGBA32, true);
+                for (int y = 0; y < 64; y++)
+                    for (int x = 0; x < 64; x++)
+                        _checker.SetPixel(x, y, ((x / 32 + y / 32) & 1) == 0 ? new Color(0.86f, 0.86f, 0.86f) : new Color(0.04f, 0.04f, 0.045f));
+                _checker.filterMode = FilterMode.Trilinear;
+                _checker.anisoLevel = 8;
                 _checker.wrapMode = TextureWrapMode.Repeat;
-                _checker.Apply(false, true);
+                _checker.Apply(true, true);
                 return _checker;
             }
         }

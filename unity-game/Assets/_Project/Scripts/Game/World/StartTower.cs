@@ -57,7 +57,7 @@ namespace LR.Game
             for (int i = 0; i < Names.Length; i++) _tex[i] = Resources.Load<Texture2D>(Names[i]);
             var t = transform;
             var dark = Mat(new Color(0.05f, 0.05f, 0.055f), Color.black);
-            var trim = Mat(new Color(0.8f, 0.3f, 0.05f), new Color(1.5f, 0.42f, 0.05f));
+            var trim = Mat(new Color(0.8f, 0.3f, 0.05f), new Color(0.85f, 0.25f, 0.03f));
             const float Wide = LogoW + NumW + 0.24f;
             float legs = Mid - High * 0.5f;
             WorldManager.Box(t, new Vector3(0f, legs * 0.5f, -1.9f), new Vector3(0.14f, legs, 0.14f), dark);
@@ -66,8 +66,8 @@ namespace LR.Game
             WorldManager.Box(t, new Vector3(0.01f, Mid + High * 0.5f + 0.11f, 0f), new Vector3(0.34f, 0.07f, Wide + 0.04f), trim);
             WorldManager.Box(t, new Vector3(0.01f, Mid - High * 0.5f - 0.11f, 0f), new Vector3(0.34f, 0.05f, Wide + 0.04f), trim);
             // kadrajda +z sag taraftir: logo solda, sayi sagda
-            Face("Logo", -Wide * 0.5f + 0.08f + LogoW * 0.5f, LogoW, Resources.Load<Texture2D>("World/start_logo"), 1.25f);
-            _num = Face("Sayi", Wide * 0.5f - 0.08f - NumW * 0.5f, NumW, _tex[4], 1.5f);
+            Face("Logo", -Wide * 0.5f + 0.08f + LogoW * 0.5f, LogoW, Resources.Load<Texture2D>("World/start_logo"), 0.85f);
+            _num = Face("Sayi", Wide * 0.5f - 0.08f - NumW * 0.5f, NumW, _tex[4], 0.75f);
             // lamba kolonu
             float lz = -Wide * 0.5f - 0.40f;
             WorldManager.Box(t, new Vector3(0f, 1.2f, lz), new Vector3(0.12f, 2.4f, 0.12f), dark);
@@ -102,7 +102,7 @@ namespace LR.Game
             if (_punch > 0f)                                  // her sayi parlayarak gelir, yerine oturur
             {
                 _punch = Mathf.Max(0f, _punch - Time.deltaTime * 4f);
-                float e = (_blink ? 0.7f : 1.5f) + 2.2f * _punch * _punch;
+                float e = (_blink ? 0.4f : 0.8f) + 0.2f * _punch * _punch;      // 1 ustu beyaza patlar
                 _num.SetColor("_EmissionColor", new Color(e, e, e));
             }
         }
@@ -115,15 +115,15 @@ namespace LR.Game
             {
                 bool on = i == 3 ? go : (n >= 1 && n <= 3 && i <= 3 - n);
                 Color c = i == 3 ? Green : Amber;
-                _lamps[i].SetColor("_Color", on ? c : new Color(0.06f, 0.06f, 0.06f));
-                _lamps[i].SetColor("_EmissionColor", on ? c * 3.2f : Color.black);
+                _lamps[i].SetColor("_Color", on ? c * 0.3f : new Color(0.06f, 0.06f, 0.06f));
+                _lamps[i].SetColor("_EmissionColor", on ? c * 0.95f : Color.black);
             }
             var tex = _tex[Mathf.Clamp(n, 0, 4)];
             if (tex != null) _num.SetTexture("_EmissionMap", tex);
-            float e = n == 4 ? 0.8f : (_blink ? 0.7f : 1.5f);
+            float e = n == 4 ? 0.7f : (_blink ? 0.4f : 0.8f);
             _num.SetColor("_EmissionColor", new Color(e, e, e));
             _light.color = go ? new Color(0.35f, 1f, 0.45f) : new Color(1f, 0.55f, 0.2f);
-            _light.intensity = go ? 3f : (n == 4 ? 0.8f : 1.8f);
+            _light.intensity = go ? 2f : (n == 4 ? 0.8f : 1.5f);
             Shader.SetGlobalVector("_LRCrowdLight", Crowd.DayLight(go ? Crowd.GoLight : Crowd.StageLight));
         }
     }

@@ -52,13 +52,13 @@ namespace LR.Game
         {
             switch (k)
             {
-                case WeatherKind.Snow: return new Vector3(3.4f, 1.0f, 0f);      // agir, uzun savrulma
-                case WeatherKind.Rain: return new Vector3(2.1f, 1.7f, 0f);      // kaygan, orta
-                case WeatherKind.Wet: return new Vector3(1.3f, 2.1f, 0f);
-                case WeatherKind.Fog: return new Vector3(1.1f, 1.9f, 0f);       // nemli asfalt
-                case WeatherKind.Wind: return new Vector3(0.8f, 2.4f, 0.55f);   // hizlaninca yandan ruzgar iter
-                case WeatherKind.Cloudy: return new Vector3(0.7f, 2.5f, 0f);
-                default: return new Vector3(0.5f, 2.8f, 0f);                    // sicak kuru asfalt: kisa titreme
+                case WeatherKind.Snow: return new Vector3(2.0f, 1.0f, 0f);      // agir, uzun savrulma
+                case WeatherKind.Rain: return new Vector3(1.2f, 1.6f, 0f);      // kaygan, orta
+                case WeatherKind.Wet: return new Vector3(0.7f, 2.0f, 0f);
+                case WeatherKind.Fog: return new Vector3(0.6f, 1.9f, 0f);       // nemli asfalt
+                case WeatherKind.Wind: return new Vector3(0.35f, 2.2f, 0.40f);   // hizlaninca yandan ruzgar iter
+                case WeatherKind.Cloudy: return new Vector3(0.3f, 2.3f, 0f);
+                default: return new Vector3(0.2f, 2.4f, 0f);                    // sicak kuru asfalt: kisa titreme
             }
         }
 
@@ -144,16 +144,16 @@ namespace LR.Game
 
         public static float FogDensity(TrackInfo t, WeatherKind k)
         {
-            return k == WeatherKind.Fog ? 0.012f : (k == WeatherKind.Snow ? 0.0065f : t.FogDensity);
+            return k == WeatherKind.Fog ? (Part == DayPart.Night ? 0.011f : 0.008f) : (k == WeatherKind.Snow ? 0.0055f : t.FogDensity);
         }
 
         public static Color FogColor(TrackInfo t, WeatherKind k)
         {
             if (Part != DayPart.Night)
             {
-                Color c = Part == DayPart.Morning ? new Color(0.90f, 0.82f, 0.74f) : (Part == DayPart.Noon ? new Color(0.80f, 0.88f, 0.94f) : new Color(0.66f, 0.44f, 0.38f));
+                Color c = Part == DayPart.Morning ? new Color(0.72f, 0.66f, 0.61f) : (Part == DayPart.Noon ? new Color(0.60f, 0.70f, 0.79f) : new Color(0.50f, 0.34f, 0.31f));
                 float grey = Overcast(k);
-                return Color.Lerp(c, Part == DayPart.Evening ? new Color(0.36f, 0.34f, 0.40f) : new Color(0.70f, 0.73f, 0.77f), grey);
+                return Color.Lerp(c, Part == DayPart.Evening ? new Color(0.29f, 0.28f, 0.34f) : new Color(0.52f, 0.56f, 0.61f), grey);
             }
             if (k == WeatherKind.Fog) return new Color(0.100f, 0.115f, 0.150f);
             return k == WeatherKind.Snow ? new Color(0.085f, 0.095f, 0.130f) : t.Fog;

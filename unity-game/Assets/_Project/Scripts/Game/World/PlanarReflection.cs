@@ -12,7 +12,7 @@ namespace LR.Game
         public float ResolutionScale = 0.5f;
         public bool HalfRate;      // en hafif kademe: yansima iki karede bir cizilir
         public LayerMask Mask = ~0;
-        public float FarClip = 600f;
+        public float FarClip = 320f;
 
         Camera _cam, _refl;
         RenderTexture _rt;
@@ -81,7 +81,14 @@ namespace LR.Game
 
             bool oldInvert = GL.invertCulling;
             GL.invertCulling = !oldInvert;
+            // yansima golgesiz ve tek piksel isikla cizilir: bulanik yolda fark gorunmez, maliyet yariya iner
+            int lights = QualitySettings.pixelLightCount;
+            float shadow = QualitySettings.shadowDistance;
+            QualitySettings.pixelLightCount = Mathf.Min(1, lights);
+            QualitySettings.shadowDistance = 0f;
             _refl.Render();
+            QualitySettings.pixelLightCount = lights;
+            QualitySettings.shadowDistance = shadow;
             GL.invertCulling = oldInvert;
             _rendering = false;
         }

@@ -160,6 +160,7 @@ namespace LR.Game
     {
         public override bool ShowTopBar { get { return false; } }
         public override bool ShowBack { get { return false; } }
+        public override float FadeTime { get { return 0f; } }      // panjur ya da siyah zaten ortuyor
         const int Seg = 56;
         const float BarW = 1680f;
         static readonly Color Off = new Color(1f, 1f, 1f, 0.10f);
@@ -224,6 +225,7 @@ namespace LR.Game
             _filmImg.gameObject.SetActive(on); _titleHost.gameObject.SetActive(on); _titleShade.gameObject.SetActive(on);
             _white.gameObject.SetActive(on); _black.gameObject.SetActive(on); _unity.gameObject.SetActive(on);
             _tip.gameObject.SetActive(!on); _where.gameObject.SetActive(!on); _topShade.SetActive(!on);
+            _dark.SetActive(!on && _race == null);      // film acilirken eski gorsel bir an bile gorunmez
             _filmImg.texture = null;
             _filmImg.color = Color.black;
             _hud.alpha = on ? 0f : 1f;
@@ -268,6 +270,7 @@ namespace LR.Game
             // film bu cihazda acilmadi: karanlikta bekleyen arac + ayni gosterge, ayni baslik
             AudioSynth.I.Music(true);
             _filmImg.gameObject.SetActive(false);
+            _dark.SetActive(true);
             _filmDead = true;
         }
 

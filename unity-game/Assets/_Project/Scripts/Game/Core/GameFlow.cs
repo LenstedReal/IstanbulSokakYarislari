@@ -27,38 +27,48 @@ namespace LR.Game
 
         public static void ReturnToGarage(string screen = "garage", object arg = null)
         {
+            if (Time.unscaledTime - _returnAt < 0.8f) return;      // ayni anda iki donus baslamaz
+            _returnAt = Time.unscaledTime;
             Runner.StartCoroutine(ReturnCo(screen, arg));
         }
 
+        static float _returnAt = -10f;
         static bool _opened;      // acilis filmi uygulama basina bir kez
 
         static IEnumerator ReturnCo(string screen, object arg)
         {
-            yield return UIRoot.I.FadeTo(1f, 0.2f);
+            bool first = !_opened;      // oyun yeni acildi: yukleme boyunca acilis filmi oynar
+            if (!first) yield return UIRoot.I.WipeClose();      // eski ekran ve sahne degisimi panjur arkasinda kalir
             if (RaceController.I != null) RaceController.I.Cleanup();
             Time.timeScale = 1f;
             GameSettings.KeepAwake(false);
             var loading = UIRoot.I.Get<ScreenLoading>("loading");
-            bool first = !_opened;      // oyun yeni acildi: yukleme boyunca acilis filmi oynar
             bool needTrack = first || WorldManager.I.Current == null || WorldManager.I.Current.Id != GarageTrack;
-            if (needTrack) UIRoot.I.Go("loading", first ? "opening" : "load.garage", false);
-            yield return UIRoot.I.FadeTo(0f, 0.15f);
-            while (!loading.FilmReady) yield return null;
+            if (needTrack)
+            {
+                UIRoot.I.Go("loading", first ? "opening" : "load.garage", false);
+                if (!first) UIRoot.I.WipeOpen();
+                while (!loading.FilmReady) yield return null;
+            }
             _opened = true;
             Weather.Now = Weather.Default(Tracks.Get(GarageTrack));
             Weather.Part = DayPart.Night;
             yield return WorldManager.LoadTrack(GarageTrack, 400f, p => loading.SetProgress(p * 0.8f));
             var p0 = SaveSystem.P;
             yield return Stage.I.ShowGarageCar(p0.SelectedCarId, p0.Find(p0.SelectedCarId));
-            loading.SetProgress(1f);
-            // film bitsin / cubuk dolsun, sonra garaj turuncu panjurla acilir
-            if (needTrack) for (float w = 0f; w < (first ? 14f : 3.4f) && !loading.Done; w += Time.unscaledDeltaTime) yield return null;
-            if (needTrack) yield return UIRoot.I.Shutter(true);
+            if (needTrack)
+            {
+                loading.SetProgress(1f);
+                // film bitsin / cubuk dolsun, sonra garaj turuncu panjurla acilir
+                for (float w = 0f; w < (first ? 14f : 3.4f) && !loading.Done; w += Time.unscaledDeltaTime) yield return null;
+                yield return UIRoot.I.WipeClose();
+            }
             Stage.I.EnterGarage();
             AudioSynth.I.Music(true);
             bool newSeason = Prog.RollSeason();
             UIRoot.I.Go(screen, arg, false);
-            if (needTrack) yield return UIRoot.I.Shutter(false);
+            yield return null;      // yeni ekran panjur acilmadan bir kare cizilir
+            UIRoot.I.WipeOpen();
             if (newSeason) UIRoot.I.ToastAchievement(Loc.T("pass.new_season", SaveSystem.P.SeasonNo));
         }
 

@@ -20,6 +20,11 @@ namespace LR.Game
         public static bool MuteInBackground = true;
         public static bool FirstRun = true;
         public static bool SwapPedals, BigPedals;      // sol elli dizilim, buyuk pedal
+        /// <summary>Grafik: 0 asiri puruzsuz (en yuksek akicilik), 1 dengeli, 2 HDR (her sey acik).</summary>
+        public static int Preset = 1;
+        /// <summary>Parlama, yansima ve hiz bulanikliginin gucu: 0 kapali, 1 az, 2 tam.</summary>
+        public static int Fx = 1;
+        public static float FxAmount { get { return Fx <= 0 ? 0f : (Fx == 1 ? 0.6f : 1f); } }
         public static bool AskLanguage;         // cihaz dili oyunda yok: bir kez sorulur
         public static bool LanguageChosen;      // ilk acilista dil ekrani bir kez sorulur
 
@@ -38,13 +43,10 @@ namespace LR.Game
                 var dev = Application.systemLanguage;      // oyuncu elle secmedikce oyun hep cihazin dilini izler
                 AskLanguage = !(dev == SystemLanguage.Turkish || dev == SystemLanguage.English || dev == SystemLanguage.German || dev == SystemLanguage.Spanish);
             }
-            QualityLevel = PlayerPrefs.GetInt("lr.quality", DefaultQuality());
-            Fps = PlayerPrefs.GetInt("lr.fps", 60);
+            Preset = PlayerPrefs.GetInt("lr.preset", DefaultPreset());
+            Fx = PlayerPrefs.GetInt("lr.fx", 1);
+            Fps = PlayerPrefs.GetInt("lr.fps2", DefaultFps());
             Mph = PlayerPrefs.GetInt("lr.mph", 0) == 1;
-            Reflections = PlayerPrefs.GetInt("lr.refl", 1) == 1;
-            MotionBlur = PlayerPrefs.GetInt("lr.blur2", 0) == 1;
-            Bloom = PlayerPrefs.GetInt("lr.bloom", 1) == 1;
-            BatterySaver = PlayerPrefs.GetInt("lr.battery", 0) == 1;
             CameraShake = PlayerPrefs.GetInt("lr.shake2", 1);
             SwapPedals = PlayerPrefs.GetInt("lr.swap", 0) == 1;
             BigPedals = PlayerPrefs.GetInt("lr.bigpedal", 0) == 1;
@@ -57,8 +59,9 @@ namespace LR.Game
             MuteInBackground = PlayerPrefs.GetInt("lr.mutebg", 1) == 1;
             // bozuk/eski kayit degerleri gecerli araliga
             if (Array.IndexOf(Loc.Languages, Language) < 0) Language = DetectLanguage();
-            QualityLevel = Mathf.Clamp(QualityLevel, 0, 3);
-            if (Fps != 30 && Fps != 60 && Fps != 120) Fps = 60;
+            Preset = Mathf.Clamp(Preset, 0, 2); Fx = Mathf.Clamp(Fx, 0, 2);
+            if (Fps != 60 && Fps != 90 && Fps != 120) Fps = 60;
+            Derive();
             CameraShake = Mathf.Clamp(CameraShake, 0, 2);
             Master = Clamp01(Master); Music = Clamp01(Music); Sfx = Clamp01(Sfx); Engine = Clamp01(Engine); UiVol = Clamp01(UiVol);
         }
@@ -69,13 +72,10 @@ namespace LR.Game
         {
             PlayerPrefs.SetInt("lr.firstRun", FirstRun ? 1 : 0);
             if (LanguageChosen) PlayerPrefs.SetString("lr.lang", Language);
-            PlayerPrefs.SetInt("lr.quality", QualityLevel);
-            PlayerPrefs.SetInt("lr.fps", Fps);
+            PlayerPrefs.SetInt("lr.preset", Preset);
+            PlayerPrefs.SetInt("lr.fx", Fx);
+            PlayerPrefs.SetInt("lr.fps2", Fps);
             PlayerPrefs.SetInt("lr.mph", Mph ? 1 : 0);
-            PlayerPrefs.SetInt("lr.refl", Reflections ? 1 : 0);
-            PlayerPrefs.SetInt("lr.blur2", MotionBlur ? 1 : 0);
-            PlayerPrefs.SetInt("lr.bloom", Bloom ? 1 : 0);
-            PlayerPrefs.SetInt("lr.battery", BatterySaver ? 1 : 0);
             PlayerPrefs.SetInt("lr.shake2", CameraShake);
             PlayerPrefs.SetInt("lr.swap", SwapPedals ? 1 : 0);
             PlayerPrefs.SetInt("lr.bigpedal", BigPedals ? 1 : 0);
@@ -91,17 +91,15 @@ namespace LR.Game
 
         public static void Apply()
         {
-            QualityLevel = Mathf.Clamp(QualityLevel, 0, 3);
-            int fps = Fps;
-            if (fps != 30 && fps != 60 && fps != 120) fps = 60;
-            Application.targetFrameRate = fps;
+            Derive();
+            Application.targetFrameRate = Fps;
             QualitySettings.vSyncCount = 0;
-            QualitySettings.pixelLightCount = QualityLevel == 0 ? 2 : (QualityLevel == 1 ? 4 : (QualityLevel == 2 ? 6 : 8));
-            QualitySettings.shadows = QualityLevel == 0 ? ShadowQuality.Disable : (QualityLevel == 1 ? ShadowQuality.HardOnly : ShadowQuality.All);
-            QualitySettings.shadowDistance = QualityLevel == 0 ? 0f : (QualityLevel == 1 ? 25f : 45f);
+            QualitySettings.pixelLightCount = QualityLevel <= 1 ? 2 : (QualityLevel == 2 ? 3 : 5);
+            QualitySettings.shadows = QualityLevel == 0 ? ShadowQuality.Disable : (QualityLevel <= 2 ? ShadowQuality.HardOnly : ShadowQuality.All);
+            QualitySettings.shadowDistance = QualityLevel == 0 ? 0f : (QualityLevel == 1 ? 18f : (QualityLevel == 2 ? 28f : 42f));
             QualitySettings.shadowCascades = QualityLevel >= 3 ? 2 : 1;
             QualitySettings.shadowResolution = QualityLevel >= 3 ? ShadowResolution.High : ShadowResolution.Medium;
-            QualitySettings.antiAliasing = QualityLevel >= 2 ? 4 : (QualityLevel == 1 ? 2 : 0);
+            QualitySettings.antiAliasing = QualityLevel >= 3 ? 4 : (QualityLevel >= 1 ? 2 : 0);
             QualitySettings.anisotropicFiltering = QualityLevel >= 2 ? AnisotropicFiltering.Enable : AnisotropicFiltering.Disable;
             QualitySettings.globalTextureMipmapLimit = QualityLevel == 0 ? 1 : 0;
             QualitySettings.lodBias = QualityLevel == 0 ? 0.7f : (QualityLevel == 1 ? 1f : 1.5f);
@@ -116,7 +114,7 @@ namespace LR.Game
         /// <summary>Butun ayarlar fabrika degerine doner (dil ve oyun ilerlemesi degismez).</summary>
         public static void Defaults()
         {
-            QualityLevel = DefaultQuality(); Fps = 60; Mph = false; Reflections = true; MotionBlur = false; Bloom = true; BatterySaver = false; CameraShake = 1;
+            Preset = DefaultPreset(); Fx = 1; Fps = DefaultFps(); Mph = false; CameraShake = 1;
             SwapPedals = false; BigPedals = false;
             Master = 0.9f; Music = 0.6f; Sfx = 0.85f; Engine = 1f; UiVol = 0.7f; Vibrate = true; MuteInBackground = true;
             Apply(); ApplyAudio(); Save();
@@ -166,23 +164,39 @@ namespace LR.Game
                 _nativeW = Screen.width; _nativeH = Screen.height;
                 _appliedH = _nativeH;
             }
-            int cap = QualityLevel == 0 ? 720 : (QualityLevel == 1 ? 1080 : _nativeH);
+            int cap = QualityLevel == 0 ? 720 : (QualityLevel == 1 ? 900 : (QualityLevel == 2 ? 1080 : 1260));
             if (_autoCap > 0) cap = Mathf.Min(cap, _autoCap);
             int h = Mathf.Min(cap, _nativeH);
-            if (h == _appliedH) return;
-            _appliedH = h;
+            if (h == _appliedH && Fps == _appliedFps) return;
+            _appliedH = h; _appliedFps = Fps;
             int w = Mathf.RoundToInt(_nativeW * (h / (float)_nativeH) * 0.5f) * 2;
-            Screen.SetResolution(w, h, true);
+            // ekranin yenileme hizi da istenir: 90/120 Hz ekran 60'ta kalmasin
+            Screen.SetResolution(w, h, FullScreenMode.FullScreenWindow, new RefreshRate { numerator = (uint)Fps, denominator = 1u });
         }
 
-        static int DefaultQuality()
+        static int _appliedFps;
+
+        /// <summary>Grafik secenegini alt ayarlara cevirir; oyunun geri kalani bunlari okur.</summary>
+        static void Derive()
         {
-            if (WeakDevice) return 0;
-            int mem = SystemInfo.systemMemorySize;
-            int gmem = SystemInfo.graphicsMemorySize;
-            if (mem >= 7000 && gmem >= 2000) return 2;
-            if (mem >= 4000) return 1;
-            return 0;
+            QualityLevel = Preset == 0 && WeakDevice ? 0 : Preset + 1;
+            Reflections = Preset >= 1 && Fx > 0;
+            Bloom = Preset >= 1 && Fx > 0;
+            MotionBlur = Preset == 2 && Fx == 2;
+            BatterySaver = false;
+        }
+
+        static int DefaultPreset()
+        {
+            return WeakDevice || SystemInfo.systemMemorySize < 5000 ? 0 : 1;
+        }
+
+        /// <summary>Ekranin su anki yenileme hizi (Hz).</summary>
+        public static int ScreenHz { get { return Mathf.Max(30, (int)(Screen.currentResolution.refreshRateRatio.value + 0.5)); } }
+
+        static int DefaultFps()
+        {
+            return WeakDevice ? 60 : 120;      // ekran 60 Hz ise kendiliginden 60'ta kalir
         }
 
         static string DetectLanguage()
