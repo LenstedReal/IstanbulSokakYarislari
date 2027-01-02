@@ -166,10 +166,14 @@ namespace LR.Game
             while (t < dur)
             {
                 t += Time.unscaledDeltaTime;
-                cg.alpha = Mathf.Clamp01(t / dur);
+                float q = Mathf.Clamp01(t / dur);
+                cg.alpha = q * q * (3f - 2f * q);
+                float z = 1f + 0.018f * (1f - q) * (1f - q);      // yeni ekran cok hafif one gelerek oturur
+                root.localScale = new Vector3(z, z, 1f);
                 yield return null;
             }
             cg.alpha = 1f;
+            root.localScale = Vector3.one;
         }
 
         public void Back()
@@ -260,7 +264,7 @@ namespace LR.Game
             while (t < dur)
             {
                 t += Time.unscaledDeltaTime;
-                _fade.canvasRenderer.SetAlpha(Mathf.Lerp(start, a, Mathf.Clamp01(t / dur)));
+                _fade.canvasRenderer.SetAlpha(Mathf.Lerp(start, a, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / dur))));
                 yield return null;
             }
             _fade.canvasRenderer.SetAlpha(a);

@@ -61,6 +61,7 @@ namespace LR.Game
         RectTransform _id;
         CanvasGroup _idGroup;
         Shape _clsBox;
+        Image _clsImg;
         Text _cls, _pr, _name, _desc, _engine;
         readonly Text[] _val = new Text[4];
         readonly Shape[] _bar = new Shape[4];
@@ -126,6 +127,7 @@ namespace LR.Game
             _idGroup.blocksRaycasts = false;       // araci surukleyerek cevirme bu yazilarin ustunden de calisir
             _clsBox = UI.Box(_id, "Cls", Anc.TL, 6, 0, 78, 56, UIX.Neon, 12f);
             _cls = UI.Label(_clsBox.transform, "T", Anc.C, 0, 0, 74, 54, UI.FBlack, 40, UIX.Coal, TextAnchor.MiddleCenter);
+            _clsImg = UI.Img(_id, "ClsBadge", Anc.TL, 0, -14, 88, 88, UIX.ClassPath(CarClass.S));      // metal sinif rozeti
             _pr = UI.Label(_id, "PR", Anc.TL, 106, 0, 300, 56, UI.FBlack, 34, UIX.Neon);
             _name = UI.Label(_id, "Name", Anc.TL, -2, 56, 600, 96, UI.FBlack, 80, UIX.Snow);
             UI.Shadow(_name, 3f, 0.55f);
@@ -152,7 +154,7 @@ namespace LR.Game
         void BuildCare()
         {
             _careBox = UI.Box(Root, "Care", Anc.BL, M, 682, 452, 72, Pal.A(UIX.Coal, 0.82f), 0f, 12f);
-            UI.Img(_careBox.transform, "I", Anc.ML, 14, 0, 44, 44, UIX.Icon("ayarlar"));
+            UI.Img(_careBox.transform, "I", Anc.ML, 14, 0, 44, 44, UIX.Icon("anahtar"));
             _careT = UI.Label(_careBox.transform, "T", Anc.TL, 70, 10, 200, 30, UI.FBlack, 20, UIX.Snow);
             var bg = UI.Box(_careBox.transform, "Bg", Anc.BL, 70, 16, BarW, 7, new Color(1f, 1f, 1f, 0.18f));
             _careBar = UI.Box(bg.transform, "Fill", Anc.ML, 0, 0, BarW, 7, UIX.Neon);
@@ -585,6 +587,10 @@ namespace LR.Game
             _name.text = ShortName(c);
             _cls.text = c.Class.ToString();
             _clsBox.SetFill(c.Class == CarClass.S ? UIX.Neon : UIX.Snow);
+            _clsImg.sprite = UI.Sprite(UIX.ClassPath(c.Class));
+            bool badge = _clsImg.sprite != null;
+            _clsImg.color = badge ? Color.white : new Color(1f, 1f, 1f, 0f);
+            _clsBox.gameObject.SetActive(!badge);
             _pr.text = Loc.T("pr.value", own != null ? UpgradeMath.PR(c, own.Levels, own.Pro) : c.StockPR);
             _desc.text = Loc.T("car.desc." + c.Id);
             _engine.text = Loc.Engine(prof.EngineLabel) + " \u00B7 " + Loc.T("drive." + prof.Drive.ToString().ToLowerInvariant()) + " \u00B7 " + Loc.Money((long)prof.MassKg) + " kg";
