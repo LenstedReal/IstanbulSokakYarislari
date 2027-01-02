@@ -348,8 +348,8 @@ namespace LR.Game
         {
             if (_flameMat == null)
             {
-                _flameMat = LRMaterials.Additive(FlameTex(), new Color(1f, 0.55f, 0.18f, 1.6f));
-                _nitroMat = LRMaterials.Additive(FlameTex(), new Color(0.35f, 0.65f, 1f, 2.2f));
+                _flameMat = LRMaterials.Additive(FlameTex(), new Color(1f, 0.55f, 0.18f, 1.2f));
+                _nitroMat = LRMaterials.Additive(FlameTex(), new Color(0.35f, 0.62f, 1f, 1.5f));
             }
             foreach (var tip in _tips)
             {
@@ -399,7 +399,7 @@ namespace LR.Game
             foreach (var tip in _tips)
             {
                 if (_sparks != null)
-                    for (int i = 0; i < 4; i++)
+                    for (int i = 0; i < 2; i++)
                     {
                         var ep = new ParticleSystem.EmitParams();
                         ep.position = tip.position;
@@ -921,7 +921,7 @@ namespace LR.Game
                 if (on)
                 {
                     float f2 = 0.8f + 0.2f * Mathf.PerlinNoise(Time.time * 25f, i);
-                    _nitroFlames[i].transform.localScale = new Vector3(0.16f * f2, 0.16f * f2, 1.4f * _nitroLerp * f2);
+                    _nitroFlames[i].transform.localScale = new Vector3(0.12f * f2, 0.12f * f2, 0.85f * _nitroLerp * f2);
                 }
             }
 

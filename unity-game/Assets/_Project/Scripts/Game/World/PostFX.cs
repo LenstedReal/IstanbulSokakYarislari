@@ -6,11 +6,11 @@ namespace LR.Game
     [RequireComponent(typeof(Camera))]
     public sealed class PostFX : MonoBehaviour
     {
-        public float Threshold = 1.15f;
-        public float Intensity = 0.32f;
+        public float Threshold = 1.30f;
+        public float Intensity = 0.20f;
         public float Saturation = 1.04f;  // hafif; sodyum isiklarini turuncuya itmesin
         public float Contrast = 1.06f;    // orta tona gore us egrisi (siyah sabit)
-        public float Vignette = 0.32f;    // ince kenar kararmasi
+        public float Vignette = 0.20f;    // ince kenar kararmasi
         public float SpeedBlur;          // RaceCamera ayarlar (0..1)
         public Color Tint = new Color(0.99f, 1f, 1.015f);   // notr, cok hafif serin; turuncu kayma yok
         public float BloomSaturation = 0.7f;  // parlama rengi kismen notrlenir (turuncu hale olmaz)

@@ -80,7 +80,7 @@ namespace LR.Game
             Cam.allowMSAA = GameSettings.QualityLevel >= 1;
             Refl.enabled = GameSettings.Reflections && GameSettings.QualityLevel >= 1;
             Post.enabled = true;       // ton esleme her kademede acik: lamba ve far beyaza patlamaz
-            Post.Intensity = GameSettings.Bloom && GameSettings.QualityLevel >= 1 ? 0.32f : 0f;   // abartili turuncu parlama kaldirildi
+            Post.Intensity = GameSettings.Bloom && GameSettings.QualityLevel >= 1 ? 0.20f : 0f;   // abartili turuncu parlama kaldirildi
             Post.Threshold = 1.15f;
             ApplyTrim();
             if (WorldManager.I != null && WorldManager.I.Current != null)
@@ -293,13 +293,13 @@ namespace LR.Game
 
         /// <summary>Bahis koyan / yukselten taraf yerinde gaz verir.</summary>
         public void BetRev(bool player) { var c = player ? _betL : _betR; if (c != null) c.Rev(); }
-        /// <summary>Rakip kacti: geldigi izden geri geri uzaklasir.</summary>
+        /// <summary>Rakip kacti: direksiyonu disari kirip burnu onde, kameranin yanindan cikip gider.</summary>
         public void BetRivalLeaves() { if (_betBack < 0f) _betBack = 0f; }
 
-        /// <summary>Rakip secimi: karsidaki arac hizla geri geri uzaklasir.</summary>
-        public void BetSwapOut() { if (_betBack < 0f) { _betBackA = 8.5f; _betBack = 0f; } }
+        /// <summary>Rakip secimi: karsidaki arac burnu onde hizla cikip gider.</summary>
+        public void BetSwapOut() { if (_betBack < 0f) { _betBackA = 6.5f; _betBack = 0f; } }
         /// <summary>Uzaklasan arac gozden cikti mi?</summary>
-        public bool BetSwapGone { get { return Mode != CamMode.Bet || _betR == null || _betBack > 2.2f; } }
+        public bool BetSwapGone { get { return Mode != CamMode.Bet || _betR == null || _betBack > 1.9f; } }
         /// <summary>Yeni rakip uzaktan gelip oyuncunun yanina yanasir; oyuncu ve kamera yerinde kalir.</summary>
         public void BetSwapIn(Transform right)
         {
@@ -330,13 +330,33 @@ namespace LR.Game
             Cam.fieldOfView = Fov(Mathf.Lerp(38f, 44f, k));
         }
 
+        // duran arac ileri dogru kalkar, disari doner ve kadrajdan cikar (geri geri gitme yok)
+        void BetLeave(CarRig c, float side, float t)
+        {
+            const float Turn = 12f, Out = -30f;                      // derece/m, son yon (disari)
+            float s = 0.5f * _betBackA * t * t, x = 0f, z = 0f, dev = BetYaw;
+            const float Step = 0.1f;
+            for (float d = 0f; d < s; d += Step)
+            {
+                float h = Mathf.Min(Step, s - d);
+                dev = Mathf.Max(Out, BetYaw - Turn * (d + h * 0.5f));
+                x -= Mathf.Sin(dev * Mathf.Deg2Rad) * h; z -= Mathf.Cos(dev * Mathf.Deg2Rad) * h;
+            }
+            dev = Mathf.Max(Out, BetYaw - Turn * s);
+            c.transform.position = new Vector3(side * (BetX + x), 0f, BetZ + z);
+            c.transform.rotation = Quaternion.Euler(0f, 180f + side * dev, 0f);
+            c.IdleWheelSpin = _betBackA * t / WheelR;
+            c.IdleAccel = _betBackA;
+            c.IdleSteer = dev > Out + 0.5f ? -side * 18f : 0f;
+        }
+
         // side: -1 oyuncu (sol), +1 rakip (sag). s = durus noktasina kalan yol; son BetArc metrede direksiyon iceri kirilir.
         void BetPose(CarRig c, float side, float t, float back)
         {
             if (c == null) return;
             float acc = 2f * BetDist / (BetTime * BetTime), u = Mathf.Clamp(t, 0f, BetTime), left = BetTime - u;
             float s = 0.5f * acc * left * left, v = acc * left, a = left > 0f && t > 0f ? -acc : 0f;
-            if (back >= 0f) { float ab = _betBackA; s = 0.5f * ab * back * back; v = -ab * back; a = -ab; }
+            if (back >= 0f) { BetLeave(c, side, back); return; }
             float yaw0 = BetYaw * Mathf.Deg2Rad, k = yaw0 / BetArc, arc = Mathf.Min(s, BetArc), dev = yaw0 - k * arc;
             float dx = (Mathf.Cos(dev) - Mathf.Cos(yaw0)) / k, dz = (Mathf.Sin(yaw0) - Mathf.Sin(dev)) / k + (s - arc);
             c.transform.position = new Vector3(side * (BetX + dx), 0f, BetZ + dz);

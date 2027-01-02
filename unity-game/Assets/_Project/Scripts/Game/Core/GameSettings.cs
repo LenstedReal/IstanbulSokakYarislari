@@ -11,10 +11,10 @@ namespace LR.Game
         public static int Fps = 60;                // 30 / 60 / 120
         public static bool Mph;
         public static bool Reflections = true;
-        public static bool MotionBlur = true;
+        public static bool MotionBlur;          // istege bagli: varsayilan kapali
         public static bool Bloom = true;
         public static bool BatterySaver;
-        public static int CameraShake = 2;         // 0 kapali, 1 az, 2 normal
+        public static int CameraShake = 1;         // 0 kapali, 1 az, 2 normal
         public static float Master = 0.9f, Music = 0.6f, Sfx = 0.85f, Engine = 1f, UiVol = 0.7f;
         public static bool Vibrate = true;
         public static bool MuteInBackground = true;
@@ -35,10 +35,10 @@ namespace LR.Game
             Fps = PlayerPrefs.GetInt("lr.fps", 60);
             Mph = PlayerPrefs.GetInt("lr.mph", 0) == 1;
             Reflections = PlayerPrefs.GetInt("lr.refl", 1) == 1;
-            MotionBlur = PlayerPrefs.GetInt("lr.blur", 1) == 1;
+            MotionBlur = PlayerPrefs.GetInt("lr.blur2", 0) == 1;
             Bloom = PlayerPrefs.GetInt("lr.bloom", 1) == 1;
             BatterySaver = PlayerPrefs.GetInt("lr.battery", 0) == 1;
-            CameraShake = PlayerPrefs.GetInt("lr.shake", 2);
+            CameraShake = PlayerPrefs.GetInt("lr.shake2", 1);
             Master = PlayerPrefs.GetFloat("lr.vol.master", 0.9f);
             Music = PlayerPrefs.GetFloat("lr.vol.music", 0.6f);
             Sfx = PlayerPrefs.GetFloat("lr.vol.sfx", 0.85f);
@@ -64,10 +64,10 @@ namespace LR.Game
             PlayerPrefs.SetInt("lr.fps", Fps);
             PlayerPrefs.SetInt("lr.mph", Mph ? 1 : 0);
             PlayerPrefs.SetInt("lr.refl", Reflections ? 1 : 0);
-            PlayerPrefs.SetInt("lr.blur", MotionBlur ? 1 : 0);
+            PlayerPrefs.SetInt("lr.blur2", MotionBlur ? 1 : 0);
             PlayerPrefs.SetInt("lr.bloom", Bloom ? 1 : 0);
             PlayerPrefs.SetInt("lr.battery", BatterySaver ? 1 : 0);
-            PlayerPrefs.SetInt("lr.shake", CameraShake);
+            PlayerPrefs.SetInt("lr.shake2", CameraShake);
             PlayerPrefs.SetFloat("lr.vol.master", Master);
             PlayerPrefs.SetFloat("lr.vol.music", Music);
             PlayerPrefs.SetFloat("lr.vol.sfx", Sfx);

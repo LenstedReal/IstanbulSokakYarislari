@@ -58,6 +58,7 @@ namespace LR.Game
         public static void Launch(MapRequest req, string trackId, float distance)
         {
             var p = SaveSystem.P;
+            if (req.Mode == RaceMode.Daily && p.DailyTrialDay == SaveSystem.Today) { ReturnToGarage("modes"); return; }
             var s = new RaceSession { Mode = req.Mode, TrackId = trackId, Distance = distance, CareerIndex = req.CareerIndex, CareerStep = req.CareerStep, Rule = req.Rule, Tyre = req.Tyre, Tutorial = req.Tutorial,
                 Weather = req.Tutorial ? WeatherKind.Clear : (req.WeatherPick >= 0 ? (WeatherKind)req.WeatherPick : Weather.ForRule(req.Rule, Weather.For(req.Mode, Tracks.Get(trackId)))) };
             var me = RaceController.PlayerEntry(req.TestCarId, req.Mode == RaceMode.Series);

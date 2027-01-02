@@ -324,7 +324,10 @@ namespace LR.Game
                 if (_nitroRing.ColorA != rc) { _nitroRing.ColorA = _nitroRing.ColorB = rc; _nitroRing.SetVerticesDirty(); }
                 _nitroRing.SetFill(Mathf.Clamp01(f));
                 SetLeftLbl("race.nitro");
-                if (sim.NitroActive) SetLeftSub("race.nitro_active");
+                bool none = spec.NitroStartCharge <= 0f && spec.NitroChargePerPerfect <= 0f;      // kural kapatti ya da aracta acilmadi
+                _leftBg.color = new Color(1f, 1f, 1f, none ? 0.55f : 1f);
+                if (none) SetLeftSub(_rc.S.Rule == RaceRule.NoNitro ? "rule.nonitro" : "race.nitro_locked");
+                else if (sim.NitroActive) SetLeftSub("race.nitro_active");
                 else if (ready) SetLeftSub("race.nitro_ready");
                 else
                 {
@@ -339,6 +342,7 @@ namespace LR.Game
                 {
                     _cLeftState = 0;
                     _leftBg.SetGradient(LaunchA, LaunchB);
+                    _leftBg.color = Color.white;
                     _leftBg.BorderColor = GoldBorder;
                     _nitroRing.gameObject.SetActive(false);
                     _nitroIcon.gameObject.SetActive(false);

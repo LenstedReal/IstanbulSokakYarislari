@@ -184,6 +184,13 @@ namespace LR.Game
             if (voice) rig.AttachVoice(e.Player ? 1f : 0.35f);
         }
 
+        /// <summary>Nitro yalniz aracta acilmissa (Nitro parcasi en az bir kez yukseltilmisse) calisir. Odunc araclarda aciktir; rakipte kendi yukseltmesine bakar.</summary>
+        public static bool HasNitro(RaceEntry e)
+        {
+            if (!e.Player) return e.Progress >= 0.056f;
+            return e.Look == null || e.Look.Levels == null || e.Look.Levels.Length <= (int)Part.Nitro || e.Look.Levels[(int)Part.Nitro] > 1;
+        }
+
         static void SetupSim(RaceSession s, RaceEntry e, int seed)
         {
             var track = Tracks.Get(s.TrackId);
@@ -191,7 +198,7 @@ namespace LR.Game
             e.Sim = new DragSimulation();
             e.CoastV = -1f;
             if (e.Rig != null) e.Rig.EndCoast();
-            if (s.Rule == RaceRule.NoNitro) { e.Spec.NitroStartCharge = 0f; e.Spec.NitroChargePerPerfect = 0f; }
+            if (s.Rule == RaceRule.NoNitro || !HasNitro(e)) { e.Spec.NitroStartCharge = 0f; e.Spec.NitroChargePerPerfect = 0f; }
             // ozel lastik yalniz bolge ekraninda secilir; usta rakip de dogru lastigi takar
             var ty = e.Player ? s.Tyre : (s.Tyre != Tyre.Street && e.Skill >= 0.5f ? Weather.Best(track, s.Weather) : Tyre.Street);
             e.Sim.Reset(e.Spec, Weather.Grip(track, s.Weather, ty));
@@ -462,7 +469,7 @@ namespace LR.Game
             if (!nitroBefore && ps.NitroActive)
             {
                 AudioSynth.I.Play(Sfx.Nitro, 0.9f);
-                Stage.I.Shake(0.75f);
+                Stage.I.Shake(0.5f);
                 Prog.Report(Stat.NitroUse);
                 Haptics.Pulse(40);
             }
@@ -497,7 +504,7 @@ namespace LR.Game
                     case ShiftQuality.Late: Fire("fb.shift_late", Pal.Red2); break;
                 }
                 Stage.I.Shake(sim.LastShift == ShiftQuality.Perfect ? 0.45f : 0.3f);
-                if (sim.LastShift == ShiftQuality.Perfect) Stage.I.Kick(2.2f);
+                if (sim.LastShift == ShiftQuality.Perfect) Stage.I.Kick(1.0f);
             }
             if (sim.EarlyReleaseCount != _lastEarly)
             {

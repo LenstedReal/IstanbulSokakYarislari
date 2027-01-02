@@ -244,6 +244,7 @@ namespace LR.Game
                 else GameFlow.LaunchCup();
                 return;
             }
+            if (s.Mode == RaceMode.Daily && SaveSystem.P.DailyTrialDay == SaveSystem.Today) { GameFlow.ReturnToGarage("modes"); return; }   // odul alindi: kilitli
             var req = new MapRequest(s.Mode) { Tutorial = s.Tutorial, TestCarId = s.Mode == RaceMode.Test || s.Mode == RaceMode.Daily ? s.PlayerEntry.CarId : null };
             if (s.Mode == RaceMode.Bet && SaveSystem.P.Cash < Rewards.MinBet) { UIRoot.I.TxError(TxResult.NotEnoughCash); return; }
             _leaving = true;

@@ -211,6 +211,10 @@ namespace LR.Game
                     UI.Box(c.transform, "Fill", Anc.BL, 30, 106, Mathf.Max(6f, full * done), 8, UIX.Neon, 3f);
                     UI.Button(c.transform, "garage.race", Anc.BL, 28, 24, full, 68, UI.Btn.Red, () => Pick(0), 32);
                 }
+                if (i == 6 && p.DailyTrialDay == SaveSystem.Today)
+                {
+                    var lk = UI.Box(c.transform, "Lock", Anc.C, 0, 0, w, h, new Color(0f, 0f, 0f, 0.55f), 0f, 18f); lk.raycastTarget = false;
+                }
                 UI.Hit(c.rectTransform, () => Pick(k));
             }
             // bahiste kaybedilen arac: haftada bir, yari fiyatina geri alinabilir
@@ -285,7 +289,9 @@ namespace LR.Game
                 case 3: UIRoot.I.Go("map", new MapRequest(RaceMode.Quick)); break;
                 case 4: if (p.SeriesStep >= Career.SeriesRaces) { UIRoot.I.Toast("mode.series.done"); return; } GameFlow.LaunchSeries(); break;
                 case 5: GameFlow.LaunchCup(); break;
-                default: UIRoot.I.Go("map", new MapRequest(RaceMode.Daily) { TestCarId = GameFlow.DailyTrialCar() }); break;
+                default:
+                    if (p.DailyTrialDay == SaveSystem.Today) { UIRoot.I.Toast("mode.daily.locked"); return; }      // odul alindi: yarin yeniden acilir
+                    UIRoot.I.Go("map", new MapRequest(RaceMode.Daily) { TestCarId = GameFlow.DailyTrialCar() }); break;
             }
         }
     }
